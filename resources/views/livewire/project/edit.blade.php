@@ -9,14 +9,8 @@
         <div class="flex flex-col gap-6">
         <form wire:submit="submit">
             <x-unsaved-bar action="submit" />
-            <section class="application-settings-section">
-                <div class="application-settings-section-header">
-                    <div>
-                        <h2>Project details</h2>
-                        <p>Icon, name, and description shown across the dashboard.</p>
-                    </div>
-                </div>
-                <div class="application-settings-section-body grid gap-4 sm:grid-cols-2">
+            <x-ui.section title="Project details" info="Icon, name, and description shown across the dashboard.">
+                <div class="grid gap-4 sm:grid-cols-2">
                     <div class="sm:col-span-2" x-data="{
             preview: null,
             processing: false,
@@ -39,12 +33,11 @@
                     canvas.width = 256;
                     canvas.height = 256;
                     const context = canvas.getContext('2d');
-                    context.fillStyle = '#ffffff';
-                    context.fillRect(0, 0, 256, 256);
                     context.drawImage(image, (image.naturalWidth - cropSize) / 2, (image.naturalHeight - cropSize) / 2, cropSize, cropSize, 0, 0, 256, 256);
-                    const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('JPEG compression failed')), 'image/jpeg', 0.8));
+                    const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('PNG encoding failed')), 'image/png'));
                     const previewUrl = URL.createObjectURL(blob);
-                    const compressed = new File([blob], 'project-icon.jpg', { type: 'image/jpeg' });
+                    // PNG keeps the icon's transparency (rounded corners, padding).
+                    const compressed = new File([blob], 'project-icon.png', { type: 'image/png' });
                     this.$wire.upload('icon', compressed, async () => {
                         const uploaded = await this.$wire.uploadIcon();
                         if (uploaded) {
@@ -67,7 +60,7 @@
         }">
                         <div class="mb-2 text-sm font-medium leading-4">Icon</div>
                         <div class="flex items-center gap-4">
-                            <div class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-neutral-200 text-neutral-700 dark:bg-white/[0.1] dark:text-fg">
+                            <div class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-neutral-200 text-neutral-700 dark:bg-white/[0.05] dark:text-fg">
                                 <img x-cloak x-show="preview" :src="preview" alt="Project icon preview" class="h-full w-full object-cover">
                                 @if ($project->icon_path)
                                     <img x-show="!preview" src="{{ project_icon_url($project) }}"
@@ -100,21 +93,15 @@
                     <x-forms.input label="Name" id="name" />
                     <x-forms.input label="Description" id="description" />
                 </div>
-            </section>
+            </x-ui.section>
         </form>
 
-        <section
-            class="overflow-hidden rounded-[10px] border border-red-300 bg-red-50/80 dark:border-red-500/25 dark:bg-red-500/[0.06]">
-            <div class="flex items-start justify-between gap-4 px-5 py-4">
-                <div>
-                    <h2 class="text-sm font-semibold text-red-800 dark:text-red-300">Delete project</h2>
-                    <p class="mt-1 max-w-2xl text-sm text-red-700/80 dark:text-red-200/70">
-                        Empty the project before permanently deleting it.
-                    </p>
-                </div>
+        <x-ui.notice variant="row" tone="error" title="Delete project"
+            detail="Empty the project before permanently deleting it.">
+            <x-slot:action>
                 <livewire:project.delete-project :disabled="! $project->isEmpty()" :project_id="$project->id" />
-            </div>
-        </section>
+            </x-slot:action>
+        </x-ui.notice>
         </div>
     </div>
 </div>

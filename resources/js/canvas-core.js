@@ -81,7 +81,7 @@ export async function api(method, path, body, options = {}) {
 
 // ── Pan and zoom ──────────────────────────────────────────────────────
 
-/** Viewport position inside the root, so the root's dots (floating nav, see app.css) line up with the viewport's. */
+/** Viewport position inside the root, so the root's dots (see app.css) line up with the viewport's. */
 export function canvasDotsOffset(root, viewport) {
   const r = root.getBoundingClientRect();
   const v = viewport.getBoundingClientRect();

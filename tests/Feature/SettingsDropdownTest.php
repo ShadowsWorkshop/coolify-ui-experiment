@@ -42,14 +42,14 @@ it('renders the changelog modal above the desktop sidebar toggle', function () {
         ->assertSee("What's new", false)
         ->assertSee('Test Release')
         ->assertSee('Mark read')
-        ->assertSeeHtml('z-[99]')
+        ->assertSeeHtml('class="ui-dialog"')
         ->assertSeeHtml('closeWhatsNewModal');
 
     // Single-release layout: no nested card chrome / unread left accent bar
     expect($component->html())
         ->not->toContain('dark:bg-raised')
         ->not->toContain('w-0.5 bg-accent')
-        ->toContain('absolute right-2 top-2');
+        ->toContain('ui-dialog-close');
 });
 
 it('opens the changelog modal when there are no entries', function () {

@@ -1,0 +1,12 @@
+/* ---------------------------------------------------------------- Application → Previews
+   (livewire/project/application/previews, preview/form) */
+.pv-example { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; color: light-dark(#737373, #8b8b8b); font-size: 12.5px; }
+.pv-example b { color: light-dark(#0a0a0a, #ededed); font-weight: 500; }
+.pv-reset { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pv-reset:hover { color: light-dark(#0a0a0a, #ededed); }
+.pv-note { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; color: light-dark(#737373, #8b8b8b); font-size: 12.5px; }
+.pv-link { color: inherit; text-decoration: underline dotted light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.3)); text-underline-offset: 3px; }
+.pv-link:hover { color: light-dark(#0a0a0a, #ededed); text-decoration-color: currentColor; }
+.pv-pr { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.07)); }
+.pv-pr:last-child { border-bottom: 0; }
+.pv-pr-number { flex: none; min-width: 2.5rem; color: light-dark(#525252, #a3a3a3); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }

@@ -7,7 +7,7 @@
 
   let { zoom, onzoom, onfit, onrefresh = null, loading = false, inline = false, children = null } = $props();
 
-  const button = 'grid h-7 min-w-7 place-items-center rounded-md px-1.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-50 dark:text-fg-dim dark:hover:bg-white/[0.07] dark:hover:text-fg';
+  const button = 'grid h-7 min-w-7 place-items-center rounded-md px-1.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-50 dark:text-fg-dim dark:hover:bg-white/[0.035] dark:hover:text-fg';
 
   /** Cmd/Ctrl + / - / 0 zoom the canvas instead of the page. */
   function onKeydown(e) {

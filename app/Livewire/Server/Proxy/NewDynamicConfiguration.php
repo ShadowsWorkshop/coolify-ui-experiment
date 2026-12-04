@@ -5,6 +5,7 @@ namespace App\Livewire\Server\Proxy;
 use App\Enums\ProxyTypes;
 use App\Models\Server;
 use App\Rules\ValidProxyConfigFilename;
+use App\Support\ProxyConfigFiles;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -95,6 +96,7 @@ class NewDynamicConfiguration extends Component
             if ($proxy_type === 'CADDY') {
                 $this->server->reloadCaddy();
             }
+            ProxyConfigFiles::record($this->server, 'Saved dynamic/'.$this->fileName);
             $this->dispatch('loadDynamicConfigurations');
             $this->dispatch('dynamic-configuration-added');
             $this->dispatch('success', 'Dynamic configuration saved.');

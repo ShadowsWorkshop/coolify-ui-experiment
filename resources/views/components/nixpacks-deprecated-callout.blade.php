@@ -1,3 +1,3 @@
-<x-callout type="warning" title="Nixpacks is deprecated" {{ $attributes }}>
+<x-ui.notice tone="warning" title="Nixpacks is deprecated" {{ $attributes }}>
     {{ config('deprecations.nixpacks') }}
-</x-callout>
+</x-ui.notice>

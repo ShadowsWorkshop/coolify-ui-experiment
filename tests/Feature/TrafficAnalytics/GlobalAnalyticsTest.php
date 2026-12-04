@@ -199,9 +199,8 @@ it('shows a no-data state for the requests chart when no traffic falls in the ra
 
     loadLazy(Livewire::test(Analytics::class))
         ->assertOk()
-        ->assertSee('No requests in this range')
-        // Server-rendered as visible (display:flex) before any client-side toggle.
-        ->assertSee('global-analytics-requests-empty" style="display: flex', escape: false);
+        ->assertSee('No request traffic in this range.')
+        ->assertSeeHtml('x-data="metricChart(');
 });
 
 it('hides the requests no-data overlay when there is traffic in the range', function () {
@@ -213,7 +212,7 @@ it('hides the requests no-data overlay when there is traffic in the range', func
 
     loadLazy(Livewire::test(Analytics::class))
         ->assertOk()
-        ->assertSee('global-analytics-requests-empty" style="display: none', escape: false);
+        ->assertSeeHtml('x-data="metricChart(');
 });
 
 it('renders the full analytics page with a lazy placeholder before data loads', function () {

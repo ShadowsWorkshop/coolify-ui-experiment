@@ -22,32 +22,35 @@ trait HasMetrics
      * for this request so the getters do not retry the same unavailable server.
      *
      * @param  array<int, string>  $types
+     * @param  array<string, int>  $minutesByType  a longer window for some types, e.g. ['disk' => 10]
+     *                                             (Sentinel samples the disk only every 5 minutes)
      */
-    public function prefetchMetrics(array $types, int $mins): void
+    public function prefetchMetrics(array $types, int $mins, array $minutesByType = []): void
     {
         $server = $this->getMetricsServer();
         if (! $server->isMetricsEnabled()) {
             return;
         }
 
-        foreach ($types as $type) {
-            $this->prefetchedMetricResponses["{$type}:{$mins}"] = null;
+        $windows = array_map(fn (string $type) => $minutesByType[$type] ?? $mins, $types);
+        foreach ($types as $index => $type) {
+            $this->prefetchedMetricResponses["{$type}:{$windows[$index]}"] = null;
         }
 
-        $from = now()->subMinutes($mins)->toIso8601ZuluString();
         $token = $this->metricsToken($server);
         // The token reaches curl on stdin (`-H @-`), so it is not a process argument. The token
         // only has letters, digits and `._-+/=` (ServerSetting::isValidSentinelToken), so it
         // cannot end the heredoc. Responses are separated by a 0x1E record separator.
         $script = implode("\nprintf '\\036'\n", array_map(
-            fn (string $type) => 'curl -sS --connect-timeout 2 --max-time 3 -H @- "'.$this->getMetricsEndpoint($type, $from, $mins)."\" <<'COOLIFY_SENTINEL_AUTH'\nAuthorization: Bearer {$token}\nCOOLIFY_SENTINEL_AUTH",
-            $types
+            fn (string $type, int $window) => 'curl -sS --connect-timeout 2 --max-time 3 -H @- "'.$this->getMetricsEndpoint($type, now()->subMinutes($window)->toIso8601ZuluString(), $window)."\" <<'COOLIFY_SENTINEL_AUTH'\nAuthorization: Bearer {$token}\nCOOLIFY_SENTINEL_AUTH",
+            $types,
+            $windows
         ));
 
         $output = SentinelMetricsClient::fetchOverSsh(
             $server,
             ["docker exec -i coolify-sentinel sh -s <<'COOLIFY_SENTINEL_SCRIPT'\n{$script}\nCOOLIFY_SENTINEL_SCRIPT"],
-            static::class.':'.$this->uuid.':'.implode(',', $types).':'.$mins
+            static::class.':'.$this->uuid.':'.implode(',', $types).':'.implode(',', $windows)
         );
         if ($output === null) {
             return;
@@ -59,7 +62,7 @@ trait HasMetrics
         }
 
         foreach ($types as $index => $type) {
-            $this->prefetchedMetricResponses["{$type}:{$mins}"] = trim($responses[$index]);
+            $this->prefetchedMetricResponses["{$type}:{$windows[$index]}"] = trim($responses[$index]);
         }
     }
 

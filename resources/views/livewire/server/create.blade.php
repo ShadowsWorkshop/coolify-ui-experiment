@@ -7,110 +7,44 @@
         <h1 class="min-w-0 text-[24px]! leading-7! font-semibold! tracking-tight!">New server</h1>
         <div class="flex flex-wrap items-center gap-2">
             @if ($selectedType)
-                <a href="{{ route('server.create') }}" class="button" {{ wireNavigate() }}>
+                <x-ui.button :href="route('server.create')" navigate>
                     Change method
-                </a>
+                </x-ui.button>
             @endif
         </div>
     </div>
 
     @if (!$selectedType)
         <div class="application-settings-form flex flex-col gap-6">
-            <section class="application-settings-section">
-                <div class="application-settings-section-header">
-                    <h2 class="application-settings-section-title">Add a server</h2>
-                    <p class="application-settings-section-description">Connect a server you already manage.</p>
+            <x-ui.section title="Add a server" description="Connect a server you already manage." flush>
+                <div class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <x-ui.card name="IP address or domain" :href="route('server.create.type', ['type' => 'manual'])"
+                        description="Connect an existing server over SSH." icon="servers" />
                 </div>
-                <div class="application-settings-section-body is-flush">
-                    <div class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <a href="{{ route('server.create.type', ['type' => 'manual']) }}"
-                            class="group flex min-h-32 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                            {{ wireNavigate() }}>
-                            <div class="flex items-start">
-                                <span
-                                    class="flex size-8 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
-                                    <x-reicon name="servers" class="size-4" />
-                                </span>
-                            </div>
-                            <div class="mt-auto pt-5">
-                                <h3 class="text-[13px]! font-semibold! text-black dark:text-fg">IP address or domain</h3>
-                                <p class="mt-1 text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">
-                                    Connect an existing server over SSH.
-                                </p>
-                            </div>
-                        </a>
-                    </div>
-                </div>
-            </section>
+            </x-ui.section>
 
             @can('viewAny', App\Models\CloudProviderToken::class)
-                <section class="application-settings-section">
-                    <div class="application-settings-section-header">
-                        <h2 class="application-settings-section-title">Provision a server</h2>
-                        <p class="application-settings-section-description">Create a server with a cloud provider.</p>
+                <x-ui.section title="Provision a server" description="Create a server with a cloud provider." flush>
+                    <div class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <x-ui.card name="Hetzner" :href="route('server.create.type', ['type' => 'hetzner'])"
+                            description="Provision from Hetzner Cloud.">
+                            <x-slot:avatar><img src="{{ asset('svgs/hetzner.svg') }}" alt="" class="size-6"></x-slot:avatar>
+                        </x-ui.card>
+                        <x-ui.card name="Vultr" :href="route('server.create.type', ['type' => 'vultr'])"
+                            description="Provision from Vultr Cloud.">
+                            <x-slot:avatar><img src="https://www.vultr.com/media/logo_ondark.svg" alt=""
+                                    class="size-6 object-cover object-left"></x-slot:avatar>
+                        </x-ui.card>
+                        <x-ui.card name="DigitalOcean" :href="route('server.create.type', ['type' => 'digital-ocean'])"
+                            description="Provision a new Droplet.">
+                            <x-slot:avatar><x-digital-ocean-icon class="size-6" /></x-slot:avatar>
+                        </x-ui.card>
+                        <x-ui.card name="Hostinger" :href="route('server.create.type', ['type' => 'hostinger'])"
+                            description="Purchase and provision a new VPS.">
+                            <x-slot:avatar><x-hostinger-icon class="size-6 text-[#673de6]" /></x-slot:avatar>
+                        </x-ui.card>
                     </div>
-                    <div class="application-settings-section-body is-flush">
-                        <div class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <a href="{{ route('server.create.type', ['type' => 'hetzner']) }}"
-                                class="group flex min-h-32 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                                {{ wireNavigate() }}>
-                                <div class="flex items-start">
-                                    <img src="{{ asset('svgs/hetzner.svg') }}" alt="Hetzner" class="size-8">
-                                </div>
-                                <div class="mt-auto pt-5">
-                                    <h3 class="text-[13px]! font-semibold! text-black dark:text-fg">Hetzner</h3>
-                                    <p class="mt-1 text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">
-                                        Provision from Hetzner Cloud.
-                                    </p>
-                                </div>
-                            </a>
-
-                            <a href="{{ route('server.create.type', ['type' => 'vultr']) }}"
-                                class="group flex min-h-32 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                                {{ wireNavigate() }}>
-                                <div class="flex items-start">
-                                    <img src="https://www.vultr.com/media/logo_ondark.svg" alt="Vultr"
-                                        class="h-8 w-20 object-contain object-left">
-                                </div>
-                                <div class="mt-auto pt-5">
-                                    <h3 class="text-[13px]! font-semibold! text-black dark:text-fg">Vultr</h3>
-                                    <p class="mt-1 text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">
-                                        Provision from Vultr Cloud.
-                                    </p>
-                                </div>
-                            </a>
-
-                            <a href="{{ route('server.create.type', ['type' => 'digital-ocean']) }}"
-                                class="group flex min-h-32 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                                {{ wireNavigate() }}>
-                                <div class="flex items-start">
-                                    <x-digital-ocean-icon class="size-8" />
-                                </div>
-                                <div class="mt-auto pt-5">
-                                    <h3 class="text-[13px]! font-semibold! text-black dark:text-fg">DigitalOcean</h3>
-                                    <p class="mt-1 text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">
-                                        Provision a new Droplet.
-                                    </p>
-                                </div>
-                            </a>
-
-                            <a href="{{ route('server.create.type', ['type' => 'hostinger']) }}"
-                                class="group flex min-h-32 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]"
-                                {{ wireNavigate() }}>
-                                <div class="flex items-start">
-                                    <x-hostinger-icon class="size-8 text-[#673de6]" />
-                                </div>
-                                <div class="mt-auto pt-5">
-                                    <h3 class="text-[13px]! font-semibold! text-black dark:text-fg">Hostinger</h3>
-                                    <p class="mt-1 text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">
-                                        Purchase and provision a new VPS.
-                                    </p>
-                                </div>
-                            </a>
-
-                        </div>
-                    </div>
-                </section>
+                </x-ui.section>
             @endcan
         </div>
     @else

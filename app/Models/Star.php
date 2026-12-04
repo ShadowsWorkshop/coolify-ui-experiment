@@ -14,6 +14,7 @@ class Star extends Model
     /** Models that a user can star. Each one uses the HasStars trait. */
     public const STARRABLE_TYPES = [
         Server::class,
+        Project::class,
         Application::class,
         Service::class,
         StandalonePostgresql::class,

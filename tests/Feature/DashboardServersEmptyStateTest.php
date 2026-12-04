@@ -59,8 +59,8 @@ it('does not show server empty state when servers exist', function () {
         'name' => 'Production Host',
     ]);
 
+    // The server is not starred, so its name is not on the home page (Recent activity is hidden there).
     Livewire::test(Dashboard::class)
-        ->assertSee('Production Host')
         ->assertDontSee('A private key is required')
         ->assertDontSee('No servers yet');
 });

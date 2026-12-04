@@ -115,7 +115,7 @@ describe('Storage/Resources team-scoped backup access', function () {
             ->assertSeeHtml('-panel"')
             ->assertSeeHtml("visibility: positioned ? 'visible' : 'hidden'")
             ->assertSeeHtml('positionPanel($el)')
-            ->assertSeeHtml('class="flex items-center"')
+            ->assertSeeHtml('class="ui-table-cell flex items-center"')
             ->set("selectedVolumeStorages.{$backup->id}", $destination->id)
             ->call('moveVolumeBackup', $backup->id);
 

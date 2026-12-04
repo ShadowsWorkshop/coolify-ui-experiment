@@ -79,9 +79,9 @@ $serverListboxOptions = array_merge(
                                 : 'Enable metrics on '.count($enableableServers).' servers' }}
                         </x-forms.button>
                     @endif
-                    <a class="button" href="{{ route('server.index') }}" {{ wireNavigate() }}>
+                    <x-ui.button :href="route('server.index')" :wire:navigate="wireNavigate() !== '' ?: null">
                         View servers
-                    </a>
+                    </x-ui.button>
                 </div>
             </x-slot:contents>
         </x-empty>
@@ -89,10 +89,9 @@ $serverListboxOptions = array_merge(
         {{-- Overview KPIs --}}
         <x-application.settings-section id="metrics-overview-section" title="Overview"
             helper="{{ $scoped ? 'Current resource usage for the selected server.' : 'Current resource usage across the selected servers.' }}">
-            <div class="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-neutral-200 sm:grid-cols-3 lg:grid-cols-6 dark:bg-white/[0.07]">
-                <div class="flex flex-col bg-[var(--coollabs-base)] px-4 py-3">
-                    <span class="text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">Servers online</span>
-                    <span class="mt-1 text-xl font-semibold tabular-nums text-black dark:text-fg">{{ $kpis['serversOnline'] ?? 0 }}<span class="text-neutral-400 dark:text-fg-faint">/{{ $kpis['serversTotal'] ?? 0 }}</span></span>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <x-ui.stat label="Servers online">
+                    {{ $kpis['serversOnline'] ?? 0 }}<span class="text-neutral-400 dark:text-fg-faint">/{{ $kpis['serversTotal'] ?? 0 }}</span>
                     @php
                         $sTotal = max(1, (int) ($kpis['serversTotal'] ?? 0));
                         $sOnline = (int) ($kpis['serversOnline'] ?? 0);
@@ -102,9 +101,9 @@ $serverListboxOptions = array_merge(
                         $sNoMetrics = $sOnline - $sReporting;
                         $sOffline = max(0, $sTotal - $sOnline);
                     @endphp
-                    <div class="mt-auto pt-3">
+                    <x-slot:chart>
                         <div class="flex h-9 flex-col justify-center gap-1.5">
-                            <div class="flex h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/[0.08] [&>div]:transition-[width] [&>div]:duration-700 [&>div]:ease-out">
+                            <div class="flex h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/[0.04] [&>div]:transition-[width] [&>div]:duration-700 [&>div]:ease-out">
                                 @if ($sHealthy > 0)<div class="bg-emerald-500" style="width: {{ $sHealthy / $sTotal * 100 }}%"></div>@endif
                                 @if ($sAttention > 0)<div class="bg-orange-400 dark:bg-warning" style="width: {{ $sAttention / $sTotal * 100 }}%"></div>@endif
                                 @if ($sNoMetrics > 0)<div class="bg-neutral-400 dark:bg-white/30" style="width: {{ $sNoMetrics / $sTotal * 100 }}%"></div>@endif
@@ -117,17 +116,11 @@ $serverListboxOptions = array_merge(
                                 @if ($sOffline > 0)<span class="text-red-500 dark:text-red-400">{{ $sOffline }} offline</span>@endif
                             </div>
                         </div>
-                    </div>
-                </div>
-                <div class="flex flex-col bg-[var(--coollabs-base)] px-4 py-3">
-                    <span class="flex items-center text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">
-                        {{ $scoped ? 'CPU' : 'Fleet CPU' }}
-                        @if ($kpis['cpuApproximate'] ?? false)
-                            <span class="ml-1.5 cursor-help text-neutral-400 dark:text-fg-faint" title="Averaged across servers; not core-weighted">~</span>
-                        @endif
-                    </span>
-                    <span class="mt-1 text-xl font-semibold tabular-nums text-black dark:text-fg">{{ round($kpis['cpuAvg'] ?? 0) }}%</span>
-                    <div class="mt-auto pt-3">
+                    </x-slot:chart>
+                </x-ui.stat>
+                <x-ui.stat :label="$scoped ? 'CPU' : 'Fleet CPU'" :value="round($kpis['cpuAvg'] ?? 0).'%'"
+                    :hint="($kpis['cpuApproximate'] ?? false) ? '~ averaged, not core-weighted' : null">
+                    <x-slot:chart>
                         @include('livewire.traffic._sparkline', [
                             'id' => $chartId.'-spark-cpu',
                             'initial' => $chartData['cpuSpark'] ?? [],
@@ -138,12 +131,10 @@ $serverListboxOptions = array_merge(
                             'label' => $scoped ? 'CPU' : 'Fleet CPU',
                             'format' => 'percent',
                         ])
-                    </div>
-                </div>
-                <div class="flex flex-col bg-[var(--coollabs-base)] px-4 py-3">
-                    <span class="text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">{{ $scoped ? 'Memory' : 'Fleet memory' }}</span>
-                    <span class="mt-1 text-xl font-semibold tabular-nums text-black dark:text-fg">{{ round($kpis['memPercent'] ?? 0) }}%</span>
-                    <div class="mt-auto pt-3">
+                    </x-slot:chart>
+                </x-ui.stat>
+                <x-ui.stat :label="$scoped ? 'Memory' : 'Fleet memory'" :value="round($kpis['memPercent'] ?? 0).'%'">
+                    <x-slot:chart>
                         @include('livewire.traffic._sparkline', [
                             'id' => $chartId.'-spark-memory',
                             'initial' => $chartData['memSpark'] ?? [],
@@ -154,12 +145,10 @@ $serverListboxOptions = array_merge(
                             'label' => 'Memory used',
                             'format' => 'bytes',
                         ])
-                    </div>
-                </div>
-                <div class="flex flex-col bg-[var(--coollabs-base)] px-4 py-3">
-                    <span class="text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">{{ $scoped ? 'Disk' : 'Fleet disk' }}</span>
-                    <span class="mt-1 text-xl font-semibold tabular-nums text-black dark:text-fg">{{ round($kpis['diskPercent'] ?? 0) }}%</span>
-                    <div class="mt-auto pt-3">
+                    </x-slot:chart>
+                </x-ui.stat>
+                <x-ui.stat :label="$scoped ? 'Disk' : 'Fleet disk'" :value="round($kpis['diskPercent'] ?? 0).'%'">
+                    <x-slot:chart>
                         @include('livewire.traffic._sparkline', [
                             'id' => $chartId.'-spark-disk',
                             'initial' => $chartData['diskSpark'] ?? [],
@@ -170,12 +159,10 @@ $serverListboxOptions = array_merge(
                             'label' => $scoped ? 'Disk' : 'Fleet disk',
                             'format' => 'percent',
                         ])
-                    </div>
-                </div>
-                <div class="flex flex-col bg-[var(--coollabs-base)] px-4 py-3">
-                    <span class="text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">{{ $scoped ? 'Network' : 'Fleet network' }}</span>
-                    <span class="mt-1 text-xl font-semibold tabular-nums text-black dark:text-fg">{{ formatBytes(($kpis['netRx'] ?? 0) + ($kpis['netTx'] ?? 0)) }}/s</span>
-                    <div class="mt-auto pt-3">
+                    </x-slot:chart>
+                </x-ui.stat>
+                <x-ui.stat :label="$scoped ? 'Network' : 'Fleet network'" :value="formatBytes(($kpis['netRx'] ?? 0) + ($kpis['netTx'] ?? 0)).'/s'">
+                    <x-slot:chart>
                         @include('livewire.traffic._sparkline', [
                             'id' => $chartId.'-spark-network',
                             'initial' => $chartData['netSpark'] ?? [],
@@ -186,12 +173,10 @@ $serverListboxOptions = array_merge(
                             'label' => 'Network',
                             'format' => 'bytes',
                         ])
-                    </div>
-                </div>
-                <div class="col-span-2 flex flex-col bg-[var(--coollabs-base)] px-4 py-3 sm:col-span-1">
-                    <span class="text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">Containers</span>
-                    <span class="mt-1 text-xl font-semibold tabular-nums text-black dark:text-fg">{{ compactNumber($kpis['containers'] ?? 0) }}</span>
-                    <div class="mt-auto pt-3">
+                    </x-slot:chart>
+                </x-ui.stat>
+                <x-ui.stat label="Containers" :value="compactNumber($kpis['containers'] ?? 0)" class="col-span-2 sm:col-span-1">
+                    <x-slot:chart>
                         <div class="flex h-9 flex-col justify-center">
                             @if (! empty($topContainers))
                                 @php
@@ -207,39 +192,40 @@ $serverListboxOptions = array_merge(
                                 <span class="text-[10px] text-neutral-500 dark:text-fg-dim">hottest, {{ $hottestValue }}</span>
                             @endif
                         </div>
-                    </div>
-                </div>
+                    </x-slot:chart>
+                </x-ui.stat>
             </div>
         </x-application.settings-section>
 
-        {{-- Trend charts --}}
-        {{-- CPU is the primary triage signal, so it spans full width; the other four
-             fleet series fall into a clean 2x2 below (no orphaned cell). --}}
-        <div class="grid gap-6 lg:grid-cols-2">
-            @foreach (['cpu' => 'CPU', 'memory' => 'Memory used', 'network' => 'Network throughput', 'load' => 'Load average', 'disk' => 'Disk usage'] as $key => $label)
-                <x-application.settings-section :title="$label" :helper="$key === 'cpu' ? $cpuHelper : null" @class(['lg:col-span-2' => $key === 'cpu'])>
-                    <x-slot:actions>
-                        <div wire:ignore id="fleet-chart-{{ $key }}-legend" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"></div>
-                    </x-slot:actions>
-                    <div wire:ignore>
-                        <div id="fleet-chart-{{ $key }}" class="min-h-[240px] w-full"></div>
-                    </div>
-                </x-application.settings-section>
-            @endforeach
-        </div>
+        {{-- Trend charts: the lines of every target server, from loadData(). --}}
+        <x-application.settings-section id="metrics-trends-section" title="Trends" :helper="$cpuHelper">
+            <div class="grid min-w-0 gap-4 lg:grid-cols-2">
+                <x-ui.area-chart title="CPU" unit="%" label="CPU over the chosen time range" class="metric-chart" wire:ignore
+                    x-data="metricChart({{ \Illuminate\Support\Js::from(['event' => 'refreshChartData-'.$chartId, 'kind' => 'percent', 'range' => 'range', 'lines' => [['key' => 'cpu', 'name' => 'CPU', 'field' => 'cpu']], 'initial' => $chartData]) }})" empty-text="No data for this time range." />
+                <x-ui.area-chart title="Memory used" label="Memory used over the chosen time range" class="metric-chart" wire:ignore
+                    x-data="metricChart({{ \Illuminate\Support\Js::from(['event' => 'refreshChartData-'.$chartId, 'kind' => 'bytes', 'range' => 'range', 'lines' => [['key' => 'memory', 'name' => 'Memory', 'field' => 'memory']], 'initial' => $chartData]) }})" empty-text="No data for this time range." />
+                <x-ui.area-chart title="Network" unit="/s" label="Bytes a second received and sent over the chosen time range" class="metric-chart" wire:ignore
+                    x-data="metricChart({{ \Illuminate\Support\Js::from(['event' => 'refreshChartData-'.$chartId, 'kind' => 'rate', 'range' => 'range', 'lines' => [['key' => 'rx', 'name' => 'Received', 'field' => 'networkRx'], ['key' => 'tx', 'name' => 'Sent', 'field' => 'networkTx']], 'initial' => $chartData]) }})" empty-text="No data for this time range." />
+                <x-ui.area-chart title="Load average" label="Load average over the chosen time range" class="metric-chart" wire:ignore
+                    x-data="metricChart({{ \Illuminate\Support\Js::from(['event' => 'refreshChartData-'.$chartId, 'kind' => 'count', 'range' => 'range', 'lines' => [['key' => 'load', 'name' => 'Load', 'field' => 'load']], 'initial' => $chartData]) }})" empty-text="No data for this time range." />
+                <x-ui.area-chart title="Disk" unit="%" label="Disk use over the chosen time range" class="metric-chart" wire:ignore
+                    x-data="metricChart({{ \Illuminate\Support\Js::from(['event' => 'refreshChartData-'.$chartId, 'kind' => 'percent', 'range' => 'range', 'lines' => [['key' => 'disk', 'name' => 'Disk', 'field' => 'disk']], 'initial' => $chartData]) }})" empty-text="No data for this time range." />
+            </div>
+        </x-application.settings-section>
 
         {{-- Servers table --}}
-        <x-application.settings-section id="metrics-servers-section" title="Servers" flush
+        <x-application.settings-section id="metrics-servers-section" title="Servers"
             helper="Per-server resource pressure. Select a column header to sort.">
-            <div class="data-table" x-data="trafficTable({ per: Number.MAX_SAFE_INTEGER, key: 'cpu' })">
-                <div class="data-table-header fleet-servers-table-grid border-b-0!">
-                    @include('livewire.traffic._sort-header', ['column' => 'name', 'label' => 'Server', 'text' => true, 'class' => 'justify-self-start'])
+            <x-ui.table :collapse="false" label="Servers"
+                columns="minmax(9rem, 1.4fr) 8rem 8rem 8rem 5rem 8rem 5.5rem"
+                x-data="trafficTable({ per: Number.MAX_SAFE_INTEGER, key: 'cpu' })">
+                <x-slot:head>
+                    <x-ui.table.th>@include('livewire.traffic._sort-header', ['column' => 'name', 'label' => 'Server', 'text' => true])</x-ui.table.th>
                     @foreach (['cpu' => 'CPU', 'memory' => 'Memory', 'disk' => 'Disk', 'load' => 'Load', 'network' => 'Network'] as $column => $label)
-                        @include('livewire.traffic._sort-header', ['column' => $column, 'label' => $label, 'text' => true, 'dir' => 'desc', 'class' => 'justify-self-start', 'title' => $column === 'cpu' ? 'Sort by CPU. 100% means that all cores of the server are fully busy.' : null])
+                        <x-ui.table.th>@include('livewire.traffic._sort-header', ['column' => $column, 'label' => $label, 'text' => true, 'dir' => 'desc', 'title' => $column === 'cpu' ? 'Sort by CPU. 100% means that all cores of the server are fully busy.' : null])</x-ui.table.th>
                     @endforeach
-                    @include('livewire.traffic._sort-header', ['column' => 'containers', 'label' => 'Containers', 'class' => 'justify-self-end'])
-                </div>
-                <div class="flex flex-col">
+                    <x-ui.table.th align="right">@include('livewire.traffic._sort-header', ['column' => 'containers', 'label' => 'Containers'])</x-ui.table.th>
+                </x-slot:head>
                     @foreach (collect($serverRows)->sortByDesc(fn ($r) => $r['cpu'] ?? -1) as $row)
                         @php
                             $memPercent = ($row['memTotal'] ?? 0) ? round($row['memUsed'] / $row['memTotal'] * 100, 1) : null;
@@ -254,35 +240,33 @@ $serverListboxOptions = array_merge(
                             ];
                         @endphp
                         {{-- Servers without metrics have no values, so they stay last in each sort. --}}
-                        <div wire:key="fleet-server-{{ $row['uuid'] }}" data-row="{{ json_encode($sortValues) }}" @unless ($row['reporting']) data-pinned @endunless
-                            x-show="shown($el)"
-                            class="data-table-row fleet-servers-table-grid border-t border-neutral-200 dark:border-white/[0.07]">
-                            <div class="flex min-w-0 items-center gap-2">
+                        <x-ui.table.row wire:key="fleet-server-{{ $row['uuid'] }}" data-row="{{ json_encode($sortValues) }}" :data-pinned="$row['reporting'] ? null : true"
+                            x-show="shown($el)">
+                            <x-ui.table.cell class="flex items-center gap-2">
                                 <a href="{{ route('server.metrics', ['server_uuid' => $row['uuid']]) }}"
                                     class="min-w-0 truncate text-[13px] font-medium text-black hover:underline dark:text-fg" {{ wireNavigate() }}>{{ $row['name'] }}</a>
                                 @if (! $row['online'])
-                                    <span class="table-badge table-badge-warning shrink-0">Offline</span>
+                                    <x-ui.badge tone="warning" class="shrink-0">Offline</x-ui.badge>
                                 @elseif (! $row['reporting'])
-                                    <span class="table-badge shrink-0" title="Coolify can reach this server, but Sentinel did not return current metrics.">No metrics</span>
+                                    <x-ui.badge class="shrink-0" title="Coolify can reach this server, but Sentinel did not return current metrics.">No metrics</x-ui.badge>
                                 @endif
-                            </div>
-                            <div>@include('livewire.fleet._usage-cell', ['percent' => $row['cpu'], 'kind' => 'cpu'])</div>
-                            <div>@include('livewire.fleet._usage-cell', ['percent' => $memPercent, 'kind' => 'memory'])</div>
-                            <div>@include('livewire.fleet._usage-cell', ['percent' => $row['diskPercent'], 'kind' => 'disk'])</div>
-                            <div class="text-[13px] tabular-nums text-neutral-600 dark:text-fg-dim">{{ $row['load1'] === null ? '-' : number_format($row['load1'], 2) }}</div>
-                            <div class="text-[13px] tabular-nums text-neutral-600 dark:text-fg-dim">{{ $row['netRx'] === null ? '-' : formatBytes($row['netRx'] + $row['netTx']).'/s' }}</div>
-                            <div class="text-right text-[13px] tabular-nums text-neutral-600 dark:text-fg-dim">{{ $row['containers'] ?? '-' }}</div>
-                        </div>
+                            </x-ui.table.cell>
+                            <x-ui.table.cell>@include('livewire.fleet._usage-cell', ['percent' => $row['cpu'], 'kind' => 'cpu'])</x-ui.table.cell>
+                            <x-ui.table.cell>@include('livewire.fleet._usage-cell', ['percent' => $memPercent, 'kind' => 'memory'])</x-ui.table.cell>
+                            <x-ui.table.cell>@include('livewire.fleet._usage-cell', ['percent' => $row['diskPercent'], 'kind' => 'disk'])</x-ui.table.cell>
+                            <x-ui.table.cell class="tabular-nums text-neutral-600 dark:text-fg-dim">{{ $row['load1'] === null ? '-' : number_format($row['load1'], 2) }}</x-ui.table.cell>
+                            <x-ui.table.cell class="tabular-nums text-neutral-600 dark:text-fg-dim">{{ $row['netRx'] === null ? '-' : formatBytes($row['netRx'] + $row['netTx']).'/s' }}</x-ui.table.cell>
+                            <x-ui.table.cell align="right" class="tabular-nums text-neutral-600 dark:text-fg-dim">{{ $row['containers'] ?? '-' }}</x-ui.table.cell>
+                        </x-ui.table.row>
                     @endforeach
-                </div>
-            </div>
+            </x-ui.table>
         </x-application.settings-section>
 
         {{-- Hottest containers --}}
-        <x-application.settings-section id="metrics-containers-section" title="Hottest containers" flush
+        <x-application.settings-section id="metrics-containers-section" title="Hottest containers"
             helper="{{ $scoped ? 'Busiest containers on this server, sortable by resource usage.' : 'Busiest containers across the fleet, sortable by resource usage.' }}">
             @if (empty($topContainers))
-                <div class="p-4">
+                <div>
                     <x-empty size="sm" title="No container metrics"
                         description="Container metrics need a Sentinel build with the bulk endpoints." />
                 </div>
@@ -294,26 +278,26 @@ $serverListboxOptions = array_merge(
                         $maxMetrics[$key] = max(1, collect($topContainers)->max($key) ?? 0);
                     }
                 @endphp
-                <div class="data-table" x-data="trafficTable({ per: Number.MAX_SAFE_INTEGER, key: 'cpu' })">
-                    <div class="data-table-header fleet-containers-table-grid border-b-0!">
-                        <span class="text-center">#</span>
-                        @include('livewire.traffic._sort-header', ['column' => 'name', 'label' => 'Container', 'text' => true, 'class' => 'justify-self-start'])
-                        @include('livewire.traffic._sort-header', ['column' => 'server', 'label' => 'Server', 'text' => true, 'class' => 'justify-self-start'])
+                <x-ui.table :collapse="false" label="Hottest containers" min-width="54rem"
+                    columns="2.25rem minmax(9rem, 1.7fr) minmax(6rem, 0.9fr) repeat(4, minmax(7rem, 1fr))"
+                    x-data="trafficTable({ per: Number.MAX_SAFE_INTEGER, key: 'cpu' })">
+                    <x-slot:head>
+                        <x-ui.table.th align="center">#</x-ui.table.th>
+                        <x-ui.table.th>@include('livewire.traffic._sort-header', ['column' => 'name', 'label' => 'Container', 'text' => true])</x-ui.table.th>
+                        <x-ui.table.th>@include('livewire.traffic._sort-header', ['column' => 'server', 'label' => 'Server', 'text' => true])</x-ui.table.th>
                         @foreach ($containerMetrics as $key => $label)
-                            @include('livewire.traffic._sort-header', ['column' => $key, 'label' => $label, 'class' => 'justify-self-end', 'title' => $key === 'cpu' ? 'Sort by CPU. 100% means one CPU core is fully busy, so a container can go above 100%.' : null])
+                            <x-ui.table.th align="right">@include('livewire.traffic._sort-header', ['column' => $key, 'label' => $label, 'title' => $key === 'cpu' ? 'Sort by CPU. 100% means one CPU core is fully busy, so a container can go above 100%.' : null])</x-ui.table.th>
                         @endforeach
-                    </div>
-                    <div class="flex flex-col">
+                    </x-slot:head>
                         @foreach ($topContainers as $c)
                             @php
                                 $meta = $this->containerMeta($c['id']);
                             @endphp
-                            <div wire:key="fleet-container-{{ $c['serverUuid'] ?? $c['server'] }}-{{ $c['id'] }}"
+                            <x-ui.table.row wire:key="fleet-container-{{ $c['serverUuid'] ?? $c['server'] }}-{{ $c['id'] }}"
                                 data-row="{{ json_encode(['name' => $meta['name'], 'server' => $c['server'], 'cpu' => $c['cpu'] ?? 0, 'memUsed' => $c['memUsed'] ?? 0, 'diskBytes' => $c['diskBytes'] ?? 0, 'net' => $c['net'] ?? 0]) }}"
-                                x-show="shown($el)"
-                                class="data-table-row fleet-containers-table-grid border-t border-neutral-200 dark:border-white/[0.07]">
-                                <div class="self-center text-center text-[12px] tabular-nums text-neutral-400 dark:text-fg-faint">{{ $loop->iteration }}</div>
-                                <div class="flex min-w-0 flex-col">
+                                x-show="shown($el)">
+                                <x-ui.table.cell align="center" class="text-[12px] tabular-nums text-neutral-400 dark:text-fg-faint">{{ $loop->iteration }}</x-ui.table.cell>
+                                <x-ui.table.cell class="flex flex-col">
                                     @if ($meta['link'])
                                         <a href="{{ $meta['link'] }}" class="truncate text-[13px] font-medium text-black hover:underline dark:text-fg" {{ wireNavigate() }}>{{ $meta['name'] }}</a>
                                     @else
@@ -322,8 +306,8 @@ $serverListboxOptions = array_merge(
                                     @if ($meta['image'])
                                         <span class="truncate font-mono text-[11px] text-neutral-400 dark:text-fg-faint">{{ $meta['image'] }}</span>
                                     @endif
-                                </div>
-                                <div class="min-w-0 self-center truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ $c['server'] }}</div>
+                                </x-ui.table.cell>
+                                <x-ui.table.cell class="truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ $c['server'] }}</x-ui.table.cell>
                                 @foreach ($containerMetrics as $key => $label)
                                     @php
                                         $pct = min(100, round(($c[$key] ?? 0) / $maxMetrics[$key] * 100, 1));
@@ -333,115 +317,18 @@ $serverListboxOptions = array_merge(
                                             default => formatBytes($c[$key] ?? 0),
                                         };
                                     @endphp
-                                    <div class="flex items-center justify-end gap-2.5 self-center">
-                                        <div class="hidden h-1.5 w-10 shrink-0 overflow-hidden rounded-full bg-neutral-100 xl:block dark:bg-white/[0.06]"
+                                    <x-ui.table.cell class="flex items-center justify-end gap-2.5">
+                                        <div class="hidden h-1.5 w-10 shrink-0 overflow-hidden rounded-full bg-neutral-100 xl:block dark:bg-white/[0.03]"
                                             title="{{ $pct }}% of the busiest">
                                             <div class="h-full rounded-full bg-[var(--chart-status-3xx)] transition-[width] duration-700 ease-out" style="width: {{ $pct }}%"></div>
                                         </div>
                                         <span class="whitespace-nowrap text-right text-[13px] tabular-nums text-black dark:text-fg">{{ $display }}</span>
-                                    </div>
+                                    </x-ui.table.cell>
                                 @endforeach
-                            </div>
+                            </x-ui.table.row>
                         @endforeach
-                    </div>
-                </div>
+                </x-ui.table>
             @endif
         </x-application.settings-section>
     @endif
-
-    @script
-        <script>
-            (() => {
-                // Defer to the next frame so the wire:ignore chart containers are laid out
-                // before ApexCharts measures them (a zero-size container renders blank).
-                requestAnimationFrame(() => {
-                if (typeof ApexCharts === 'undefined') { return; }
-                if (typeof checkTheme === 'function') { checkTheme(); }
-                const axisColor = (typeof textColor !== 'undefined') ? textColor : 'rgba(128,128,128,0.7)';
-
-                const fmtPercent = v => `${Number(Number(v).toFixed(1))}%`;
-                const fmtNumber = v => Number(Number(v).toFixed(2)).toLocaleString();
-                const fmtBytes = v => {
-                    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-                    let amount = Number(v) || 0;
-                    let unit = 0;
-                    while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit++; }
-                    return `${Number(amount.toFixed(unit === 0 ? 0 : 2))} ${units[unit]}`;
-                };
-                const fmtRate = v => `${fmtBytes(v)}/s`;
-
-                // The app strips the default ApexCharts tooltip background (utilities.css), so
-                // every chart must render its own `apexcharts-tooltip-custom` markup.
-                const customTooltip = formatter => ({ series, dataPointIndex, w }) => {
-                    const timestamp = w.globals.seriesX[0]?.[dataPointIndex];
-                    let rows = '';
-                    series.forEach((s, i) => {
-                        const value = s[dataPointIndex];
-                        if (value === null || value === undefined) { return; }
-                        rows += `<div class="apexcharts-tooltip-custom-value">${w.globals.seriesNames[i]}: <span class="apexcharts-tooltip-value-bold">${formatter(value)}</span></div>`;
-                    });
-                    return `<div class="apexcharts-tooltip-custom">${rows}
-                        ${window.chartTooltipTime(timestamp)}
-                    </div>`;
-                };
-
-                const baseOptions = (series, colors, formatter) => ({
-                    chart: { height: 240, type: 'area', toolbar: { show: false }, zoom: { enabled: false }, background: 'transparent', animations: { enabled: true } },
-                    series,
-                    colors,
-                    stroke: { curve: 'smooth', width: 2 },
-                    fill: { type: 'gradient', gradient: { opacityFrom: 0.28, opacityTo: 0.02, stops: [0, 90, 100] } },
-                    dataLabels: { enabled: false },
-                    grid: { borderColor: 'rgba(128, 128, 128, 0.14)', strokeDashArray: 4 },
-                    legend: { show: false },
-                    xaxis: { type: 'datetime', labels: { datetimeUTC: true, style: { colors: axisColor } } },
-                    yaxis: { min: 0, max: max => max > 0 ? max * 1.2 : 1, forceNiceScale: true, tickAmount: 4, labels: { style: { colors: axisColor }, formatter } },
-                    noData: { text: 'No data for this range', style: { color: axisColor } },
-                    tooltip: { shared: true, intersect: false, marker: { show: false }, custom: customTooltip(formatter) },
-                });
-
-                const initial = @js($chartData);
-
-                const build = data => ({
-                    cpu: { series: [{ name: 'CPU %', data: data.cpu || [] }], colors: ['#3b82f6'], formatter: fmtPercent },
-                    memory: { series: [{ name: 'Memory', data: data.memory || [] }], colors: ['#8b5cf6'], formatter: fmtBytes },
-                    network: { series: [{ name: 'RX', data: data.networkRx || [] }, { name: 'TX', data: data.networkTx || [] }], colors: ['#10b981', '#f59e0b'], formatter: fmtRate },
-                    load: { series: [{ name: 'Load', data: data.load || [] }], colors: ['#14b8a6'], formatter: fmtNumber },
-                    disk: { series: [{ name: 'Disk %', data: data.disk || [] }], colors: ['#ef4444'], formatter: fmtPercent },
-                });
-
-                const charts = {};
-                const specs = build(initial || {});
-                for (const [key, spec] of Object.entries(specs)) {
-                    const el = document.getElementById(`fleet-chart-${key}`);
-                    if (! el) { continue; }
-                    const chart = new ApexCharts(el, baseOptions(spec.series, spec.colors, spec.formatter));
-                    chart.render();
-                    charts[key] = chart;
-                }
-                window.syncChartTooltips('{!! $chartId !!}', Object.values(charts));
-
-                const renderLegends = specs => {
-                    for (const [key, spec] of Object.entries(specs)) {
-                        renderChartLegend(document.getElementById(`fleet-chart-${key}-legend`), spec.series.map((series, i) => ({
-                            name: series.name, color: spec.colors[i], data: series.data, formatter: spec.formatter,
-                        })));
-                    }
-                };
-                renderLegends(specs);
-
-                Livewire.on('refreshChartData-{!! $chartId !!}', payload => {
-                    if (typeof checkTheme === 'function') { checkTheme(); }
-                    const data = Array.isArray(payload) ? payload[0] : payload;
-                    if (! data) { return; }
-                    const next = build(data);
-                    for (const [key, chart] of Object.entries(charts)) {
-                        chart.updateSeries(next[key].series);
-                    }
-                    renderLegends(next);
-                });
-                });
-            })();
-        </script>
-    @endscript
 </div>

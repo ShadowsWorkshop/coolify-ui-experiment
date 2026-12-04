@@ -10,6 +10,7 @@
         <x-server.sidebar :server="$server" activeMenu="analytics" />
 
         <div class="flex w-full min-w-0 flex-col gap-6">
+            {{-- How the traffic is collected first, then the analytics. --}}
             @can('update', $server)
                 <livewire:server.traffic-analytics-settings :server="$server"
                     :key="'server-traffic-analytics-settings-'.$server->uuid" />

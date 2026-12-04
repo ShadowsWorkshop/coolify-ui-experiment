@@ -1,29 +1,13 @@
 <div>
     <x-slot:title>Admin | Coolify</x-slot>
     <div class="mt-8 flex w-full max-w-none flex-col gap-6 lg:mt-3">
-        <section class="grid gap-3 sm:grid-cols-3">
-            <div class="rounded-[10px] border border-neutral-200 bg-white p-4 dark:border-white/[0.07] dark:bg-surface">
-                <div class="text-xs font-medium text-neutral-500 dark:text-fg-dim">Current user</div>
-                <div class="mt-2 truncate text-sm font-semibold text-black dark:text-fg">
-                    {{ auth()->user()->name }}
-                </div>
-                <div class="mt-0.5 truncate text-xs text-neutral-500 dark:text-fg-faint">
-                    {{ auth()->user()->email }}
-                </div>
-            </div>
-            <div class="rounded-[10px] border border-neutral-200 bg-white p-4 dark:border-white/[0.07] dark:bg-surface">
-                <div class="text-xs font-medium text-neutral-500 dark:text-fg-dim">Active subscribers</div>
-                <div class="mt-2 text-2xl font-semibold tracking-tight text-black dark:text-fg">
-                    {{ $activeSubscribers }}
-                </div>
-            </div>
-            <div class="rounded-[10px] border border-neutral-200 bg-white p-4 dark:border-white/[0.07] dark:bg-surface">
-                <div class="text-xs font-medium text-neutral-500 dark:text-fg-dim">Inactive subscribers</div>
-                <div class="mt-2 text-2xl font-semibold tracking-tight text-black dark:text-fg">
-                    {{ $inactiveSubscribers }}
-                </div>
-            </div>
-        </section>
+        <x-ui.stat.group class="sm:grid-cols-3">
+            <x-ui.stat label="Current user" :hint="auth()->user()->email">
+                <span class="block truncate text-sm">{{ auth()->user()->name }}</span>
+            </x-ui.stat>
+            <x-ui.stat label="Active subscribers" :value="$activeSubscribers" />
+            <x-ui.stat label="Inactive subscribers" :value="$inactiveSubscribers" />
+        </x-ui.stat.group>
 
         @if (session('impersonating'))
             <x-callout type="warning" title="Impersonation is active">
@@ -34,16 +18,10 @@
             </x-callout>
         @endif
 
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>User lookup</h2>
-                    <p>Find an account and switch into it for support or administration.</p>
-                </div>
-            </div>
-            <div class="application-settings-section-body p-0!">
+        <x-ui.section title="User lookup"
+            description="Find an account and switch into it for support or administration.">
                 <form wire:submit="submitSearch"
-                    class="flex items-end gap-2 border-b border-neutral-200 p-4 dark:border-white/[0.06]">
+                    class="flex items-end gap-2 mb-3">
                     <div class="max-w-md flex-1">
                         <x-forms.input wire:model="search" label="Name or email"
                             placeholder="Search for a user…" />
@@ -59,50 +37,49 @@
                         <x-empty size="sm" title="No users found"
                             description="No account matches {{ $search }}." icon-name="profile" />
                     @else
-                        <div class="data-table">
-                            <div class="data-table-header admin-search-table-grid">
-                                <span>Name</span>
-                                <span>Email</span>
-                                <span>Subscription</span>
-                                <span class="text-right">Actions</span>
-                            </div>
+                        <x-ui.table label="Users"
+                            columns="minmax(10rem, 1fr) minmax(12rem, 1.2fr) 8rem 7rem">
+                            <x-slot:head>
+                                <x-ui.table.th>Name</x-ui.table.th>
+                                <x-ui.table.th>Email</x-ui.table.th>
+                                <x-ui.table.th>Subscription</x-ui.table.th>
+                                <x-ui.table.th align="right">Actions</x-ui.table.th>
+                            </x-slot:head>
                             @foreach ($foundUsers as $user)
                                 @php
                                     $hasActiveSubscription = $user->teams()
                                         ->whereRelation('subscription', 'stripe_invoice_paid', true)
                                         ->exists();
                                 @endphp
-                                <div
-                                    class="data-table-row admin-search-table-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.06]">
-                                    <div class="truncate text-[12px] font-semibold text-black dark:text-fg">
+                                <x-ui.table.row>
+                                    <x-ui.table.cell label="Name" class="truncate font-semibold text-black dark:text-fg">
                                         {{ $user->name }}
-                                    </div>
-                                    <div class="truncate text-[11px] text-neutral-600 dark:text-fg-dim">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell label="Email" class="truncate text-neutral-600 dark:text-fg-dim">
                                         {{ $user->email }}
-                                    </div>
-                                    <div>
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell label="Subscription">
                                         <x-status-badge :status="$hasActiveSubscription ? 'Active' : 'Inactive'"
                                             :type="$hasActiveSubscription ? 'success' : 'neutral'" />
-                                    </div>
-                                    <div class="flex justify-end">
-                                        <button type="button" class="button"
-                                            wire:click="switchUser({{ $user->id }})">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.actions>
+                                        <x-ui.button wire:click="switchUser({{ $user->id }})">
                                             Switch user
-                                        </button>
-                                    </div>
-                                </div>
+                                        </x-ui.button>
+                                    </x-ui.table.actions>
+                                </x-ui.table.row>
                             @endforeach
-                            <div
-                                class="flex min-h-11 items-center border-t border-neutral-200 px-4 text-[11px] text-neutral-500 dark:border-white/[0.08] dark:text-fg-faint">
-                                {{ $foundUsers->count() }} {{ Str::plural('matching user', $foundUsers->count()) }}
-                            </div>
-                        </div>
+                            <x-slot:footer>
+                                <span class="text-[11px] text-neutral-500 dark:text-fg-faint">
+                                    {{ $foundUsers->count() }} {{ Str::plural('matching user', $foundUsers->count()) }}
+                                </span>
+                            </x-slot:footer>
+                        </x-ui.table>
                     @endif
                 @else
                     <x-empty size="sm" title="Search for an account"
                         description="Enter a name or email address to begin." icon-name="profile" />
                 @endif
-            </div>
-        </section>
+        </x-ui.section>
     </div>
 </div>

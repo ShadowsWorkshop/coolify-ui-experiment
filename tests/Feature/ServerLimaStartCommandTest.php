@@ -45,7 +45,7 @@ it('shows the lima start command on lima server general pages in development', f
     foreach (limaStartCommandDefinitions() as $definition) {
         $server = createServerForLimaStartCommandTest($definition['uuid'], $definition['port']);
 
-        $this->get(route('server.show', ['server_uuid' => $server->uuid]))
+        $this->get(route('server.general', ['server_uuid' => $server->uuid]))
             ->assertSuccessful()
             ->assertSee('Start this Lima VM locally')
             ->assertSee($definition['command']);
@@ -57,7 +57,7 @@ it('does not show the lima start command outside development', function () {
 
     $server = createServerForLimaStartCommandTest('lima-ubuntu-2404', 2222);
 
-    $this->get(route('server.show', ['server_uuid' => $server->uuid]))
+    $this->get(route('server.general', ['server_uuid' => $server->uuid]))
         ->assertSuccessful()
         ->assertDontSee('Start this Lima VM locally')
         ->assertDontSee('limactl start --yes --name=coolify-lima-ubuntu-2404 docker/lima/ubuntu-2404.yaml');

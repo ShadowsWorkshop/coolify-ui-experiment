@@ -1,16 +1,7 @@
 <div class="flex w-full flex-col gap-4">
-    <div
-        class="flex items-start gap-3 rounded-lg bg-neutral-100 px-3 py-2.5 text-sm text-neutral-600 dark:bg-white/[0.04] dark:text-fg-dim">
-        <div
-            class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-neutral-500 shadow-[0_0_0_1px_var(--coollabs-hairline)] dark:bg-raised dark:text-fg-dim">
-            <x-reicon name="feedback" class="size-4" />
-        </div>
-        <div class="min-w-0">
-            <p class="font-medium text-black dark:text-fg">Tell us what you need</p>
-            <p class="mt-0.5 text-xs leading-5">Share a problem, question, or idea. Include enough context for us to
-                understand what happened.</p>
-        </div>
-    </div>
+    <x-ui.notice tone="info" icon="feedback" title="Tell us what you need">
+        Share a problem, question, or idea. Include enough context for us to understand what happened.
+    </x-ui.notice>
 
     <form wire:submit="submit" class="flex flex-col gap-4">
         <x-forms.input minlength="3" required id="subject" label="Subject"

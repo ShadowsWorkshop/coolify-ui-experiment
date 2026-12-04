@@ -1,9 +1,9 @@
 @props(['desktop' => false])
 
 <nav @class([
-    'sidebar-nav flex min-h-0 flex-col flex-1 border-r border-black/[0.06] dark:border-white/[0.04] pt-2',
-    'bg-neutral-50 dark:bg-app' => $desktop,
-    'bg-white dark:bg-panel' => ! $desktop,
+    'sidebar-nav flex min-h-0 flex-col flex-1 pt-2',
+    'rounded-b-(--island-radius) bg-(--island-bg)' => $desktop,
+    'border-r border-black/[0.06] dark:border-white/[0.04] bg-white dark:bg-panel' => ! $desktop,
 ])
     :class="collapsed ? 'px-2 lg:px-3 sidebar-collapsed' : 'px-2 lg:px-3'"
     @mouseover="
@@ -93,12 +93,12 @@
                 :title="hasPageSearch
                     ? 'Search this page and everything (Press / or ' + modKeyLabel + 'K, then Tab to switch)'
                     : 'Search (Press / or ' + modKeyLabel + 'K)'"
-                class="menu-item menu-search justify-between !rounded-lg !bg-neutral-100 dark:!bg-white/[0.04] hover:!bg-neutral-200 dark:hover:!bg-white/[0.07] !text-fg-faint">
+                class="menu-item menu-search justify-between !rounded-lg !bg-neutral-100 dark:!bg-white/[0.02] hover:!bg-neutral-200 dark:hover:!bg-white/[0.035] !text-fg-faint">
                 <span class="flex items-center gap-2.5 min-w-0">
                     <x-reicon name="search" class="menu-item-icon" />
                     <span class="menu-item-label truncate" :class="collapsed && 'lg:hidden'">Search</span>
                 </span>
-                <kbd class="px-1.5 py-0.5 text-[11px] font-medium text-fg-faint bg-neutral-200 dark:bg-white/[0.06] rounded-lg border border-transparent dark:border-white/5"
+                <kbd class="px-1.5 py-0.5 text-[11px] font-medium text-fg-faint bg-neutral-200 dark:bg-white/[0.03] rounded-lg border border-transparent dark:border-white/5"
                     :class="collapsed && 'lg:hidden'" x-text="modKeyLabel + 'K'"></kbd>
             </button>
         </div>
@@ -212,7 +212,7 @@
                         <li class="mb-1">
                             <button type="button" @click="navLevel = {{ $previousDepth }}; navSwap = 'back'"
                                 title="{{ $navMenu['backTitle'] }}" aria-label="{{ $navMenu['backTitle'] }}"
-                                class="menu-item menu-back bg-transparent! hover:bg-neutral-100! dark:hover:bg-white/[0.06]!" :class="collapsed && 'lg:justify-center lg:px-0'">
+                                class="menu-item menu-back bg-transparent! hover:bg-neutral-100! dark:hover:bg-white/[0.03]!" :class="collapsed && 'lg:justify-center lg:px-0'">
                                 <span class="menu-back-icon flex shrink-0 items-center justify-center">
                                     <x-reicon name="chevron-down" class="size-3 rotate-90 text-coollabs dark:text-fg-dim" />
                                 </span>
@@ -237,7 +237,7 @@
                     <ul role="list" class="flex flex-col gap-y-0.5" :class="navSwap && 'nav-swap-' + navSwap">
                         <li class="mb-1">
                             <button type="button" @click="submenu = ''; navSwap = 'back'" title="Back to the main menu" aria-label="Back to the main menu"
-                                class="menu-item menu-back bg-transparent! hover:bg-neutral-100! dark:hover:bg-white/[0.06]!" :class="collapsed && 'lg:justify-center lg:px-0'">
+                                class="menu-item menu-back bg-transparent! hover:bg-neutral-100! dark:hover:bg-white/[0.03]!" :class="collapsed && 'lg:justify-center lg:px-0'">
                                 {{-- As wide as a menu icon (with its tile), so the chevron lines up with the icons below. --}}
                                 <span class="menu-back-icon flex shrink-0 items-center justify-center">
                                     <x-reicon name="chevron-down" class="size-3 rotate-90 text-coollabs dark:text-fg-dim" />
@@ -282,7 +282,7 @@
                         <li class="mb-1">
                             <button type="button" @click="navLevel = {{ array_key_last($navContext) }}; navSwap = 'forward'"
                                 title="Back to the {{ $navContextName }} menu" aria-label="Back to the {{ $navContextName }} menu"
-                                class="menu-item menu-back bg-transparent! hover:bg-neutral-100! dark:hover:bg-white/[0.06]!" :class="collapsed && 'lg:justify-center lg:px-0'">
+                                class="menu-item menu-back bg-transparent! hover:bg-neutral-100! dark:hover:bg-white/[0.03]!" :class="collapsed && 'lg:justify-center lg:px-0'">
                                 <span class="flex-1 truncate pl-6 text-center font-medium text-black dark:text-fg"
                                     :class="collapsed && 'lg:hidden'">{{ $navContextName }}</span>
                                 <span class="menu-back-icon flex shrink-0 items-center justify-center">
@@ -359,16 +359,19 @@
     </ul>
     {{-- Sidebar footer (desktop only; mobile uses a temporary slide-over). It stays visible;
          only the menu above it scrolls on short or zoomed-in screens. --}}
-    <div class="sidebar-footer shrink-0 -mx-2 hidden flex-col gap-1 bg-neutral-50 px-2 py-2 dark:bg-transparent lg:-mx-3 lg:flex lg:px-3">
+    <div class="sidebar-footer shrink-0 -mx-2 hidden flex-col gap-1 rounded-b-(--island-radius) bg-(--island-bg) px-2 py-2 dark:bg-transparent lg:-mx-3 lg:flex lg:px-3">
+        @if ($desktop && isInstanceAdmin() && ! isCloud())
+            @persist('upgrade')
+                <livewire:upgrade sidebar-card key="sidebar-upgrade" />
+            @endpersist
+        @endif
         <div class="flex items-center gap-1" :class="collapsed ? 'flex-col justify-center' : 'justify-between'">
             <x-top-user-menu sidebar />
-            <button type="button" @click="toggleSidebar()" title="Toggle sidebar" aria-label="Toggle sidebar"
-                class="menu-item sidebar-toggle w-8 shrink-0 justify-center px-0">
-                <svg class="menu-item-icon" viewBox="0 0 24 24" fill="none">
-                    <rect x="3" y="5" width="18" height="14" rx="4" stroke="currentColor" stroke-width="1.6" />
-                    <path :d="collapsed ? 'M16 9v6' : 'M8 9v6'" d="M8 9v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                </svg>
-            </button>
+            {{-- Same button and fill as the account pill (top-user-menu, sidebar). --}}
+            <x-ui.button square x-on:click="toggleSidebar()" title="Toggle sidebar" label="Toggle sidebar"
+                class="sidebar-toggle shrink-0 !rounded-full !border-neutral-200 !bg-white !shadow-none hover:!bg-neutral-50 dark:!border-white/[0.08] dark:!bg-white/[0.03] dark:hover:!bg-white/[0.06]">
+                <x-reicon name="sidebar-toggle" class="size-4 transition-transform" ::class="collapsed && '-scale-x-100'" />
+            </x-ui.button>
         </div>
     </div>
     <div x-show="collapsed && tooltip.show" x-cloak x-transition.opacity.duration.100ms

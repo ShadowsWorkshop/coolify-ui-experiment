@@ -318,7 +318,9 @@ test('the list page remembers the table or grid choice and opens it again', func
         ->withUnencryptedCookie($cookie, 'grid')
         ->get(route('server.index'))
         ->assertOk()
-        ->assertSee("viewMode: 'grid'", false);
+        ->assertSee("viewMode: 'grid'", false)
+        // Browser Back restores the view the user chose later, not this first one (keep-on-back.js).
+        ->assertSee('x-keep-on-back="viewMode sortBy page pageSize search"', false);
 });
 
 test('one server canvas loads the unmanaged containers of that server', function () {
@@ -386,16 +388,19 @@ test('server zones show host facts, the proxy and a usage endpoint only when met
 
 test('the usage endpoint returns the latest Sentinel values and never another team server', function () {
     $server = Mockery::mock($this->web)->makePartial();
-    $server->shouldReceive('prefetchMetrics')->once()->with(['cpu', 'memory', 'disk'], 1);
+    $server->shouldReceive('prefetchMetrics')->once()->with(['cpu', 'memory', 'disk', 'load', 'network'], 1, ['disk' => 10]);
     $server->shouldReceive('getCpuMetrics')->andReturn([[1, 10.0], [2, 12.34]]);
     $server->shouldReceive('getMemoryMetrics')->andReturn([[2, 40.0]]);
-    $server->shouldReceive('getDiskMetrics')->andThrow(new RuntimeException('no disk data'));
+    $server->shouldReceive('getDiskMetrics')->with(10)->andThrow(new RuntimeException('no disk data'));
+    $server->shouldReceive('getLoadMetrics')->andReturn([[2, 0.456]]);
+    $server->shouldReceive('getNetworkMetrics')->andReturn(['rx' => [[2, 7270.44]], 'tx' => []]);
 
-    expect(app(ServerCanvas::class)->usage($server))->toBe(['cpu' => 12.3, 'memory' => 40.0, 'disk' => null]);
+    expect(app(ServerCanvas::class)->usage($server))
+        ->toBe(['cpu' => 12.3, 'memory' => 40.0, 'disk' => null, 'load' => 0.46, 'rx' => 7270.4, 'tx' => null]);
 
     $this->web->settings->forceFill(['is_metrics_enabled' => false])->saveQuietly();
     serverCanvasSession($this, $this->admin, $this->team)->getJson("/canvas/api/servers/{$this->web->uuid}/canvas/usage")
-        ->assertOk()->assertExactJson(['cpu' => null, 'memory' => null, 'disk' => null]);
+        ->assertOk()->assertExactJson(['cpu' => null, 'memory' => null, 'disk' => null, 'load' => null, 'rx' => null, 'tx' => null]);
 
     $otherTeam = Team::factory()->create(['show_boarding' => false]);
     $foreign = Server::factory()->create(['team_id' => $otherTeam->id]);
@@ -473,4 +478,26 @@ test('members and other teams cannot move a server zone', function () {
         ->assertJsonPath('positions', []);
 
     expect($this->web->fresh()->canvas_position)->toBeNull();
+});
+
+test('an empty usage read is not cached, so the next read tries Sentinel again', function () {
+    $empty = Mockery::mock($this->web)->makePartial();
+    $empty->shouldReceive('prefetchMetrics')->once();
+    foreach (['getCpuMetrics', 'getMemoryMetrics', 'getDiskMetrics', 'getLoadMetrics'] as $method) {
+        $empty->shouldReceive($method)->andReturn(null);
+    }
+    $empty->shouldReceive('getNetworkMetrics')->andReturn(null);
+
+    expect(app(ServerCanvas::class)->usage($empty))
+        ->toBe(['cpu' => null, 'memory' => null, 'disk' => null, 'load' => null, 'rx' => null, 'tx' => null]);
+
+    $full = Mockery::mock($this->web)->makePartial();
+    $full->shouldReceive('prefetchMetrics')->once();
+    $full->shouldReceive('getCpuMetrics')->andReturn([[1, 21.0]]);
+    foreach (['getMemoryMetrics', 'getDiskMetrics', 'getLoadMetrics'] as $method) {
+        $full->shouldReceive($method)->andReturn(null);
+    }
+    $full->shouldReceive('getNetworkMetrics')->andReturn(null);
+
+    expect(app(ServerCanvas::class)->usage($full)['cpu'])->toBe(21.0);
 });

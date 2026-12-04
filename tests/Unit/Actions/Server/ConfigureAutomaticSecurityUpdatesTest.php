@@ -75,7 +75,7 @@ test('dnf installs dnf-automatic, applies only security updates and sets the tim
     expect($commands[0])->toBe('dnf install -y dnf-automatic')
         ->and($commands[1])
         ->toContain('f=/etc/dnf/automatic.conf')
-        ->toContain('(upgrade_type|apply_updates)[[:space:]]*=/d')
+        ->toContain('(upgrade_type|apply_updates|reboot)[[:space:]]*=/d')
         ->toContain('a upgrade_type = security')
         ->toContain('a apply_updates = yes')
         ->and($commands[2])
@@ -122,3 +122,21 @@ test('handle rejects a time that is not HH:MM', function (string $time) {
 test('handle rejects an unsupported package manager', function () {
     ConfigureAutomaticSecurityUpdates::run(new Server, 'zypper', true, '03:00');
 })->throws(RuntimeException::class);
+
+it('adds the reboot after a kernel fix and leaves the Docker fixes out unless they are allowed', function () {
+    expect(ConfigureAutomaticSecurityUpdates::aptConfig())->not->toContain('Automatic-Reboot')->not->toContain('Package-Blacklist')
+        ->and(ConfigureAutomaticSecurityUpdates::aptConfig(reboot: true))
+        ->toContain("Unattended-Upgrade::Automatic-Reboot \"true\";\nUnattended-Upgrade::Automatic-Reboot-WithUsers \"true\";\nUnattended-Upgrade::Automatic-Reboot-Time \"now\";")
+        ->and(ConfigureAutomaticSecurityUpdates::aptConfig(allowDocker: false))
+        ->toContain("Unattended-Upgrade::Package-Blacklist {\n    \"docker-ce$\";")
+        ->toContain('    "containerd.io$";')
+        ->toContain('    "docker.io$";');
+
+    $apt = ConfigureAutomaticSecurityUpdates::commands('apt', true, '03:00', true, false);
+    expect(base64_decode(str($apt[2])->between("echo '", "' | base64")->value()))->toBe(ConfigureAutomaticSecurityUpdates::aptConfig(true, false))
+        ->and(ConfigureAutomaticSecurityUpdates::commands('dnf', true, '03:00', true)[1])->toContain('/^\[commands\]/a reboot = when-needed')
+        ->toContain('(upgrade_type|apply_updates|reboot)[[:space:]]*=')
+        ->and(ConfigureAutomaticSecurityUpdates::commands('dnf', true, '03:00')[1])->toContain('/^\[commands\]/a reboot = never')
+        ->and(ConfigureAutomaticSecurityUpdates::canSkipDocker('apt'))->toBeTrue()
+        ->and(ConfigureAutomaticSecurityUpdates::canSkipDocker('dnf'))->toBeFalse();
+});

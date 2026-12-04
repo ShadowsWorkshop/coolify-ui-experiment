@@ -293,6 +293,72 @@ it('classifies risky packages per package manager', function (string $packageMan
     ['apk', 'musl', 'system'],
 ]);
 
+it('reads the packages that need a reboot and the unused packages', function () {
+    $action = new CheckUpdates;
+
+    expect($action->parseRebootPackages("libssl3\nopenssh-server\nlibssl3\n"))->toBe(['libssl3', 'openssh-server'])
+        ->and($action->parseRebootPackages(''))->toBe([])
+        ->and($action->parseAptAutoremove("Reading package lists...\nRemv criu [3.17.1-2+deb12u2]\nRemv libnet1 [1.1.6+dfsg-3.2]\n"))->toBe([['package' => 'criu', 'version' => '3.17.1-2+deb12u2'], ['package' => 'libnet1', 'version' => '1.1.6+dfsg-3.2']])
+        ->and($action->parseAptAutoremove(''))->toBe([]);
+});
+
+it('reads the apt history with the source of each change, the newest first, in UTC', function () {
+    $output = <<<'LOG'
+OFFSET|+0100
+
+Start-Date: 2026-11-10  07:13:25
+Commandline: apt -y install curl
+Requested-By: ops (1000)
+Install: libcurl4:arm64 (7.88.1-10+deb12u8, automatic), curl:arm64 (7.88.1-10+deb12u8)
+End-Date: 2026-11-10  07:13:43
+
+Start-Date: 2026-11-12  06:25:01
+Upgrade: libssl3:arm64 (3.0.15-1~deb12u1, 3.0.22-1~deb12u2), openssl:arm64 (3.0.15-1~deb12u1, 3.0.22-1~deb12u2)
+End-Date: 2026-11-12  06:25:09
+
+Start-Date: 2026-11-14  15:32:50
+Commandline: apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install --only-upgrade ca-certificates
+Upgrade: ca-certificates:all (20230311, 20250419~deb12u2)
+End-Date: 2026-11-14  15:32:56
+
+Start-Date: 2026-11-14  15:30:00
+Commandline: apt-get -y remove criu
+Remove: criu:arm64 (3.17.1-2+deb12u2)
+End-Date: 2026-11-14  15:30:01
+
+Start-Date: 2026-11-14  15:40:00
+Commandline: apt-get -y autoremove
+Remove: criu:arm64 (3.17.1-2+deb12u2), libnet1:arm64 (1.1.6+dfsg-3.2)
+Error: Sub-process /usr/bin/dpkg returned an error code (1)
+End-Date: 2026-11-14  15:40:02
+LOG;
+
+    $history = (new CheckUpdates)->parseAptHistory($output);
+
+    expect($history)->toHaveCount(5)
+        ->and(array_column($history, 'source'))->toBe(['coolify', 'coolify', 'coolify', 'automatic', 'command'])
+        ->and($history[0]['at'])->toBe('2026-11-14T14:40:00Z')
+        ->and($history[0]['counts'])->toBe(['remove' => 2])
+        ->and($history[0]['error'])->toBe('Sub-process /usr/bin/dpkg returned an error code (1)')
+        ->and($history[2]['packages'])->toBe([['package' => 'ca-certificates', 'action' => 'upgrade', 'from' => '20230311', 'to' => '20250419~deb12u2']])
+        ->and($history[3]['counts'])->toBe(['upgrade' => 2])
+        ->and($history[4]['command'])->toBe('apt -y install curl')
+        ->and($history[4]['user'])->toBe('ops')
+        ->and($history[4]['packages'][0])->toBe(['package' => 'libcurl4', 'action' => 'install', 'from' => null, 'to' => '7.88.1-10+deb12u8']);
+});
+
+it('tells what the update of a package does to the server', function (string $packageManager, string $package, ?string $impact) {
+    expect(CheckUpdates::impactFor($packageManager, $package))->toBe($impact);
+})->with([
+    ['apt', 'docker-ce', 'docker'],
+    ['apt', 'openssh-server', 'ssh'],
+    ['apt', 'libc6', 'reboot'],
+    ['apt', 'linux-image-6.8.0-139-generic', 'reboot'],
+    ['apt', 'systemd', 'services'],
+    ['dnf', 'glibc-langpack-en', 'reboot'],
+    ['apt', 'curl', null],
+]);
+
 it('reads the reboot status and runs its check as one sudo shell script', function () {
     $action = new CheckUpdates;
 

@@ -3,17 +3,14 @@
         @assets
             @vite('resources/js/passkeys.js')
         @endassets
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Passkeys</h2>
-                    <p>Sign in with your fingerprint, face, or a security key. A passkey sign-in skips two-factor authentication.</p>
-                </div>
-                @if ($available && ! $show_form)
-                    <a class="button" href="{{ route('profile.passkeys.confirm') }}">Add passkey</a>
-                @endif
-            </div>
-            <div class="application-settings-section-body flex flex-col gap-4">
+        <x-ui.section title="Passkeys"
+            description="Sign in with your fingerprint, face, or a security key. A passkey sign-in skips two-factor authentication.">
+            @if ($available && ! $show_form)
+                <x-slot:actions>
+                    <x-ui.button :href="route('profile.passkeys.confirm')">Add passkey</x-ui.button>
+                </x-slot:actions>
+            @endif
+            <div class="flex flex-col gap-4">
                 @unless ($available)
                     <x-callout type="info" title="Passkeys are not available on this address">
                         Passkeys need HTTPS on the instance domain, or <code>localhost</code>. An IP address does not work.
@@ -99,6 +96,6 @@
                     <p class="text-sm text-error">{{ $message }}</p>
                 @enderror
             </div>
-        </section>
+        </x-ui.section>
     @endif
 </div>

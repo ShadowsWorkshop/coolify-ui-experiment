@@ -8,6 +8,7 @@ use App\Events\ApplicationStatusChanged;
 use App\Models\Application;
 use App\Models\Server;
 use App\Models\StandaloneDocker;
+use App\Support\ReplicaBalancer;
 use App\Traits\ListensToTeamChannel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -24,6 +25,18 @@ class Destination extends Component
 
     public Collection $networks;
 
+    /** The Add a server dialog is open. */
+    public bool $addServerDialog = false;
+
+    /** How the application scales (applications only): single (one container), replicas (several on one server) or servers. */
+    public string $mode = 'single';
+
+    /** The number of containers on the server in the replicas mode. */
+    public int $replicas = 2;
+
+    /** How the proxy shares the requests between the replicas, see App\Support\ReplicaBalancer. */
+    public array $balancer = ReplicaBalancer::DEFAULTS;
+
     public function getListeners()
     {
         return [
@@ -39,6 +52,80 @@ class Destination extends Component
     {
         $this->networks = collect([]);
         $this->loadData();
+        if ($this->resource instanceof Application) {
+            $replicas = (int) ($this->resource->settings->replicas ?? 1);
+            $this->replicas = max(2, $replicas);
+            $this->balancer = ReplicaBalancer::of($this->resource);
+            // A mode chosen on the page stays until a reload, also before a server is added.
+            if ($this->resource->additional_networks()->exists()) {
+                $this->mode = 'servers';
+            } elseif ($replicas > 1) {
+                $this->mode = 'replicas';
+            } elseif ($this->mode === 'replicas') {
+                $this->mode = 'single';
+            }
+        }
+    }
+
+    /**
+     * Switch how the application scales. Replicas and several servers do not go together; the servers are not
+     * removed here, because removing one stops the application on it.
+     */
+    public function chooseMode(string $mode)
+    {
+        try {
+            $this->authorize('update', $this->resource);
+            if (! $this->resource instanceof Application || ! in_array($mode, ['single', 'replicas', 'servers'], true)) {
+                return;
+            }
+            $hasServers = $this->resource->additional_networks()->exists();
+            if ($hasServers && $mode !== 'servers') {
+                $this->dispatch('error', 'Remove the other servers first', $mode === 'replicas'
+                    ? 'Replicas run on one server. Remove the other servers in the table, then switch.'
+                    : 'The application runs on several servers. Remove the other servers in the table, then switch.');
+
+                return;
+            }
+            if ($mode === 'replicas' && ($reason = $this->resource->replicasUnavailableReason())) {
+                $this->dispatch('error', 'Replicas are not available', $reason);
+
+                return;
+            }
+            if ($mode === 'servers' && ($reason = $this->resource->additionalServersUnavailableReason(ignoreReplicas: true))) {
+                $this->dispatch('error', 'Several servers are not available', $reason);
+
+                return;
+            }
+            $this->saveReplicaCount($mode === 'replicas' ? max(2, $this->replicas) : 1);
+            $this->mode = $mode;
+        } catch (\Throwable $e) {
+            return handleError($e, $this);
+        }
+    }
+
+    public function saveReplicas()
+    {
+        try {
+            $this->authorize('update', $this->resource);
+            $this->validate(['replicas' => 'required|integer|min:2|max:'.Application::MAX_REPLICAS, ...ReplicaBalancer::rules('balancer.')]);
+            $this->balancer = ReplicaBalancer::normalize($this->balancer);
+            $this->resource->settings->update(['replica_balancer' => $this->balancer]);
+            $this->saveReplicaCount($this->replicas);
+            $this->resource->refresh();
+            $this->dispatch('success', 'Replicas saved', "Deploy to run {$this->replicas} containers with these settings.");
+        } catch (\Throwable $e) {
+            return handleError($e, $this);
+        }
+    }
+
+    private function saveReplicaCount(int $count): void
+    {
+        $settings = $this->resource->settings;
+        if ((int) $settings->replicas === $count) {
+            return;
+        }
+        $settings->update(['replicas' => $count]);
+        $this->resource->refresh();
     }
 
     public function loadData()
@@ -257,6 +344,8 @@ class Destination extends Component
             $this->resource->additional_networks()->syncWithoutDetaching([
                 $network->id => ['server_id' => $server->id],
             ]);
+            $this->addServerDialog = false;
+            $this->dispatch('success', 'Server added', "Deploy to start the application on {$server->name}.");
             $this->dispatch('refresh');
         } catch (\Throwable $e) {
             return handleError($e, $this);

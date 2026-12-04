@@ -21315,7 +21315,7 @@
                                     "wildcard_domain": {
                                         "type": "string",
                                         "nullable": true,
-                                        "description": "Wildcard domain (URL) used to generate domains for new resources on this server. Null removes it."
+                                        "description": "Base domains (URLs, comma separated) used to generate domains for new resources on this server. Null removes them."
                                     },
                                     "server_timezone": {
                                         "type": "string",

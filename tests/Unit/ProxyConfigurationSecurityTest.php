@@ -63,12 +63,13 @@ test('proxy configuration rejects path traversal filenames', function (string $f
 ]);
 
 test('dynamic proxy components use filename-safe validation', function () {
-    $deleteComponent = file_get_contents(getcwd().'/app/Livewire/Server/Proxy/DynamicConfigurationNavbar.php');
+    // Delete is on Proxy › Config Files (the Dynamic configuration section) since the Dynamic Configurations page is gone.
+    $deleteComponent = file_get_contents(getcwd().'/app/Livewire/Server/Proxy/Config.php');
     $createComponent = file_get_contents(getcwd().'/app/Livewire/Server/Proxy/NewDynamicConfiguration.php');
 
     expect($deleteComponent)
-        ->toContain("validateFilenameSafe(\$file, 'proxy configuration filename')")
-        ->not->toContain("validateShellSafePath(\$file, 'proxy configuration filename')");
+        ->toContain("validateFilenameSafe(\$name, 'proxy configuration filename')")
+        ->not->toContain("validateShellSafePath(\$name, 'proxy configuration filename')");
 
     expect($createComponent)
         ->toContain("validateFilenameSafe(\$this->fileName, 'proxy configuration filename')")

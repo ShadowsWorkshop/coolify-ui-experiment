@@ -23,9 +23,11 @@
                     <p class="text-xs text-neutral-500 dark:text-fg-dim">Nothing uses this key.</p>
                 @else
                     @if (array_sum($counts) > 5)
-                        <input type="search" class="input mb-2" placeholder="Search by name"
-                            aria-label="Search where this key is used" wire:model.live.debounce.300ms="usageSearch"
-                            x-on:keydown.enter.prevent />
+                        <div class="mb-2">
+                            <x-ui.input type="search" placeholder="Search by name"
+                                aria-label="Search where this key is used" wire:model.live.debounce.300ms="usageSearch"
+                                x-on:keydown.enter.prevent />
+                        </div>
                     @endif
                     <ul class="max-h-48 divide-y divide-neutral-200 overflow-y-auto rounded-md border border-neutral-200 text-sm dark:divide-white/[0.06] dark:border-white/[0.08]">
                         @forelse ($rows as $usage)

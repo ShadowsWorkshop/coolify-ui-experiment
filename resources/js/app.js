@@ -1,15 +1,29 @@
 import { copyTextToClipboard } from './clipboard.js';
 import { initializeCopyButtonComponent } from './copy-button.js';
 import { initializeNumberStepperComponent } from './number-stepper.js';
+import { registerKeepOnBack } from './keep-on-back.js';
+import './ui/forms.js';
 import { initializeRuntimeLogsComponent } from './runtime-logs.js';
 import { initializeTerminalComponent } from './terminal.js';
 import './traffic-globe.js';
 import './traffic-table.js';
+import './deployment-playhead.js';
+import './deployment-usage.js';
 import { registerLivewireRequestFailureHandler } from './livewire-request-failure.js';
 import { registerLivewireUpdateDedupe } from './livewire-update-dedupe.js';
 import { parseSubmitAction } from './modal-confirmation.js';
 import { dismissSecurityCallout, securityCallout } from './security-callout.js';
+import { explainDockerRunFlags } from './docker-run-flags.js';
+import { metricChart, uiSparkline } from './metric-charts.js';
+import { proxyMetricChart, proxyMetrics } from './proxy-metrics.js';
+import { proxyUsageChart, serverStatusSummary, serverTableRow, serverUsageChart, serverUsageDisplay, serverUsageRings } from './server-usage.js';
+import { serverConnection } from './server-connection.js';
+import { countryFlagUrl } from './country-flag.js';
+import './ui/data.js';
+import './ui/area-chart.js';
 import { vulnerabilitySearchItem } from './vulnerability-search.js';
+import './ui/foundations.js';
+import './ui/overlays.js';
 
 // The canvases (Svelte, Svelte Flow) load only on pages that have one. After the
 // import, each canvas mounts itself, also after later Livewire SPA navigation.
@@ -37,6 +51,26 @@ window.parseModalSubmitAction = parseSubmitAction;
 // Used by the command palette (global-search.blade.php) for vulnerability IDs.
 window.vulnerabilitySearchItem = vulnerabilitySearchItem;
 
+// Used by Application → General → Container to explain the Docker run options.
+window.explainDockerRunFlags = explainDockerRunFlags;
+
+// Used by the CPU, memory and disk rings on server cards (components/server-usage-rings) and the
+// gauges of the server page (components/server-resource-gauges).
+window.serverUsageRings = serverUsageRings;
+// Rows of the server tables (/servers list, dashboard Servers; components/server-table/cells).
+window.serverTableRow = serverTableRow;
+window.serverStatusSummary = serverStatusSummary;
+window.serverUsageDisplay = serverUsageDisplay;
+// The lines of the Resource usage chart on the server Overview (components/server-resource-gauges).
+window.serverUsageChart = serverUsageChart;
+window.proxyUsageChart = proxyUsageChart;
+window.proxyMetrics = proxyMetrics;
+window.proxyMetricChart = proxyMetricChart;
+window.metricChart = metricChart;
+window.uiSparkline = uiSparkline;
+window.serverConnection = serverConnection;
+window.countryFlagUrl = countryFlagUrl;
+
 // Used by the dashboard security callout (dashboard.blade.php).
 window.securityCallout = securityCallout;
 window.dismissSecurityCallout = dismissSecurityCallout;
@@ -60,10 +94,32 @@ document.addEventListener('livewire:navigated', () => {
 // Register the terminal data provider before Alpine initializes the page.
 // Keeping this registration independent from the current route also makes it
 // available before Alpine processes terminal markup after wire:navigate.
+// Coolify update shared by the sidebar update card and the version in the top bar: closing the card (until the next
+// version) shows an update arrow next to the version, which can bring the card back.
+document.addEventListener('alpine:init', () => {
+    window.Alpine.store('coolifyUpdate', {
+        latest: '',
+        dismissed: false,
+        set(latest) {
+            this.latest = latest;
+            this.dismissed = localStorage.getItem('upgradeCardDismissed') === latest;
+        },
+        dismiss() {
+            this.dismissed = true;
+            localStorage.setItem('upgradeCardDismissed', this.latest);
+        },
+        reopen() {
+            this.dismissed = false;
+            localStorage.removeItem('upgradeCardDismissed');
+        },
+    });
+});
 document.addEventListener('alpine:init', initializeTerminalComponent);
 document.addEventListener('alpine:init', initializeCopyButtonComponent);
 document.addEventListener('alpine:init', initializeNumberStepperComponent);
 document.addEventListener('alpine:init', initializeRuntimeLogsComponent);
+// x-keep-on-back: list pages keep their view, sort and page on browser Back (keep-on-back.js).
+document.addEventListener('alpine:init', () => registerKeepOnBack(window.Alpine));
 
 /**
  * Smooth-scroll a settings section into view, then flash its border for 500ms

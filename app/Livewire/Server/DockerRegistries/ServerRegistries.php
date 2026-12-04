@@ -20,6 +20,9 @@ class ServerRegistries extends Component
     #[Locked]
     public Server $server;
 
+    /** On the page of one server: the section is "Registries" instead of the server name. */
+    public bool $single = false;
+
     /** @var array<int, array{registry: string, logged_in: bool, source: ?string, username: ?string, used_by: array<int, array{type: string, name: string, link: ?string}>}> */
     public array $registries = [];
 

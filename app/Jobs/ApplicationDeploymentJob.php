@@ -27,6 +27,7 @@ use App\Services\DeploymentConfiguration\ApplicationConfigurationSnapshot;
 use App\Services\ImageScan\DeploymentImageScan;
 use App\Support\RemoteSecretReferences;
 use App\Support\RemoteSecretValueFormatter;
+use App\Support\ReplicaBalancer;
 use App\Support\ValidationPatterns;
 use App\Traits\EnvironmentVariableAnalyzer;
 use App\Traits\ExecuteRemoteCommand;
@@ -190,6 +191,9 @@ class ApplicationDeploymentJob implements ShouldBeEncrypted, ShouldQueue
      * @var list<string>|null
      */
     private ?array $containerNamesBeforeRollingUpdate = null;
+
+    /** @var list<string>|null The names of the new containers (replicas), see newContainerNames(). */
+    private ?array $newContainerNamesCache = null;
 
     private string $basedir;
 
@@ -3081,11 +3085,16 @@ class ApplicationDeploymentJob implements ShouldBeEncrypted, ShouldQueue
                 } else {
                     $this->application_deployment_queue->addLogEntry('----------------------------------------');
                     $this->application_deployment_queue->addLogEntry('Rolling update started.');
+                    if (count($this->newContainerNames()) > 1) {
+                        $this->application_deployment_queue->addLogEntry('Starting '.count($this->newContainerNames()).' replicas.');
+                    }
                     $this->containerNamesBeforeRollingUpdate = getCurrentApplicationContainerStatus($this->server, $this->application, $this->pull_request_id)
                         ->pluck('Names')
                         ->all();
                     $this->start_by_compose_file();
                     $this->health_check();
+                    // The deployment page shows this as its own step (App\Support\DeploymentSteps).
+                    $this->application_deployment_queue->addLogEntry('Switching traffic to the new container.');
                     $this->wait_for_proxy_to_route_new_container();
                     $this->stop_running_container();
                     $this->application_deployment_queue->addLogEntry('Rolling update completed.');
@@ -3134,7 +3143,7 @@ class ApplicationDeploymentJob implements ShouldBeEncrypted, ShouldQueue
             return;
         }
         $oldContainerNames = getCurrentApplicationContainerStatus($this->server, $this->application, $this->pull_request_id)
-            ->filter(fn ($container) => data_get($container, 'State') === 'running' && data_get($container, 'Names') !== $this->container_name)
+            ->filter(fn ($container) => data_get($container, 'State') === 'running' && ! in_array(data_get($container, 'Names'), $this->newContainerNames(), true))
             ->pluck('Names');
         if ($oldContainerNames->isEmpty()) {
             return;
@@ -3163,6 +3172,27 @@ class ApplicationDeploymentJob implements ShouldBeEncrypted, ShouldQueue
             ->count() > 1;
     }
 
+    /**
+     * The names of the new containers: the first one is container_name, replica N is the same name with -rN before the
+     * timestamp (isGeneratedContainerName() still matches). Replicas run only in a rolling update of the main deployment.
+     *
+     * @return list<string>
+     */
+    private function newContainerNames(): array
+    {
+        if ($this->newContainerNamesCache !== null && ($this->newContainerNamesCache[0] ?? null) === $this->container_name) {
+            return $this->newContainerNamesCache;
+        }
+        if ($this->pull_request_id !== 0 || $this->mainServer->isSwarm() || ! isGeneratedContainerName($this->container_name)) {
+            return $this->newContainerNamesCache = [$this->container_name];
+        }
+        $count = $this->application->replicaCount();
+        $prefix = str($this->container_name)->beforeLast('-')->value();
+        $stamp = str($this->container_name)->afterLast('-')->value();
+
+        return $this->newContainerNamesCache = collect(range(1, $count))->map(fn (int $i) => $i === 1 ? $this->container_name : "{$prefix}-r{$i}-{$stamp}")->all();
+    }
+
     private function health_check()
     {
         try {
@@ -3179,6 +3209,8 @@ class ApplicationDeploymentJob implements ShouldBeEncrypted, ShouldQueue
                 }
                 if ($this->container_name) {
                     $escapedContainerName = escapeshellarg($this->container_name);
+                    $newContainers = $this->newContainerNames();
+                    $escapedContainerNames = collect($newContainers)->map(fn (string $name) => escapeshellarg($name))->implode(' ');
                     $counter = 1;
                     $this->application_deployment_queue->addLogEntry('Waiting for healthcheck to pass on the new container.');
                     if ($this->full_healthcheck_url) {
@@ -3194,7 +3226,7 @@ class ApplicationDeploymentJob implements ShouldBeEncrypted, ShouldQueue
                     while ($counter <= $this->application->health_check_retries) {
                         $this->execute_remote_command(
                             [
-                                "docker inspect --format='{{json .State.Health.Status}}' {$escapedContainerName}",
+                                "docker inspect --format='{{json .State.Health.Status}}' {$escapedContainerNames}",
                                 'hidden' => true,
                                 'save' => 'health_check',
                                 'append' => false,
@@ -3206,7 +3238,15 @@ class ApplicationDeploymentJob implements ShouldBeEncrypted, ShouldQueue
                                 'append' => false,
                             ],
                         );
-                        $this->application_deployment_queue->addLogEntry("Attempt {$counter} of {$this->application->health_check_retries} | Healthcheck status: {$this->saved_outputs->get('health_check')}");
+                        // One status per new container: unhealthy if one is unhealthy, healthy when all are healthy.
+                        $statuses = collect(preg_split('/\R/', $this->trimmedSavedOutput('health_check')->value()))->map(fn (string $line) => trim($line, " \"\t"))->filter()->values();
+                        $healthCheckStatus = match (true) {
+                            $statuses->contains('unhealthy') => 'unhealthy',
+                            $statuses->count() === count($newContainers) && $statuses->every(fn (string $status) => $status === 'healthy') => 'healthy',
+                            default => $statuses->first(fn (string $status) => $status !== 'healthy') ?? 'starting',
+                        };
+                        $replicaNote = count($newContainers) > 1 ? ' ('.$statuses->filter(fn (string $status) => $status === 'healthy')->count().' of '.count($newContainers).' healthy)' : '';
+                        $this->application_deployment_queue->addLogEntry("Attempt {$counter} of {$this->application->health_check_retries} | Healthcheck status: \"{$healthCheckStatus}\"{$replicaNote}");
                         $health_check_logs = data_get(collect(json_decode($this->saved_outputs->get('health_check_logs')))->last(), 'Output', '(no logs)');
                         if (empty($health_check_logs)) {
                             $health_check_logs = '(no logs)';
@@ -3216,7 +3256,6 @@ class ApplicationDeploymentJob implements ShouldBeEncrypted, ShouldQueue
                             $this->application_deployment_queue->addLogEntry("Healthcheck logs: {$health_check_logs} | Return code: {$health_check_return_code}");
                         }
 
-                        $healthCheckStatus = $this->trimmedSavedOutput('health_check')->replace('"', '')->value();
                         if ($healthCheckStatus === 'healthy') {
                             $this->markNewVersionHealthy(true);
                             $this->application->update(['status' => 'running']);
@@ -3235,7 +3274,7 @@ class ApplicationDeploymentJob implements ShouldBeEncrypted, ShouldQueue
                             $sleeptime++;
                         }
                     }
-                    if ($this->trimmedSavedOutput('health_check')->replace('"', '')->value() === 'starting') {
+                    if (($healthCheckStatus ?? null) === 'starting') {
                         $this->query_logs();
                     }
                 }
@@ -4493,7 +4532,7 @@ class ApplicationDeploymentJob implements ShouldBeEncrypted, ShouldQueue
         // Step 2: Build image using docker buildx with railpack frontend.
         // Railpack's frontend requires full BuildKit (mergeop), so we use a docker-container driver builder.
         $this->application_deployment_queue->addLogEntry('Building docker image with Railpack.');
-        $this->application_deployment_queue->addLogEntry('To check the current progress, click on Show Debug Logs.');
+        $this->application_deployment_queue->addLogEntry('To see the build output, turn on Debug logs in Display options.');
 
         $image_name = $this->application->settings->is_static
             ? $this->build_image_name
@@ -4755,6 +4794,10 @@ COPY ./nginx.conf /etc/nginx/conf.d/default.conf");
         }
         $labels = $this->useDestinationNetworkInCaddyLabels($labels);
         $labels = traefikHostRulesWithoutIpv6Brackets($labels);
+        if (count($this->newContainerNames()) > 1) {
+            // How the proxy shares the requests between the replicas (Scaling page).
+            $labels = ReplicaBalancer::labels($labels, ReplicaBalancer::of($this->application));
+        }
         if ($this->application->settings->is_container_label_escape_enabled) {
             $labels = $labels->map(function ($value, $key) {
                 return escapeDollarSign($value);
@@ -4809,6 +4852,21 @@ COPY ./nginx.conf /etc/nginx/conf.d/default.conf");
         ];
         // Always use .env file
         $docker_compose['services'][$this->container_name]['env_file'] = ['.env'];
+
+        // The networks added on Container › Networks. One that does not exist on this server is skipped, so the deployment still works.
+        foreach ($this->server->isSwarm() ? [] : (array) ($this->application->settings->docker_networks ?? []) as $extraNetwork) {
+            if (! is_string($extraNetwork) || $extraNetwork === $this->destination->network) {
+                continue;
+            }
+            $exists = instant_remote_process(['docker network inspect '.escapeshellarg($extraNetwork).' >/dev/null 2>&1 && echo yes'], $this->server, false);
+            if (! str_contains((string) $exists, 'yes')) {
+                $this->application_deployment_queue->addLogEntry("Network {$extraNetwork} does not exist on {$this->server->name}, so the container does not join it.");
+
+                continue;
+            }
+            $docker_compose['services'][$this->container_name]['networks'][$extraNetwork] = null;
+            $docker_compose['networks'][$extraNetwork] = ['external' => true, 'name' => $extraNetwork];
+        }
 
         if ($this->application->settings->stop_grace_period !== null) {
             $docker_compose['services'][$this->container_name]['stop_grace_period'] = $this->application->settings->stopGracePeriodSeconds().'s';
@@ -4967,6 +5025,17 @@ COPY ./nginx.conf /etc/nginx/conf.d/default.conf");
                     $docker_compose['services'][$this->container_name] = array_merge_recursive($docker_compose['services'][$this->container_name], $custom_compose);
                 }
             }
+        }
+
+        // Replicas: the same service once more per extra container, each with its own name and network alias.
+        foreach (array_slice($this->newContainerNames(), 1) as $replicaName) {
+            $replica = $docker_compose['services'][$this->container_name];
+            $replica['container_name'] = $replicaName;
+            $aliases = data_get($replica, "networks.{$this->destination->network}.aliases");
+            if (is_array($aliases)) {
+                $replica['networks'][$this->destination->network]['aliases'] = array_values(array_map(fn ($alias) => $alias === $this->container_name ? $replicaName : $alias, $aliases));
+            }
+            $docker_compose['services'][$replicaName] = $replica;
         }
 
         $this->docker_compose = Yaml::dump($docker_compose, 10);
@@ -5225,7 +5294,7 @@ COPY ./nginx.conf /etc/nginx/conf.d/default.conf");
             $this->application_deployment_queue->addLogEntry('Static deployment. Copying static assets to the image.');
         } else {
             $this->application_deployment_queue->addLogEntry('Building docker image started.');
-            $this->application_deployment_queue->addLogEntry('To check the current progress, click on Show Debug Logs.');
+            $this->application_deployment_queue->addLogEntry('To see the build output, turn on Debug logs in Display options.');
         }
 
         if ($this->application->settings->is_static) {
@@ -5600,7 +5669,9 @@ COPY ./nginx.conf /etc/nginx/conf.d/default.conf");
                 }
                 $this->application_deployment_queue->addLogEntry('New container is not healthy, rolling back to the old container.');
                 $this->failDeployment();
-                $this->graceful_shutdown_container($this->container_name);
+                foreach ($this->newContainerNames() as $containerName) {
+                    $this->graceful_shutdown_container($containerName);
+                }
             }
         } catch (Exception $e) {
             // If new version is healthy, this is just cleanup - don't fail the deployment
@@ -5627,7 +5698,7 @@ COPY ./nginx.conf /etc/nginx/conf.d/default.conf");
     {
         $names = $containers->pluck('Names')->filter();
         if ($this->pull_request_id === 0) {
-            $names = $names->reject(fn (string $name) => $name === $this->container_name || $name === addPreviewDeploymentSuffix($this->container_name, $this->pull_request_id));
+            $names = $names->reject(fn (string $name) => in_array($name, $this->newContainerNames(), true) || $name === addPreviewDeploymentSuffix($this->container_name, $this->pull_request_id));
         }
         if ($this->containerNamesBeforeRollingUpdate !== null) {
             $names = $names->filter(fn (string $name) => in_array($name, $this->containerNamesBeforeRollingUpdate, true));

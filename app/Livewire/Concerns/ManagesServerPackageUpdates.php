@@ -32,27 +32,43 @@ trait ManagesServerPackageUpdates
     }
 
     /**
-     * Removes packages that nothing needs anymore and old kernels (apt autoremove or the equivalent).
+     * Removes packages that nothing needs anymore and old kernels (apt autoremove or the equivalent). With names:
+     * only these, and only names that the last check found unused.
+     *
+     * @param  list<string>  $packages
      */
-    public function removeUnusedPackages()
+    public function removeUnusedPackages(array $packages = [])
     {
         try {
             $this->authorize('update', $this->server);
             $this->ensureManagedHere();
             $packageManager = data_get($this->server->settings->patch_check_result, 'package_manager');
-            $activity = RemoveUnusedPackages::run($this->server, $packageManager);
+            if ($packages !== []) {
+                $unused = collect(data_get($this->server->settings->patch_check_result, 'unused', []))
+                    ->map(fn ($package) => is_array($package) ? $package['package'] : $package)->all();
+                $packages = array_values(array_intersect($unused, $packages));
+                if ($packages === []) {
+                    $this->dispatch('error', message: 'These packages are not unused in the last check.');
+
+                    return false;
+                }
+            }
+            $activity = RemoveUnusedPackages::run($this->server, $packageManager, $packages);
             if (is_array($activity)) {
                 $this->dispatch('error', message: $activity['error']);
 
-                return;
+                return false;
             }
             $this->auditPatchAction('packages_update_requested', [
-                'packages' => 'unused',
+                'packages' => $packages === [] ? 'unused' : $packages,
+                'operation' => 'remove',
                 'package_manager' => $packageManager,
                 'activity_id' => $activity->id,
             ]);
             $this->dispatch('startupdate');
             $this->dispatch('activityMonitor', $activity->id);
+
+            return true;
         } catch (\Throwable $e) {
             return handleError($e, $this);
         }

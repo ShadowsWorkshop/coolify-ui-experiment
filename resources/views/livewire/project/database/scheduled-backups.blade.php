@@ -42,11 +42,9 @@
     @else
         @if ($database->scheduledBackups->isNotEmpty())
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div class="relative max-w-sm">
-                    <x-reicon name="search"
-                        class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                    <input type="search" x-model="search" aria-label="Search backups"
-                        class="input h-8! w-full pl-8! text-[13px]!" placeholder="Search backups" />
+                <div class="max-w-sm">
+                    <x-ui.input type="search" icon="search" control-class="input h-(--ui-h-md)! w-full text-[13px]!"
+                        x-model="search" aria-label="Search backups" placeholder="Search backups" />
                 </div>
             </div>
         @endif
@@ -56,14 +54,15 @@
                 description="Create a schedule to start protecting this database."
                 icon-name="storages" />
         @else
-            <div x-cloak x-show="search === '' || hasMatches()" class="data-table overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
-                <div class="data-table-header scheduled-backups-table-grid">
-                    <span>Schedule</span>
-                    <span>Latest run</span>
-                    <span>S3 storage</span>
-                    <span>Executions</span>
-                    <span class="text-right">Actions</span>
-                </div>
+            <x-ui.table :collapse="false" label="Scheduled backups" class="overflow-hidden" x-cloak
+                x-show="search === '' || hasMatches()">
+                <x-slot:head class="scheduled-backups-table-grid">
+                    <x-ui.table.th>Schedule</x-ui.table.th>
+                    <x-ui.table.th>Latest run</x-ui.table.th>
+                    <x-ui.table.th>S3 storage</x-ui.table.th>
+                    <x-ui.table.th>Executions</x-ui.table.th>
+                    <x-ui.table.th align="right">Actions</x-ui.table.th>
+                </x-slot:head>
                 @foreach ($database->scheduledBackups as $backup)
                     @php
                         $latestStatus = data_get($backup->latest_log, 'status');
@@ -81,12 +80,12 @@
                             ? route('project.database.backup.executions', [...$parameters, 'backup_uuid' => $backup->uuid])
                             : route('project.service.database.backup.executions', [...$parameters, 'backup_uuid' => $backup->uuid]);
                     @endphp
-                    <div x-show="search === ''
+                    <x-ui.table.row wire:key="scheduled-backup-{{ $backup->id }}" x-show="search === ''
                         || @js(strtolower($database->name)).includes(search.toLowerCase())
                         || @js(strtolower($backup->frequency)).includes(search.toLowerCase())
                         || @js(strtolower($s3StorageNames)).includes(search.toLowerCase())"
-                        class="data-table-row scheduled-backups-table-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.06]">
-                        <div class="flex min-w-0 items-center gap-2">
+                        class="scheduled-backups-table-grid">
+                        <x-ui.table.cell class="flex min-w-0 items-center gap-2">
                             <a {{ wireNavigate() }} href="{{ $backupRoute }}"
                                 class="block truncate text-[12px] font-semibold text-black hover:underline dark:text-fg">
                                 {{ $backup->frequency }}
@@ -94,36 +93,36 @@
                             @unless ($backup->enabled)
                                 <x-status-badge status="Disabled" />
                             @endunless
-                        </div>
-                        <div class="flex items-center gap-2">
+                        </x-ui.table.cell>
+                        <x-ui.table.cell class="flex items-center gap-2">
                             <x-status-badge :status="$statusLabel" :type="$statusType" />
                             @if ($latestStatus === 'running')
                                 <x-loading />
                             @endif
-                        </div>
-                        <div class="truncate text-[11px] text-neutral-600 dark:text-fg-dim" title="{{ $backup->save_s3 ? $s3StorageNames : '' }}">
+                        </x-ui.table.cell>
+                        <x-ui.table.cell class="truncate text-[11px] text-neutral-600 dark:text-fg-dim" title="{{ $backup->save_s3 ? $s3StorageNames : '' }}">
                             {{ $backup->save_s3 ? ($s3StorageNames ?: 'Unavailable') : 'Local only' }}
-                        </div>
-                        <div class="text-[11px] text-neutral-600 dark:text-fg-dim">
+                        </x-ui.table.cell>
+                        <x-ui.table.cell class="text-[11px] text-neutral-600 dark:text-fg-dim">
                             <a {{ wireNavigate() }} href="{{ $backupExecutionsRoute }}"
                                 class="font-medium hover:underline hover:text-black dark:hover:text-fg">
                                 {{ $backup->executions_count ?? $backup->executions()->count() }}
                             </a>
-                        </div>
-                        <div class="flex justify-end">
-                            <a class="icon-button" {{ wireNavigate() }} href="{{ $backupRoute }}"
-                                title="Manage backup schedule" aria-label="Manage backup schedule">
+                        </x-ui.table.cell>
+                        <x-ui.table.actions>
+                            <x-ui.button variant="ghost" square label="Manage backup schedule" :href="$backupRoute" navigate>
                                 <x-reicon name="settings" class="size-3.5" />
-                            </a>
-                        </div>
-                    </div>
+                            </x-ui.button>
+                        </x-ui.table.actions>
+                    </x-ui.table.row>
                 @endforeach
-                <div
-                    class="flex min-h-11 items-center border-t border-neutral-200 px-4 text-[11px] text-neutral-500 dark:border-white/[0.08] dark:text-fg-faint">
-                    <span
-                        x-text="`${search === '' ? backups.length : matchCount()} ${(search === '' ? backups.length : matchCount()) === 1 ? 'schedule' : 'schedules'}`"></span>
-                </div>
-            </div>
+                <x-slot:footer>
+                    <div class="flex min-h-7 items-center text-[11px] text-neutral-500 dark:text-fg-faint">
+                        <span
+                            x-text="`${search === '' ? backups.length : matchCount()} ${(search === '' ? backups.length : matchCount()) === 1 ? 'schedule' : 'schedules'}`"></span>
+                    </div>
+                </x-slot:footer>
+            </x-ui.table>
         @endif
 
         <div x-cloak x-show="search !== '' && backups.length > 0 && !hasMatches()"

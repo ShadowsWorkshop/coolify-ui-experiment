@@ -6,9 +6,13 @@ use App\Actions\Proxy\CheckProxy;
 use App\Actions\Proxy\StartProxy;
 use App\Actions\Proxy\StopProxy;
 use App\Enums\ProxyTypes;
+use App\Events\ServerReachabilityChanged;
 use App\Jobs\RestartProxyJob;
+use App\Livewire\Concerns\ReadsServerUsage;
 use App\Models\Server;
 use App\Services\ProxyDashboardCacheService;
+use App\Support\TraefikFeatures;
+use App\Support\TraefikSettings;
 use App\Traits\ListensToTeamChannel;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Carbon;
@@ -18,6 +22,7 @@ class Navbar extends Component
 {
     use AuthorizesRequests;
     use ListensToTeamChannel;
+    use ReadsServerUsage;
 
     public Server $server;
 
@@ -26,6 +31,9 @@ class Navbar extends Component
     public ?string $currentRoute = null;
 
     public bool $traefikDashboardAvailable = false;
+
+    /** The address of the Traefik dashboard: the open one on port 8080 (dev), or the one with a user from Proxy › Configuration. */
+    public ?string $traefikDashboardUrl = null;
 
     public ?string $serverIp = null;
 
@@ -88,7 +96,13 @@ class Navbar extends Component
     {
         try {
             if ($this->proxyStatus === 'running') {
-                $this->traefikDashboardAvailable = ProxyDashboardCacheService::isTraefikDashboardAvailableFromCache($this->server);
+                $ip = formatHostForUrl((string) $this->serverIp);
+                $this->traefikDashboardUrl = match (true) {
+                    ProxyDashboardCacheService::isTraefikDashboardAvailableFromCache($this->server) => 'http://'.$ip.':8080',
+                    $this->server->proxyType() !== ProxyTypes::TRAEFIK->value || ($this->server->proxy->get('traefik')['mode'] ?? null) !== 'managed' => null,
+                    default => TraefikFeatures::dashboardUrl(TraefikSettings::for($this->server), $ip),
+                };
+                $this->traefikDashboardAvailable = $this->traefikDashboardUrl !== null;
             }
         } catch (\Throwable $e) {
             return handleError($e, $this);
@@ -246,6 +260,65 @@ class Navbar extends Component
                 break;
         }
 
+    }
+
+    /**
+     * "Validate server" in the top bar. It shows on every server page while the server is not functional, and on
+     * the Connection page always. The view opens the Validate and configure dialog; this starts its checks
+     * (ValidateAndInstall listens to "init"). Localhost has no dialog: Coolify only checks the connection, as it
+     * does not install Docker on its own host.
+     */
+    public function validateServer(): void
+    {
+        try {
+            $this->authorize('update', $this->server);
+            if (! $this->server->refresh()->canBeValidated()) {
+                $this->dispatch('error', 'Cannot revalidate', 'This server was transferred to another Coolify instance. Manage it from the target instance instead.');
+
+                return;
+            }
+            if ($this->server->isLocalhost()) {
+                $this->validateLocalhost();
+
+                return;
+            }
+            if ($this->server->vultr_instance_id) {
+                $status = $this->server->refreshVultrState();
+                $this->server->refresh();
+                if (in_array($status, ['stopped', 'suspended', 'deleted'], true)) {
+                    $this->dispatch('error', $status === 'deleted'
+                        ? 'Vultr instance is deleted or no longer accessible. Relink this server before validating.'
+                        : 'Vultr instance is '.$status.'. Power it on before validating.');
+
+                    return;
+                }
+            }
+
+            $this->server->validation_logs = null;
+            $this->server->save();
+            $this->dispatch('init', true);
+        } catch (\Throwable $e) {
+            handleError($e, $this);
+        }
+    }
+
+    private function validateLocalhost(): void
+    {
+        Server::throttleValidation($this->server->team_id, (string) $this->server->ip);
+        ['uptime' => $connected] = $this->server->validateConnection();
+        if ($connected) {
+            $this->server->settings->is_reachable = true;
+            $this->server->settings->is_usable = true;
+            $this->server->settings->save();
+            ServerReachabilityChanged::dispatch($this->server);
+            $this->server->gatherServerMetadata();
+            $this->dispatch('success', 'Server is reachable.');
+        } else {
+            $this->dispatch('error', 'Server is not reachable.', 'Check the address, the user and the SSH key on the Connection page. Its Route check shows where the connection stops.');
+        }
+        $this->refreshServer();
+        // The page shows the state of the server too.
+        $this->dispatch('refreshServer');
     }
 
     public function refreshServer()

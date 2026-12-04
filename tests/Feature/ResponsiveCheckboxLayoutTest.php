@@ -83,16 +83,17 @@ uZx9iFkCELtxrh31QJ68AAAAEXNhaWxANzZmZjY2ZDJlMmRkAQIDBA==
  */
 function assertResponsiveCheckboxMarkup($response): void
 {
-    $response->assertSee('form-control group flex min-h-9 max-w-full', false);
-    $response->assertSee('label flex w-full max-w-full min-w-0 items-center', false);
-    $response->assertSee('flex min-w-0 grow items-center gap-1.5 break-words', false);
-    $response->assertSee('relative flex size-[18px] shrink-0', false);
+    // <x-ui.checkbox variant="row">: forms.css lets .ui-checkbox-text wrap (min-width 0) next to the fixed .ui-checkbox-box.
+    $response->assertSee('class="ui-checkbox" data-variant="row"', false);
+    $response->assertSee('class="ui-checkbox-label"', false);
+    $response->assertSee('class="ui-checkbox-text"', false);
+    $response->assertSee('class="ui-checkbox-box"', false);
 
     expect($response->getContent())->not->toContain('min-w-fit');
 }
 
 it('renders responsive checkbox classes on the server page', function () {
-    $response = $this->get(route('server.show', [
+    $response = $this->get(route('server.general', [
         'server_uuid' => $this->server->uuid,
     ]));
 

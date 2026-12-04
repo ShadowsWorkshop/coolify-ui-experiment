@@ -82,6 +82,20 @@ class AvatarStorageService
         return $storage->filesystem();
     }
 
+    /** The browser's icon crop: a PNG of at most 256 × 256 px, kept as it is so its transparency stays. */
+    protected function isSmallPng(UploadedFile $upload): bool
+    {
+        $info = @getimagesize($upload->getRealPath());
+
+        return $info !== false && $info['mime'] === 'image/png' && $info[0] <= 256 && $info[1] <= 256;
+    }
+
+    /** Content type of a stored icon: PNG (transparent icons) or JPEG (older icons, compressed uploads). */
+    public static function imageType(string $contents): string
+    {
+        return str_starts_with($contents, "\x89PNG") ? 'image/png' : 'image/jpeg';
+    }
+
     protected function compress(UploadedFile $upload): string
     {
         $imageInfo = getimagesize($upload->getRealPath());

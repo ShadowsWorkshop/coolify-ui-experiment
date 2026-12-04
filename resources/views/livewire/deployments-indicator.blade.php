@@ -30,14 +30,7 @@
                         <div
                             class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-coollabs dark:border-coolgray-300 dark:bg-raised dark:text-brand-light">
                             @if ($deployment->status === 'in_progress')
-                                <svg class="size-3.5 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                    viewBox="0 0 24 24" aria-hidden="true">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10"
-                                        stroke="currentColor" stroke-width="4"></circle>
-                                    <path class="opacity-75" fill="currentColor"
-                                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                                    </path>
-                                </svg>
+                                <x-ui.progress variant="spinner" size="sm" inline />
                             @else
                                 <x-reicon name="time-back" class="size-3.5 text-neutral-500 dark:text-fg-dim" />
                             @endif
@@ -70,18 +63,12 @@
                 @endforeach
             </div>
         </div>
-        <button type="button" x-on:click="expanded = !expanded" title="{{ $deploymentLabel }}"
-            aria-label="Active deployments" :aria-expanded="expanded.toString()"
-            :class="expanded && 'bg-neutral-100 dark:bg-white/[0.06]'"
-            class="flex h-9 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-coollabs transition-colors hover:bg-neutral-100 dark:text-brand-light dark:hover:bg-white/[0.06]">
-            <svg class="size-3.5 shrink-0 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                aria-hidden="true">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                </path>
-            </svg>
+        <x-ui.button variant="ghost" x-on:click="expanded = !expanded" :tooltip="$deploymentLabel"
+            label="Active deployments" x-bind:aria-expanded="expanded.toString()"
+            x-bind:class="expanded && 'bg-neutral-100 dark:bg-white/[0.03]'"
+            class="h-9 gap-1.5 px-2 text-[13px] font-medium text-coollabs! dark:text-brand-light!">
+            <x-ui.progress variant="spinner" size="sm" inline />
             <span>{{ $this->deploymentCount }}</span>
-        </button>
+        </x-ui.button>
     @endif
 </div>

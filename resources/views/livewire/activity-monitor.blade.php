@@ -18,7 +18,7 @@
             <div class="flex gap-2 pb-2 flex-shrink-0" @if ($isPollingActive) wire:poll.1000ms @endif>
                 <h3>{{ $header }}</h3>
                 @if ($isPollingActive)
-                    <x-loading />
+                    <x-ui.progress variant="spinner" />
                 @endif
             </div>
         @endif
@@ -67,7 +67,7 @@
     @else
         @if ($showWaiting)
             <div class="flex justify-start">
-                <x-loading text="Waiting for the process to start..." />
+                <x-ui.progress variant="spinner" text="Waiting for the process to start..." />
             </div>
         @endif
     @endif

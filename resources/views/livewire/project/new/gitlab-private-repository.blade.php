@@ -1,13 +1,6 @@
 <div class="mt-8 flex w-full max-w-none flex-col gap-6 lg:mt-3">
     @if ($gitlab_apps->isEmpty())
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>GitLab App</h2>
-                    <p>Connect a GitLab App before selecting a private repository.</p>
-                </div>
-            </div>
-            <div class="application-settings-section-body">
+        <x-ui.section title="GitLab App" info="Connect a GitLab App before selecting a private repository.">
                 <x-empty title="No GitLab Apps"
                     description="Create an app to grant Coolify access to selected repositories."
                     icon-name="sources">
@@ -17,28 +10,22 @@
                         </x-modal-input>
                     </x-slot:contents>
                 </x-empty>
-            </div>
-        </section>
+        </x-ui.section>
     @elseif ($current_step === 'gitlab_apps')
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Choose GitLab App</h2>
-                    <p>Select the installation that can access the repository you want to deploy.</p>
-                </div>
+        <x-ui.section title="Choose GitLab App" info="Select the installation that can access the repository you want to deploy." flush>
+            <x-slot:actions>
                 <x-modal-input buttonTitle="+ Add GitLab App" title="New GitLab App" closeOutside="false">
                     <livewire:source.gitlab.create />
                 </x-modal-input>
-            </div>
-            <div class="application-settings-section-body p-0!">
+            </x-slot:actions>
                 @foreach ($gitlab_apps as $glapp)
                     <button type="button"
-                        class="group flex w-full items-center gap-3 border-b border-neutral-200 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.06] dark:hover:bg-white/[0.025]"
+                        class="group flex w-full items-center gap-3 border-b border-neutral-200 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.06] dark:hover:bg-white/[0.0125]"
                         wire:click.prevent="loadRepositories({{ $glapp->id }})"
                         wire:loading.attr="disabled" wire:target="loadRepositories({{ $glapp->id }})"
                         wire:key="{{ $glapp->id }}">
                         <div
-                            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-fg-dim">
+                            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.03] dark:text-fg-dim">
                             <x-git-icon class="size-4" git="App\Models\GitlabApp" />
                         </div>
                         <div class="min-w-0 flex-1">
@@ -52,22 +39,14 @@
                         <x-loading wire:loading wire:target="loadRepositories({{ $glapp->id }})" />
                     </button>
                 @endforeach
-            </div>
-        </section>
+        </x-ui.section>
     @elseif ($current_step === 'repository')
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Choose repository</h2>
-                    <p>Search repositories available through the selected GitLab App.</p>
-                </div>
+        <x-ui.section title="Choose repository" info="Search repositories available through the selected GitLab App.">
+            <x-slot:actions>
                 @if ($gitlab_app_id)
-                    <x-forms.button wire:click.prevent="loadRepositories({{ $gitlab_app_id }})">
-                        Refresh
-                    </x-forms.button>
+                    <x-ui.button size="sm" square label="Refresh repositories" wire:click.prevent="loadRepositories({{ $gitlab_app_id }})" wire:loading.attr="disabled" wire:target="loadRepositories"><x-reicon name="refresh" variant="duotone" class="size-4" wire:loading.class="animate-spin" wire:target="loadRepositories" /></x-ui.button>
                 @endif
-            </div>
-            <div class="application-settings-section-body">
+            </x-slot:actions>
                 @if ($repositories->isNotEmpty())
                     <div class="flex items-end gap-2">
                         <x-forms.listbox id="selected_project_id" label="Repository" searchable live
@@ -87,20 +66,15 @@
                     <x-empty size="sm" title="No repositories available"
                         description="Review this GitLab App configuration and grant access to a repository." />
                 @endif
-            </div>
-        </section>
+        </x-ui.section>
 
         @if ($branches->isNotEmpty())
             <form wire:submit="submit">
-                <section class="application-settings-section">
-                    <div class="application-settings-section-header">
-                        <div>
-                            <h2>Build configuration</h2>
-                            <p>Choose the branch and build strategy for this application.</p>
-                        </div>
+                <x-ui.section title="Build configuration" info="Choose the branch and build strategy for this application.">
+                    <x-slot:actions>
                         <x-forms.button type="submit" isHighlighted>Continue</x-forms.button>
-                    </div>
-                    <div class="application-settings-section-body space-y-5">
+                    </x-slot:actions>
+                    <div class="space-y-5">
                         <div class="grid gap-4 sm:grid-cols-2">
                             <x-forms.listbox id="selected_branch_name" label="Branch" required
                                 :options="$branches->map(fn ($branch) => [
@@ -143,7 +117,7 @@
                                 helper="Repository directory used as the build root." />
                         @endif
                     </div>
-                </section>
+                </x-ui.section>
             </form>
         @endif
     @endif

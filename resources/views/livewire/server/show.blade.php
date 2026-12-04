@@ -12,11 +12,11 @@
         <div class="w-full min-w-0">
             {{-- Outside the layout switch, so that the localhost server shows it too. --}}
             @if (filled($server->settings->ssh_host_key_pending))
-                <x-callout type="danger" title="The SSH host key of this server changed" class="mb-4">
+                <x-ui.notice tone="danger" title="The SSH host key of this server changed" class="mb-4">
                     The server sent a host key that does not match the key that Coolify trusts. Check it on the
-                    <a href="{{ route('server.security', ['server_uuid' => $server->uuid]).'#server-host-key-section' }}" {{ wireNavigate() }}
-                        class="underline">Security</a> page.
-                </x-callout>
+                    <a href="{{ route('server.connection', ['server_uuid' => $server->uuid]).'#server-host-key-section' }}" {{ wireNavigate() }}
+                        class="underline">Connection</a> page.
+                </x-ui.notice>
             @endif
             @if ($server->isLocalhost())
                 @include('livewire.server.partials.localhost-general')
@@ -79,91 +79,65 @@
 
                 <form wire:submit.prevent="submit" class="application-settings-form flex flex-col gap-6">
                     {{-- Server role saves separately; keep dirty tracking on explicit-save fields. --}}
-                    <x-unsaved-bar action="submit"
-                        targets="name,description,ip,user,port,connectionTimeout,serverTimezone,wildcardDomain" />
+                    <x-unsaved-bar action="submit" targets="name,description,serverTimezone" />
 
-                    <x-application.settings-section id="server-connection-section" title="Connection"
-                        helper="Configure how Coolify identifies, reaches, and validates this server.">
-                        <x-slot:badges>
-                            @if ($server->isTransferredAway())
-                                <x-status-badge label="Transferred away" type="warning" />
-                            @else
-                                <x-status-badge :label="$server->isFunctional() ? 'Ready' : 'Validation required'"
-                                    :type="$server->isFunctional() ? 'success' : 'warning'" />
-                            @endif
-                        </x-slot:badges>
+                    <x-ui.section id="server-identity-section" title="Identity"
+                        info="The icon, name and description Coolify shows for this server.">
                         <x-slot:actions>
                             @if ($hasLinkableCloudProviders)
-                                <div x-data="{ open: false }" class="relative" @click.outside="open = false">
-                                    <button type="button" class="button" @click="open = !open">
-                                        <x-reicon name="plus" class="size-3.5" />
-                                        Link provider
-                                    </button>
-                                    <div x-cloak x-show="open" x-transition.origin.top.right
-                                        class="absolute top-9 right-0 z-50 w-56 rounded-lg border border-neutral-200 bg-white p-1 shadow-dropdown dark:border-white/[0.1] dark:bg-raised">
-                                        @if (!$server->hetzner_server_id && $availableHetznerTokens->isNotEmpty())
-                                            <x-server.provider-link-modal :server="$server" provider="hetzner"
-                                                providerLabel="Hetzner" tokenModel="selectedHetznerTokenId"
-                                                :tokens="$availableHetznerTokens" manualModel="manualHetznerServerId"
-                                                manualLabel="Server ID" manualPlaceholder="12345678"
-                                                searchByIdMethod="searchHetznerServerById"
-                                                searchByIpMethod="searchHetznerServer" linkMethod="linkToHetzner"
-                                                :searchError="$hetznerSearchError" :noMatch="$hetznerNoMatchFound"
-                                                :matched="$hetznerMatch" />
-                                        @endif
-                                        @if (!$server->digitalocean_droplet_id && $availableDigitalOceanTokens->isNotEmpty())
-                                            <x-server.provider-link-modal :server="$server" provider="digitalocean"
-                                                providerLabel="DigitalOcean"
-                                                tokenModel="selectedDigitalOceanTokenId"
-                                                :tokens="$availableDigitalOceanTokens"
-                                                manualModel="manualDigitalOceanDropletId"
-                                                manualLabel="Droplet ID" manualPlaceholder="12345678"
-                                                searchByIdMethod="searchDigitalOceanDropletById"
-                                                searchByIpMethod="searchDigitalOceanDroplet"
-                                                linkMethod="linkToDigitalOcean"
-                                                :searchError="$digitalOceanSearchError"
-                                                :noMatch="$digitalOceanNoMatchFound" :matched="$digitalOceanMatch" />
-                                        @endif
-                                        @if (!$server->vultr_instance_id && $availableVultrTokens->isNotEmpty())
-                                            <x-server.provider-link-modal :server="$server" provider="vultr"
-                                                providerLabel="Vultr" tokenModel="selectedVultrTokenId"
-                                                :tokens="$availableVultrTokens" manualModel="manualVultrInstanceId"
-                                                manualLabel="Instance ID" manualPlaceholder="6d4b…"
-                                                searchByIdMethod="searchVultrInstanceById"
-                                                searchByIpMethod="searchVultrInstance" linkMethod="linkToVultr"
-                                                :searchError="$vultrSearchError" :noMatch="$vultrNoMatchFound"
-                                                :matched="$vultrMatch" />
-                                        @endif
-                                        @if (!$server->hostinger_virtual_machine_id && $availableHostingerTokens->isNotEmpty())
-                                            <x-server.provider-link-modal :server="$server" provider="hostinger"
-                                                providerLabel="Hostinger" tokenModel="selectedHostingerTokenId"
-                                                :tokens="$availableHostingerTokens"
-                                                manualModel="manualHostingerVirtualMachineId"
-                                                manualLabel="Virtual Machine ID" manualPlaceholder="17923"
-                                                searchByIdMethod="searchHostingerVirtualMachineById"
-                                                searchByIpMethod="searchHostingerVirtualMachine"
-                                                linkMethod="linkToHostinger"
-                                                :searchError="$hostingerSearchError" :noMatch="$hostingerNoMatchFound"
-                                                :matched="$hostingerMatch" />
-                                        @endif
-                                    </div>
-                                </div>
-                            @endif
-
-                            @if ($server->canBeValidated())
-                                <x-process-dialog closeWithX mobileFullscreen size="xl" :open="$isValidating"
-                                    x-on:background-validation-finished.window="processDialogOpen = false">
-                                    <x-slot:title>Validate and configure</x-slot:title>
-                                    <x-slot:content>
-                                        <livewire:server.validate-and-install :server="$server"
-                                            :ask="$server->isFunctional() && ! $isValidating" />
-                                    </x-slot:content>
-                                    <x-forms.button type="button" :isHighlighted="! $server->isFunctional()"
-                                        @click="processDialogOpen = true" wire:click.prevent="validateServer">
-                                        <x-reicon :name="$server->isFunctional() ? 'refresh' : 'alert-circle'" class="size-3.5" />
-                                        {{ $server->isFunctional() ? 'Revalidate connection' : 'Validate connection' }}
-                                    </x-forms.button>
-                                </x-process-dialog>
+                                <x-ui.popover label="Link provider" align="end" width="14rem">
+                                    <x-slot:trigger>
+                                        <x-ui.button>
+                                            <x-ui.icon name="plus" :size="14" />
+                                            Link provider
+                                        </x-ui.button>
+                                    </x-slot:trigger>
+                                    @if (!$server->hetzner_server_id && $availableHetznerTokens->isNotEmpty())
+                                        <x-server.provider-link-modal :server="$server" provider="hetzner"
+                                            providerLabel="Hetzner" tokenModel="selectedHetznerTokenId"
+                                            :tokens="$availableHetznerTokens" manualModel="manualHetznerServerId"
+                                            manualLabel="Server ID" manualPlaceholder="12345678"
+                                            searchByIdMethod="searchHetznerServerById"
+                                            searchByIpMethod="searchHetznerServer" linkMethod="linkToHetzner"
+                                            :searchError="$hetznerSearchError" :noMatch="$hetznerNoMatchFound"
+                                            :matched="$hetznerMatch" />
+                                    @endif
+                                    @if (!$server->digitalocean_droplet_id && $availableDigitalOceanTokens->isNotEmpty())
+                                        <x-server.provider-link-modal :server="$server" provider="digitalocean"
+                                            providerLabel="DigitalOcean"
+                                            tokenModel="selectedDigitalOceanTokenId"
+                                            :tokens="$availableDigitalOceanTokens"
+                                            manualModel="manualDigitalOceanDropletId"
+                                            manualLabel="Droplet ID" manualPlaceholder="12345678"
+                                            searchByIdMethod="searchDigitalOceanDropletById"
+                                            searchByIpMethod="searchDigitalOceanDroplet"
+                                            linkMethod="linkToDigitalOcean"
+                                            :searchError="$digitalOceanSearchError"
+                                            :noMatch="$digitalOceanNoMatchFound" :matched="$digitalOceanMatch" />
+                                    @endif
+                                    @if (!$server->vultr_instance_id && $availableVultrTokens->isNotEmpty())
+                                        <x-server.provider-link-modal :server="$server" provider="vultr"
+                                            providerLabel="Vultr" tokenModel="selectedVultrTokenId"
+                                            :tokens="$availableVultrTokens" manualModel="manualVultrInstanceId"
+                                            manualLabel="Instance ID" manualPlaceholder="6d4b…"
+                                            searchByIdMethod="searchVultrInstanceById"
+                                            searchByIpMethod="searchVultrInstance" linkMethod="linkToVultr"
+                                            :searchError="$vultrSearchError" :noMatch="$vultrNoMatchFound"
+                                            :matched="$vultrMatch" />
+                                    @endif
+                                    @if (!$server->hostinger_virtual_machine_id && $availableHostingerTokens->isNotEmpty())
+                                        <x-server.provider-link-modal :server="$server" provider="hostinger"
+                                            providerLabel="Hostinger" tokenModel="selectedHostingerTokenId"
+                                            :tokens="$availableHostingerTokens"
+                                            manualModel="manualHostingerVirtualMachineId"
+                                            manualLabel="Virtual Machine ID" manualPlaceholder="17923"
+                                            searchByIdMethod="searchHostingerVirtualMachineById"
+                                            searchByIpMethod="searchHostingerVirtualMachine"
+                                            linkMethod="linkToHostinger"
+                                            :searchError="$hostingerSearchError" :noMatch="$hostingerNoMatchFound"
+                                            :matched="$hostingerMatch" />
+                                    @endif
+                                </x-ui.popover>
                             @endif
                             @if ($server->isTransferredAway() && ! $server->isLocalhost())
                                 @php
@@ -196,87 +170,76 @@
                         </x-slot:actions>
 
                         @if ($server->isTransferredAway())
-                            <x-callout type="danger" title="Transferred to another instance" class="mb-4">
+                            <x-ui.notice tone="danger" title="Transferred to another instance" class="mb-4">
                                 This server was transferred to
                                 <strong>{{ data_get($server->server_metadata, 'transfer.target_instance_url') ?: 'another Coolify instance' }}</strong>,
                                 which manages it now. Use that instance. To undo the transfer, use
                                 <a href="{{ route('server.transfer', ['server_uuid' => $server->uuid]) }}" {{ wireNavigate() }}
                                     class="underline">Transfer back</a>. Keep this archive until you are sure: it is the copy
                                 that an undo uses.
-                            </x-callout>
+                            </x-ui.notice>
                         @endif
 
                         <livewire:server.transfer-finish :server="$server" :key="'transfer-finish-'.$server->uuid" />
 
                         @if ($this->limaStartCommand)
-                            <x-callout type="info" title="Start this Lima VM locally" class="mb-4">
-                                <code
-                                    class="mt-2 block overflow-x-auto rounded-lg bg-neutral-950 px-3 py-2 font-mono text-[11px] text-neutral-200">{{ $this->limaStartCommand }}</code>
-                            </x-callout>
+                            <x-ui.notice tone="info" title="Start this Lima VM locally" class="mb-4">
+                                <x-ui.code.block :code="$this->limaStartCommand" class="mt-2" />
+                            </x-ui.notice>
                         @endif
 
                         @if ($server->isForceDisabled() && isCloud())
-                            <x-callout type="danger" title="Server disabled" class="mb-4">
+                            <x-ui.notice tone="danger" title="Server disabled" class="mb-4">
                                 This server is disabled because the current plan server limit was exceeded.
-                            </x-callout>
+                            </x-ui.notice>
                         @endif
 
                         @include('livewire.server.partials.force-disabled-callout')
 
-                        <div class="grid gap-4 sm:grid-cols-2">
+                        {{-- 3 columns on wide screens: Name | Description (2), then Icon. --}}
+                        <div class="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
                             <x-forms.input canGate="update" :canResource="$server" id="name" label="Name"
                                 required :disabled="$isValidating" />
-                            <x-forms.input canGate="update" :canResource="$server" id="description"
-                                label="Description" :disabled="$isValidating" />
-                        </div>
-
-                        <div class="mt-4 grid gap-4 lg:grid-cols-3">
-                            <x-forms.input canGate="update" :canResource="$server" type="password" id="ip"
-                                label="IP address or domain"
-                                helper="Enter a hostname or IP address without http:// or https://."
-                                required :disabled="$isValidating || $server->isTransferredAway()" />
-                            <x-forms.input canGate="update" :canResource="$server" id="user" label="SSH user"
-                                required :disabled="$isValidating || $server->isTransferredAway()" />
-                            <x-forms.input canGate="update" :canResource="$server" type="number" id="port"
-                                label="SSH port" required :disabled="$isValidating || $server->isTransferredAway()" />
-                        </div>
-
-                        <div class="mt-4 grid gap-4 lg:grid-cols-3">
-                            <x-forms.input canGate="update" :canResource="$server" type="number"
-                                id="connectionTimeout" label="Connection timeout"
-                                helper="Seconds to wait before an SSH connection fails." min="1" max="300"
-                                required :disabled="$isValidating" />
-                            <x-forms.listbox searchable id="serverTimezone" label="Server timezone"
-                                helper="Used for backups, cron jobs, and displayed timestamps."
-                                searchPlaceholder="Search timezones" searchEmptyText="No matching timezone"
-                                :options="collect($this->timezones)->map(fn ($timezone) => [
-                                    'value' => $timezone,
-                                    'label' => $timezone,
-                                ])->all()" :disabled="$isValidating" canGate="update" :canResource="$server" />
-                            @if (!$isSwarmWorker && $serverRole !== 'build')
-                                <x-forms.input canGate="update" :canResource="$server"
-                                    placeholder="https://example.com" id="wildcardDomain" label="Wildcard domain"
-                                    helper="New resources can receive generated subdomains from this domain."
-                                    :disabled="$isValidating" />
-                            @endif
-                        </div>
-
-                        @if (!$server->isLocalhost())
-                            <div class="mt-4 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                <x-forms.listbox canGate="update" :canResource="$server" id="serverRole"
-                                    label="Server role" onChange="requestServerRoleChange"
-                                    helper="Builds can use large amounts of CPU and memory. Deployments on the same server can become slow or unreachable during a build. GitHub Actions runners need the Builds only or the Deployments and builds role."
-                                    :disabled="$isValidating" :options="[
-                                        ['value' => 'deployment', 'label' => 'Deployments only', 'description' => 'Runs your resources. Images are built on a build server.'],
-                                        ['value' => 'build', 'label' => 'Builds only', 'description' => 'Builds images for other servers and runs GitHub Actions runners.'],
-                                        ['value' => 'both', 'label' => 'Deployments and builds', 'description' => 'Builds and runs your resources on this server. Can also run GitHub Actions runners.'],
-                                    ]" />
+                            <div class="lg:col-span-2">
+                                <x-forms.input canGate="update" :canResource="$server" id="description"
+                                    label="Description" :disabled="$isValidating" />
                             </div>
-                        @endif
-                    </x-application.settings-section>
+                            <livewire:server.icon :server="$server" :key="'server-icon-'.$server->uuid" />
+                        </div>
+                    </x-ui.section>
 
-                    <x-application.settings-section id="server-overview-section" title="Server overview"
-                        helper="Provider state, operating system, and hardware details.">
+                    <x-ui.section id="server-configuration-section" title="Configuration"
+                        info="How Coolify runs this server: its timezone, its role, its mode and the terminal of the dashboard.">
+                        <div class="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+                            <x-ui.field label="Server timezone">
+                                <x-slot:labelSuffix><x-ui.tooltip label="About Server timezone" align="start"><x-slot:content>The timezone of the server. Coolify uses it for backups, cron jobs and the times it shows.</x-slot:content></x-ui.tooltip></x-slot:labelSuffix>
+                                <x-forms.listbox searchable id="serverTimezone"
+                                    searchPlaceholder="Search timezones" searchEmptyText="No matching timezone"
+                                    :options="collect($this->timezoneCountries)->map(fn ($country, $timezone) => ['value' => $timezone, 'label' => $timezone, 'country' => $country])->values()->all()" :disabled="$isValidating" canGate="update" :canResource="$server" />
+                            </x-ui.field>
+                            @include('livewire.server.partials.server-role-field')
+                            @include('livewire.server.partials.server-mode-field')
+                            @can('update', $server)
+                                <livewire:server.security.terminal-access :server_uuid="$server->uuid" :key="'terminal-access-'.$server->uuid" />
+                            @endcan
+                        </div>
+                    </x-ui.section>
+
+                    <x-ui.section id="server-information-section" title="System information"
+                        info="Operating system, hardware and software versions, read from the server. Refresh to read them again.">
+                        <x-slot:actions>
+                            @if (filled($collectedAt = data_get($server->server_metadata, 'collected_at')))
+                                <span class="text-xs text-neutral-500 dark:text-fg-dim">Updated
+                                    {{ \Illuminate\Support\Carbon::parse($collectedAt)->diffForHumans() }}</span>
+                            @endif
+                            <x-ui.button size="sm" square label="{{ $server->server_metadata ? 'Refresh details' : 'Fetch server details' }}" wire:click="refreshServerMetadata" wire:loading.attr="disabled" wire:target="refreshServerMetadata" :disabled="! $server->isFunctional() && ! $canRefreshProvider" :tooltip="$server->isFunctional() || $canRefreshProvider ? null : 'Validate the connection first.'"><x-reicon name="refresh" variant="duotone" class="size-4" wire:loading.class="animate-spin" wire:target="refreshServerMetadata" /></x-ui.button>
+                        </x-slot:actions>
+                        @include('livewire.server.partials.server-details', ['server' => $server])
+                    </x-ui.section>
+
+                    @if ($provider)
+                    <x-ui.section id="server-overview-section" title="Cloud server"
+                        info="The cloud provider of this server and its power state.">
                         @if ($provider)
                             <x-slot:badges>
                                 <x-status-badge :label="$provider . ($providerStatus ? ' · ' . ucfirst($providerStatus) : '')"
@@ -304,49 +267,10 @@
                                     @endif
                                 @endif
                             @endif
-                            <x-forms.button type="button" wire:click="refreshServerMetadata"
-                                :disabled="! $server->isFunctional() && ! $canRefreshProvider"
-                                :tooltip="$server->isFunctional() || $canRefreshProvider ? null : 'Validate the connection first.'">
-                                <x-reicon name="refresh" class="size-3.5" />
-                                {{ $server->server_metadata ? 'Refresh details' : 'Fetch server details' }}
-                            </x-forms.button>
                         </x-slot:actions>
-
-                        <div class="flex items-start gap-3">
-                            <div
-                                class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600 dark:bg-white/[0.06] dark:text-fg-dim">
-                                <x-reicon name="servers" class="size-4.5" />
-                            </div>
-                            <div class="min-w-0">
-                                <p class="truncate text-sm font-medium text-neutral-950 dark:text-fg">
-                                    {{ $server->name }}
-                                </p>
-                                <p class="mt-1 text-xs leading-5 text-neutral-500 dark:text-fg-dim">
-                                    @if ($server->isTransferredAway())
-                                        This server was migrated away from this Coolify instance and cannot be managed here.
-                                    @elseif ($server->isFunctional())
-                                        The server is reachable, validated, and ready to host resources.
-                                    @else
-                                        Validate the SSH connection before using this server.
-                                    @endif
-                                </p>
-                            </div>
-                        </div>
-
-                        @if ($server->server_metadata)
-                            @include('livewire.server.partials.server-details', ['server' => $server])
-                        @endif
-                    </x-application.settings-section>
-
-                    @if ($server->validation_logs)
-                        <x-application.settings-section title="Previous validation output"
-                            helper="The latest output produced while checking this server.">
-                            <div
-                                class="max-h-72 overflow-auto rounded-lg bg-neutral-950 p-4 font-mono text-xs leading-5 text-neutral-300">
-                                {!! $server->validation_logs !!}
-                            </div>
-                        </x-application.settings-section>
+                    </x-ui.section>
                     @endif
+
                 </form>
             @endif
         </div>
@@ -358,7 +282,7 @@
         warningMessage="Builds can use a large amount of CPU and memory. During a build, deployed resources on this server can become slow or unreachable."
         :actions="['Enable builds on this deployment server.']">
         <x-slot:trigger>
-            <button id="server-role-confirmation-trigger" type="button" class="hidden" aria-hidden="true"></button>
+            <x-ui.button id="server-role-confirmation-trigger" class="hidden" aria-hidden="true" />
         </x-slot:trigger>
     </x-modal-confirmation>
 

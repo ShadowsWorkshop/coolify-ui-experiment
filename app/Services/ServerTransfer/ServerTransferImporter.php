@@ -704,6 +704,7 @@ class ServerTransferImporter
             'digitalocean_droplet_id' => data_get($payload, 'digitalocean_droplet_id'),
             'hostinger_virtual_machine_id' => data_get($payload, 'hostinger_virtual_machine_id'),
             'proxy_error_page' => data_get($payload, 'proxy_error_page'),
+            'proxy_error_pages' => data_get($payload, 'proxy_error_pages'),
             'swarm_cluster' => data_get($payload, 'swarm_cluster'),
         ]);
         $server->uuid = $uuid;

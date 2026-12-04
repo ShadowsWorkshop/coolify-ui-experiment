@@ -1,6 +1,7 @@
 <?php
 
-use App\Livewire\Server\Advanced;
+use App\Livewire\Server\SettingsSection as Advanced;
+use App\Models\InstanceSettings;
 use App\Models\Server;
 use App\Models\Team;
 use App\Models\User;
@@ -8,6 +9,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
+
+// The Advanced page embeds the CA certificate, whose confirmation dialogs read the instance settings.
+beforeEach(fn () => InstanceSettings::unguarded(fn () => InstanceSettings::query()->create(['id' => 0])));
 
 it('defaults and saves the server backup compression CPU preset', function () {
     $team = Team::factory()->create();
@@ -20,9 +24,9 @@ it('defaults and saves the server backup compression CPU preset', function () {
 
     expect($server->settings->backup_compression_cpu_percentage)->toBe(25);
 
-    Livewire::test(Advanced::class, ['server_uuid' => $server->uuid])
+    Livewire::test(Advanced::class, ['server_uuid' => $server->uuid, 'part' => 'backups'])
         ->assertSet('backupCompressionCpuPercentage', 25)
-        ->assertSee('Backup compression CPU')
+        ->assertSee('Volume backup compression CPU')
         ->assertSee('Sets how many CPU threads can be used to compress volume backups')
         ->assertDontSee('gzip fallback')
         ->assertSee('Low (25%)')
@@ -43,7 +47,7 @@ it('rejects unsupported server backup compression CPU percentages', function () 
     $this->actingAs($user);
     session(['currentTeam' => $team]);
 
-    Livewire::test(Advanced::class, ['server_uuid' => $server->uuid])
+    Livewire::test(Advanced::class, ['server_uuid' => $server->uuid, 'part' => 'backups'])
         ->set('backupCompressionCpuPercentage', 30)
         ->call('instantSave')
         ->assertHasErrors(['backupCompressionCpuPercentage']);

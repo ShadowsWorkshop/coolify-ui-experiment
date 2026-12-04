@@ -532,3 +532,41 @@ test('a clear error is shown when the provider api cannot be reached', function 
     $this->assertDatabaseMissing('integration_tokens', ['name' => 'Production DNS']);
     expect($token->refresh()->token)->not->toBe('new-cloudflare-token');
 });
+
+test('a cloudflare tunnel token is saved with its account and tunnel without a request to cloudflare', function () {
+    Http::preventStrayRequests();
+    Http::fake();
+    $tunnelToken = base64_encode(json_encode(['a' => 'acc-9', 't' => 'tun-9', 's' => 'c2VjcmV0']));
+
+    Livewire::test(IntegrationTokenForm::class)
+        ->set('provider', 'cloudflare_tunnel')
+        ->assertSet('capabilities', ['tunnel'])
+        ->set('name', 'Office tunnel')
+        ->set('token', $tunnelToken)
+        ->call('addToken')
+        ->assertHasNoErrors()
+        ->assertNotDispatched('error')
+        ->assertDispatched('integrationTokenAdded');
+
+    $token = IntegrationToken::query()->sole();
+    expect($token->team_id)->toBe($this->team->id)
+        ->and($token->provider)->toBe('cloudflare_tunnel')
+        ->and($token->capabilities)->toBe(['tunnel'])
+        ->and($token->metadata)->toBe(['account_id' => 'acc-9', 'tunnel_id' => 'tun-9']);
+    Http::assertNothingSent();
+});
+
+test('a text that is not a cloudflare tunnel token is not saved', function () {
+    Http::fake();
+
+    Livewire::test(IntegrationTokenForm::class)
+        ->set('provider', 'cloudflare_tunnel')
+        ->set('name', 'Office tunnel')
+        ->set('token', 'sudo cloudflared service install abc')
+        ->call('addToken')
+        ->assertDispatched('error', 'This is not a Cloudflare Tunnel token. Paste only the token of the install command (it starts with eyJ).')
+        ->assertNotDispatched('integrationTokenAdded');
+
+    expect(IntegrationToken::query()->count())->toBe(0);
+    Http::assertNothingSent();
+});

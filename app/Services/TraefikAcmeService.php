@@ -47,6 +47,7 @@ class TraefikAcmeService
                     'sans' => $sans,
                     'store' => is_string(data_get($certificate, 'Store')) ? data_get($certificate, 'Store') : null,
                     'expires_at' => $this->expirationDate(data_get($certificate, 'certificate')),
+                    ...$this->issuer(data_get($certificate, 'certificate')),
                 ];
             }
         }
@@ -153,6 +154,23 @@ class TraefikAcmeService
     private function certificateId(string $resolver, array $certificate): string
     {
         return hash('sha256', $resolver."\0".json_encode($certificate, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    }
+
+    /** Who signed the certificate (organization, else common name) and when it was issued. */
+    private function issuer(mixed $encodedCertificate): array
+    {
+        $pem = is_string($encodedCertificate) ? base64_decode($encodedCertificate, true) : false;
+        $details = $pem ? openssl_x509_parse($pem) : false;
+        $issuer = (array) data_get($details, 'issuer', []);
+        $subject = (array) data_get($details, 'subject', []);
+        $issuedAt = data_get($details, 'validFrom_time_t');
+        $name = $issuer['O'] ?? $issuer['CN'] ?? null;
+
+        return [
+            'issuer' => is_string($name) ? $name : null,
+            'self_signed' => $issuer !== [] && $issuer === $subject,
+            'issued_at' => is_int($issuedAt) ? gmdate('Y-m-d H:i:s', $issuedAt) : null,
+        ];
     }
 
     private function expirationDate(mixed $encodedCertificate): ?string

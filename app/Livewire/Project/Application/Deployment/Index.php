@@ -6,7 +6,7 @@ use App\Enums\ApplicationDeploymentStatus;
 use App\Models\Application;
 use App\Models\ApplicationDeploymentQueue;
 use App\Traits\ListensToTeamChannel;
-use Livewire\Attributes\On;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class Index extends Component
@@ -33,6 +33,9 @@ class Index extends Component
         'created_at',
         'updated_at',
         'finished_at',
+        // Small: tells a deployment the image scan blocked.
+        'scan_gate_result',
+        'docker_registry_image_tag',
     ];
 
     public Application $application;
@@ -72,10 +75,6 @@ class Index extends Component
 
     public array $serverFilterOptions = [];
 
-    public bool $embedded = false;
-
-    public ?string $selectedDeploymentUuid = null;
-
     protected $queryString = ['pull_request_id'];
 
     public function getListeners()
@@ -83,12 +82,6 @@ class Index extends Component
         return $this->teamChannelListeners([
             'ServiceChecked' => '$refresh',
         ]);
-    }
-
-    #[On('deploymentSelected')]
-    public function setSelectedDeployment(string $deploymentUuid): void
-    {
-        $this->selectedDeploymentUuid = $deploymentUuid;
     }
 
     public function mount(string $project_uuid, string $environment_uuid, string $application_uuid)
@@ -118,9 +111,6 @@ class Index extends Component
         }
 
         $this->application = $application;
-        if ($this->embedded) {
-            $this->defaultTake = 3;
-        }
         $this->loadPullRequestOptions();
         $this->loadDeploymentFilterOptions();
         $this->current_url = route('project.application.deployment.index', [
@@ -368,8 +358,27 @@ class Index extends Component
             columns: self::HISTORY_COLUMNS,
         );
 
+        // The number of each deployment of the application (#1 is the first), as on the deployment page.
+        $numbers = $deployments->isEmpty() ? collect() : DB::query()
+            ->fromSub(ApplicationDeploymentQueue::query()
+                ->where('application_id', $this->application->id)
+                ->selectRaw('id, row_number() over (order by id) as number'), 'numbered')
+            ->whereIn('id', $deployments->pluck('id'))
+            ->pluck('number', 'id');
+
+        // The deployment that runs now: the newest successful one of the main branch, while the application runs.
+        $liveId = str($this->application->status)->startsWith('running')
+            ? ApplicationDeploymentQueue::query()
+                ->where('application_id', $this->application->id)
+                ->where('pull_request_id', 0)
+                ->where('status', ApplicationDeploymentStatus::FINISHED->value)
+                ->max('id')
+            : null;
+
         return view('livewire.project.application.deployment.index', [
             'deployments' => $deployments,
+            'numbers' => $numbers,
+            'liveId' => $liveId,
         ]);
     }
 }

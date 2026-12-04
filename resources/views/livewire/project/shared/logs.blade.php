@@ -106,8 +106,7 @@
                         :resource="$resource"
                         :container="$primarySource['container']"
                         :sources="count($logSources) > 1 ? $logSources : []"
-                        :collapsible="false"
-                        :fill="true" />
+                        :collapsible="false" />
                 @else
                     <x-empty size="lg" title="Runtime logs unavailable"
                         description="No containers are running, so there are no runtime logs to show."

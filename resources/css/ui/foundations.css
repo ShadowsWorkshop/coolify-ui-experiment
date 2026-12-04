@@ -1,0 +1,744 @@
+/* UI components. Foundations: shared --ui-* tokens, button, icon, badge, avatar, kbd, tooltip, skeleton, progress, empty, notice, toast, clipboard, time.
+   Owned by the foundations group. See docs/ui/README.md and docs/ui/foundations.md. */
+
+/* ---------------------------------------------------------------------------
+   Shared tokens. Other groups use these. Colors come from the Coolify tokens
+   (--color-*, --coollabs-*), so dark, light and the custom theme follow.
+   --------------------------------------------------------------------------- */
+:root {
+    /* Radius, nested: outer > inner. */
+    --ui-radius-xs: 4px;        /* tiny controls inside fields */
+    --ui-radius-item: 6px;      /* menu rows, tags, icon buttons */
+    --ui-radius-control: 8px;   /* buttons, inputs, selects */
+    --ui-radius-card: 10px;     /* tiles, cards, menus, notices, toasts */
+    --ui-radius-island: 12px;   /* islands */
+    --ui-radius-full: 9999px;   /* pills, badges, dots, avatars */
+
+    /* Control heights. md is the Coolify default: buttons and inputs are 30px, like Gitbay. sm 26px, lg 34px. */
+    --ui-h-sm: 1.625rem;
+    --ui-h-md: 1.875rem;
+    --ui-h-lg: 2.125rem;
+    --ui-h-control: var(--ui-h-md);
+    --ui-h-field: var(--ui-h-md);
+    --ui-h-icon-button: 1.75rem;
+
+    /* Spacing. */
+    --ui-space-1: 0.25rem;
+    --ui-space-2: 0.5rem;
+    --ui-space-3: 0.75rem;
+    --ui-space-4: 1rem;
+    --ui-space-6: 1.5rem;
+    --ui-gap-island: 0.5rem;
+    --ui-pad-section: 1.5rem;
+
+    /* Motion. Durations: hover 150ms, press 120ms, layout 200ms. */
+    --ui-ease-standard: ease;
+    --ui-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ui-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    --ui-ease-in-out: cubic-bezier(0.45, 0, 0.2, 1);
+    --ui-duration-hover: 150ms;
+    --ui-duration-press: 120ms;
+    --ui-duration-layout: 200ms;
+
+    /* Focus ring: the accent, 2px. Fields use only the accent border. */
+    --ui-focus-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+    --ui-focus-ring: 0 0 0 2px var(--ui-focus-color);
+
+    /* Text and lines. */
+    --ui-fg: oklch(14.5% 0 0);
+    --ui-fg-2: oklch(40% 0 0);
+    --ui-fg-3: var(--coollabs-subtle, oklch(50% 0 0));
+    --ui-line: rgb(0 0 0 / 8%);
+    --ui-line-strong: rgb(0 0 0 / 12%);
+    --ui-fill: rgb(0 0 0 / 5%);
+    --ui-fill-hover: rgb(0 0 0 / 8%);
+    --ui-shimmer: rgb(255 255 255 / 70%);
+    --ui-floating-bg: #ffffff;
+    --ui-shadow-menu: var(--shadow-dropdown);
+
+    /* Tones: a base color (dots, fills) and a -text color (text on a tint). */
+    --ui-accent: var(--color-coollabs);
+    --ui-accent-text: var(--color-coollabs);
+    --ui-success: oklch(59.6% 0.145 163.2);
+    --ui-success-text: oklch(50.8% 0.118 165.6);
+    --ui-warning: var(--color-warning-600);
+    --ui-warning-text: var(--color-warning-800);
+    --ui-error: oklch(57.7% 0.245 27.3);
+    --ui-error-text: oklch(50.5% 0.213 27.5);
+    --ui-info: var(--color-coollabs);
+    --ui-info-text: var(--color-coollabs);
+    --ui-blue: oklch(54.6% 0.245 262.9);
+    --ui-blue-text: oklch(48.8% 0.243 264.4);
+    --ui-neutral: var(--ui-fg-3);
+    --ui-neutral-text: var(--ui-fg-2);
+}
+
+.dark {
+    --ui-fg: var(--color-fg);
+    --ui-fg-2: var(--color-fg-dim);
+    --ui-fg-3: var(--color-fg-faint);
+    --ui-line: rgb(255 255 255 / 8%);
+    --ui-line-strong: rgb(255 255 255 / 12%);
+    --ui-fill: rgb(255 255 255 / 6%);
+    --ui-fill-hover: rgb(255 255 255 / 10%);
+    --ui-shimmer: rgb(255 255 255 / 6%);
+    --ui-floating-bg: var(--color-raised);
+
+    --ui-accent: var(--color-brand-light);
+    --ui-accent-text: var(--color-brand-light);
+    --ui-success: oklch(69.6% 0.17 162.5);
+    --ui-success-text: oklch(76.5% 0.177 163.2);
+    --ui-warning: var(--color-warning-400);
+    --ui-warning-text: var(--color-warning-400);
+    --ui-error: oklch(63.7% 0.237 25.3);
+    --ui-error-text: oklch(70.4% 0.191 22.2);
+    --ui-info: var(--color-brand-light);
+    --ui-info-text: var(--color-brand-light);
+    --ui-blue: oklch(70.7% 0.165 254.6);
+    --ui-blue-text: oklch(80.9% 0.105 251.8);
+}
+
+@keyframes ui-shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+}
+
+@keyframes ui-breathe {
+    0% { transform: scale(1); opacity: 0.45; }
+    70%, 100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes ui-glide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(300%); }
+}
+
+@layer components {
+    /* ---------------------------------------------------------------------
+       Button. The colors are the Coolify .button utilities, which follow Gitbay
+       (default = neutral, no accent; .button-highlighted = primary, the only
+       accent; .button-error = danger, solid red). .ui-button adds
+       sizes, the icon-only square, ghost and the loading state.
+       --------------------------------------------------------------------- */
+    .ui-button {
+        position: relative;
+        text-decoration: none;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+        --ui-spinner-color: var(--ui-fg);
+    }
+    .ui-button:focus-visible {
+        outline: none;
+    }
+    .ui-button[data-variant="primary"] { --ui-spinner-color: var(--color-accent-foreground, #fff); }
+    .ui-button[data-variant="danger"] { --ui-spinner-color: #ffffff; }
+    .ui-button > svg { flex-shrink: 0; }
+
+    .ui-button[data-size="sm"] {
+        height: var(--ui-h-sm);
+        min-height: var(--ui-h-sm);
+        padding-inline: 0.5rem;
+        font-size: 12px;
+        border-radius: var(--ui-radius-item);
+    }
+    .ui-button[data-size="lg"] {
+        height: var(--ui-h-lg);
+        min-height: var(--ui-h-lg);
+        padding-inline: 0.875rem;
+        font-size: 14px;
+    }
+    .ui-button[data-square] {
+        width: var(--ui-h-md);
+        min-width: 0;
+        padding-inline: 0;
+    }
+    .ui-button[data-square][data-size="sm"] { width: var(--ui-h-sm); }
+    .ui-button[data-square][data-size="lg"] { width: var(--ui-h-lg); }
+
+    /* Ghost: no frame, muted, fills on hover. Square ghost = the 28px icon button. */
+    .ui-button[data-variant="ghost"] {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        height: var(--ui-h-md);
+        padding-inline: 0.625rem;
+        border: 1px solid transparent;
+        border-radius: var(--ui-radius-control);
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+        color: var(--ui-fg-3);
+        background: transparent;
+        cursor: pointer;
+        transition: color var(--ui-duration-hover) var(--ui-ease-standard), background-color var(--ui-duration-hover) var(--ui-ease-standard);
+    }
+    .ui-button[data-variant="ghost"]:not(:disabled):not([aria-disabled="true"]):hover {
+        color: var(--ui-fg);
+        background: var(--ui-fill-hover);
+    }
+    .ui-button[data-variant="ghost"]:focus-visible { box-shadow: var(--ui-focus-ring); }
+    .ui-button[data-variant="ghost"]:is(:disabled, [aria-disabled="true"]) {
+        cursor: not-allowed;
+        opacity: 0.4;
+    }
+    /* Ghost sizes: square = the 28px icon button (Gitbay), sm = 26px. */
+    .ui-button[data-variant="ghost"][data-square] {
+        width: var(--ui-h-icon-button);
+        height: var(--ui-h-icon-button);
+        padding-inline: 0;
+    }
+    .ui-button[data-variant="ghost"][data-size="sm"] { height: var(--ui-h-sm); }
+    .ui-button[data-variant="ghost"][data-square][data-size="sm"] { width: var(--ui-h-sm); }
+    .ui-button[data-variant="ghost"][data-pressed="true"] { color: var(--ui-warning); }
+    .ui-button[data-variant="ghost"][data-danger]:not(:disabled):hover {
+        color: var(--ui-error-text);
+        background: color-mix(in srgb, var(--ui-error) 10%, transparent);
+    }
+
+    .ui-button[aria-disabled="true"] { cursor: not-allowed; pointer-events: auto; }
+    .ui-button[data-variant="none"] { --ui-spinner-color: currentColor; }
+    .ui-button[data-variant="none"]:focus-visible { box-shadow: var(--ui-focus-ring); }
+
+    /* Loading: the content goes transparent (width stays), a spinner sits on top. */
+    .ui-button-spinner {
+        position: absolute;
+        inset: 0;
+        display: none;
+        place-items: center;
+        color: var(--ui-spinner-color);
+    }
+    .ui-button:is(.is-loading, [aria-busy="true"]) {
+        cursor: progress;
+        color: transparent !important;
+    }
+    .ui-button:is(.is-loading, [aria-busy="true"]) > :not(.ui-button-spinner) { visibility: hidden; }
+    .ui-button:is(.is-loading, [aria-busy="true"]) > .ui-button-spinner { display: grid; visibility: visible; }
+
+    /* Buttons inside a wrapper that carries the tooltip of a disabled button. */
+    .ui-button-tip { position: relative; display: inline-flex; }
+    .ui-button-tip > :disabled { pointer-events: none; }
+
+    /* ---------------------------------------------------------------------
+       Icon
+       --------------------------------------------------------------------- */
+    .ui-icon { flex-shrink: 0; }
+
+    /* Icon style (Appearance): x-reicon renders the outline and the duotone glyph;
+       html[data-icon-style] (set before paint in layouts/base) shows one. */
+    html[data-icon-style="duotone"] .icon-outline { display: none; }
+    html[data-icon-style="duotone"] .icon-duotone { display: inline; }
+    /* A duotone glyph needs 16px to stay clear, so a 14px icon shows at 16px. */
+    svg.size-3\.5:has(> .icon-duotone:not([display])),
+    html[data-icon-style="duotone"] svg.size-3\.5:has(> .icon-duotone) {
+        width: 1rem !important;
+        height: 1rem !important;
+    }
+
+    /* ---------------------------------------------------------------------
+       Badge
+       --------------------------------------------------------------------- */
+    .ui-badge {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: 0.375rem;
+        font-weight: 500;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+    .ui-badge[data-variant="status"] {
+        height: 22px;
+        padding-inline: 0.5rem;
+        border-radius: var(--ui-radius-full);
+        font-size: 12px;
+        line-height: 1rem;
+        color: var(--ui-tone-text);
+        background: color-mix(in srgb, var(--ui-tone) 12%, transparent);
+    }
+    .ui-badge[data-variant="tag"] {
+        padding: 1px 0.375rem;
+        border-radius: var(--ui-radius-item);
+        font-size: 11px;
+        line-height: 1rem;
+        color: var(--ui-tone-text);
+        background: color-mix(in srgb, var(--ui-tone) 12%, transparent);
+    }
+    .ui-badge[data-variant="tag"][data-tone="neutral"] { color: var(--ui-fg-3); background: var(--ui-fill); }
+    .ui-badge[data-variant="outline"] {
+        height: 1.375rem;
+        padding-inline: 0.5rem;
+        border: 1px solid color-mix(in srgb, var(--ui-tone) 45%, transparent);
+        border-radius: var(--ui-radius-full);
+        font-size: 11.5px;
+        color: var(--ui-tone-text);
+    }
+    .ui-badge[data-variant="outline"][data-tone="neutral"] { border-color: var(--ui-line-strong); color: var(--ui-fg-2); }
+    .ui-badge[data-variant="text"] { gap: 0.5rem; font-weight: 400; color: var(--ui-fg); }
+    .ui-badge[data-variant="text"][data-tone="error"] { color: var(--ui-error-text); }
+    .ui-badge[data-variant="code"] {
+        display: inline-block;
+        padding: 1px 7px;
+        border: 1px solid var(--ui-line-strong);
+        border-radius: var(--ui-radius-item);
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-weight: 400;
+        line-height: 1.125rem;
+        color: var(--ui-fg);
+    }
+    .ui-badge[data-variant="code"][data-tone="warning"] { border-color: color-mix(in srgb, var(--ui-warning) 45%, transparent); color: var(--ui-warning-text); }
+    .ui-badge-dot {
+        position: relative;
+        display: inline-flex;
+        width: 0.375rem;
+        height: 0.375rem;
+        flex-shrink: 0;
+        border-radius: var(--ui-radius-full);
+        background: var(--ui-tone);
+    }
+
+    /* Status dot (8px): halo, live (a ring grows and fades), hollow, spinning. */
+    .ui-status-dot {
+        position: relative;
+        display: inline-flex;
+        width: 0.5rem;
+        height: 0.5rem;
+        flex-shrink: 0;
+    }
+    .ui-status-dot::before {
+        content: "";
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: var(--ui-radius-full);
+        background: var(--ui-tone);
+    }
+    .ui-status-dot[data-halo]::before { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-tone) 18%, transparent); }
+    .ui-status-dot[data-hollow]::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ui-tone); }
+    .ui-status-dot[data-live]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: var(--ui-radius-full);
+        background: var(--ui-tone);
+    }
+    .ui-status-dot[data-spinning]::after {
+        content: "";
+        position: absolute;
+        inset: -3px;
+        border-radius: var(--ui-radius-full);
+        border: 1.5px solid transparent;
+        border-top-color: var(--ui-tone);
+        border-right-color: var(--ui-tone);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        .ui-status-dot[data-live]::after { animation: ui-breathe 2.4s var(--ui-ease-out) infinite; }
+        .ui-status-dot[data-spinning]::after { animation: spin 1.1s linear infinite; }
+    }
+
+    /* ---------------------------------------------------------------------
+       Avatar
+       --------------------------------------------------------------------- */
+    .ui-avatar {
+        position: relative;
+        display: inline-flex;
+        flex-shrink: 0;
+        width: var(--ui-avatar-size, 2rem);
+        height: var(--ui-avatar-size, 2rem);
+        font-size: calc(var(--ui-avatar-size, 2rem) * 0.375);
+    }
+    .ui-avatar-image,
+    .ui-avatar-initials {
+        width: 100%;
+        height: 100%;
+        border-radius: var(--ui-radius-full);
+    }
+    .ui-avatar-image { object-fit: cover; box-shadow: 0 0 0 1px var(--ui-line); }
+    .ui-avatar-initials {
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+        line-height: 1;
+        color: var(--ui-accent-text);
+        background: color-mix(in srgb, var(--ui-accent) 15%, transparent);
+        user-select: none;
+    }
+    .ui-avatar[data-shape="square"] :is(.ui-avatar-image, .ui-avatar-initials) { border-radius: var(--ui-avatar-radius, var(--ui-radius-control)); }
+    .ui-avatar[data-shape="square"] .ui-avatar-image { object-fit: contain; box-shadow: none; }
+    .ui-avatar[data-shape="square"] .ui-avatar-initials { font-weight: 650; background: color-mix(in srgb, var(--ui-accent) 10%, transparent); }
+    .dark .ui-avatar[data-shape="square"] .ui-avatar-initials { background: color-mix(in srgb, var(--ui-accent) 20%, transparent); }
+    .ui-avatar-icon {
+        display: grid;
+        width: 100%;
+        height: 100%;
+        place-items: center;
+        border-radius: var(--ui-radius-full);
+        color: var(--ui-fg-2);
+        background: var(--ui-fill);
+    }
+    .ui-avatar[data-shape="square"] .ui-avatar-icon { border-radius: var(--ui-avatar-radius, var(--ui-radius-control)); }
+    .ui-avatar-status {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: var(--ui-radius-full);
+        background: var(--ui-tone);
+        box-shadow: 0 0 0 2px var(--section-surface, var(--island-bg, #fff));
+    }
+
+    /* ---------------------------------------------------------------------
+       Kbd
+       --------------------------------------------------------------------- */
+    .ui-kbd-group { display: inline-flex; align-items: center; gap: 0.25rem; }
+    .ui-kbd {
+        display: inline-grid;
+        height: 18px;
+        min-width: 18px;
+        place-items: center;
+        padding-inline: 0.25rem;
+        border: 1px solid var(--ui-line);
+        border-radius: var(--ui-radius-xs);
+        background: var(--ui-fill);
+        font-family: var(--font-sans);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1;
+        color: var(--ui-fg-3);
+    }
+
+    /* ---------------------------------------------------------------------
+       Tooltip. One shared layer (x-ui.tooltip.layer) shows the label of every
+       [data-tooltip] element; rich tooltips (x-ui.tooltip with content) have
+       their own popup with the same surface.
+       --------------------------------------------------------------------- */
+    .ui-tooltip {
+        position: fixed;
+        z-index: 10000;
+        max-width: 16rem;
+        padding: 0.25rem 0.5rem;
+        border: 1px solid rgb(64 64 64);
+        border-radius: var(--ui-radius-item);
+        background: rgb(23 23 23);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1rem;
+        box-shadow: var(--ui-shadow-menu);
+        pointer-events: none;
+    }
+    .dark .ui-tooltip { border-color: rgb(255 255 255 / 10%); background: var(--color-raised); color: var(--color-fg); }
+    .ui-tooltip[data-wrap] { max-width: 20rem; white-space: normal; }
+    /* Not the rich tooltip: its text wraps (this selector is more specific than .ui-tooltip-rich). */
+    .ui-tooltip:not([data-wrap], .ui-tooltip-rich) { white-space: nowrap; }
+    .ui-tooltip-rich {
+        max-width: min(20rem, calc(100vw - 2rem));
+        width: max-content;
+        padding: 0.625rem 0.75rem;
+        font-size: 13px;
+        font-weight: 400;
+        line-height: 1.25rem;
+        white-space: normal;
+        overflow-wrap: break-word;
+        pointer-events: auto;
+        /* The popover surface (white in light), not the dark label tooltip. */
+        border-color: rgb(229 229 229);
+        background: #fff;
+        color: rgb(82 82 82);
+    }
+    .dark .ui-tooltip-rich { border-color: rgb(255 255 255 / 10%); background: var(--color-raised); color: var(--color-fg-dim); }
+    .ui-tooltip-trigger {
+        position: relative;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        line-height: 1;
+        color: var(--ui-fg-3);
+        cursor: help;
+        border-radius: var(--ui-radius-xs);
+    }
+    .ui-tooltip-trigger:hover { color: var(--ui-fg-2); }
+    .ui-tooltip-trigger:focus-visible { outline: none; box-shadow: var(--ui-focus-ring); }
+    /* as="div": a rich tooltip around a disabled control. The control lets the pointer through to the trigger. */
+    .ui-tooltip-block { display: block; width: 100%; min-width: 0; cursor: not-allowed; border-radius: 8px; }
+    .ui-tooltip-block:focus-visible { outline: none; box-shadow: var(--ui-focus-ring); }
+    .ui-tooltip-block :disabled { pointer-events: none; }
+
+    /* ---------------------------------------------------------------------
+       Skeleton: a light band slides across (transform only).
+       --------------------------------------------------------------------- */
+    .ui-skeleton {
+        position: relative;
+        display: block;
+        overflow: hidden;
+        border-radius: var(--ui-radius-item);
+        background: var(--ui-fill);
+    }
+    .ui-skeleton::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        transform: translateX(-100%);
+        background: linear-gradient(to right, transparent, var(--ui-shimmer), transparent);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        .ui-skeleton::after { animation: ui-shimmer 1.4s linear infinite; }
+    }
+    .ui-skeleton[data-circle] { border-radius: var(--ui-radius-full); }
+    .ui-skeleton-lines { display: grid; gap: 0.5rem; }
+    .ui-skeleton-lines > .ui-skeleton { height: 0.75rem; border-radius: var(--ui-radius-xs); }
+    .ui-skeleton-lines > .ui-skeleton:last-child:not(:first-child) { width: 60%; }
+
+    /* ---------------------------------------------------------------------
+       Progress: bar, ring, indeterminate bar and spinner.
+       --------------------------------------------------------------------- */
+    .ui-progress { display: grid; min-width: 0; gap: 0.375rem; }
+    .ui-progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; font-size: 12.5px; line-height: 1.125rem; }
+    .ui-progress-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ui-fg-2); }
+    .ui-progress-value { flex-shrink: 0; font-weight: 500; color: var(--ui-fg); font-variant-numeric: tabular-nums; }
+    .ui-progress-bar { position: relative; width: 100%; height: 0.375rem; }
+    .ui-progress[data-size="sm"] .ui-progress-bar { height: 0.25rem; }
+    .ui-progress[data-size="lg"] .ui-progress-bar { height: 0.5rem; }
+    .ui-progress-track {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        border-radius: var(--ui-radius-full);
+        background: var(--ui-fill);
+    }
+    .ui-progress-fill {
+        width: 100%;
+        height: 100%;
+        border-radius: var(--ui-radius-full);
+        background: var(--ui-tone);
+        transition: transform 600ms var(--ui-ease-smooth);
+    }
+    .ui-progress[data-indeterminate] .ui-progress-fill { width: 33%; }
+    @media (prefers-reduced-motion: no-preference) {
+        .ui-progress[data-indeterminate] .ui-progress-fill { animation: ui-glide 1.1s var(--ui-ease-in-out) infinite; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ui-progress[data-indeterminate] .ui-progress-fill { width: 100%; opacity: 0.6; }
+    }
+    .ui-progress-ring {
+        position: relative;
+        display: inline-grid;
+        flex-shrink: 0;
+        place-items: center;
+    }
+    .ui-progress-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ui-progress-ring-track { stroke: var(--ui-fill-hover); }
+    .ui-progress-ring-fill { stroke: var(--ui-tone); transition: stroke-dasharray 600ms var(--ui-ease-smooth); }
+    .ui-progress-ring-text { position: relative; font-size: 11px; font-weight: 600; color: var(--ui-fg); font-variant-numeric: tabular-nums; }
+
+    .ui-spinner {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        font-size: 13px;
+        color: var(--ui-fg-2);
+    }
+    .ui-spinner-icon { flex-shrink: 0; width: 1rem; height: 1rem; }
+    .ui-spinner[data-size="xs"] .ui-spinner-icon { width: 0.75rem; height: 0.75rem; }
+    .ui-spinner[data-size="sm"] .ui-spinner-icon { width: 0.875rem; height: 0.875rem; }
+    .ui-spinner[data-size="lg"] .ui-spinner-icon { width: 1.5rem; height: 1.5rem; }
+    .ui-spinner[data-inline] { gap: 0.375rem; color: inherit; font-size: inherit; }
+
+    /* ---------------------------------------------------------------------
+       Empty state. One surface: the .empty-state island, or one faint frame in a section (app.css).
+       --------------------------------------------------------------------- */
+    .ui-empty-icon {
+        position: relative;
+        display: grid;
+        place-items: center;
+        margin-bottom: 1rem;
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+    .ui-empty-icon::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: var(--ui-radius-full);
+        background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+        filter: blur(18px);
+    }
+    .ui-empty-icon > span {
+        position: relative;
+        display: grid;
+        width: 100%;
+        height: 100%;
+        place-items: center;
+        border: 1px solid var(--ui-line-strong);
+        border-radius: var(--ui-radius-card);
+        background: var(--island-bg, #fff);
+        color: var(--ui-fg-3);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+    }
+    .ui-empty[data-size="sm"] .ui-empty-icon { width: 2.5rem; height: 2.5rem; margin-bottom: 0.75rem; }
+    .ui-empty[data-size="lg"] .ui-empty-icon { width: 3rem; height: 3rem; }
+    .ui-empty-actions { margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
+    .ui-empty-minimal {
+        display: grid;
+        min-height: 4rem;
+        place-items: center;
+        text-align: center;
+        font-size: 12.5px;
+        color: var(--ui-fg-3);
+    }
+    .ui-empty-minimal[data-dashed] { border: 1px dashed var(--ui-line-strong); border-radius: var(--ui-radius-card); }
+
+    /* ---------------------------------------------------------------------
+       Notice: callout (default), row, verdict, bar (page banner).
+       --------------------------------------------------------------------- */
+    .ui-notice { position: relative; color: var(--ui-fg); }
+    .ui-notice[data-variant="callout"] {
+        padding: 0.625rem 0.75rem;
+        border: 1px solid color-mix(in srgb, var(--ui-tone) 22%, transparent);
+        border-radius: var(--ui-radius-control);
+        background: color-mix(in srgb, var(--ui-tone) 7%, transparent);
+    }
+    .ui-notice-body { display: flex; align-items: flex-start; gap: 0.625rem; }
+    .ui-notice-icon { margin-top: 0.125rem; width: 1rem; height: 1rem; flex-shrink: 0; color: var(--ui-tone-text); }
+    .ui-notice-text { min-width: 0; flex: 1 1 0%; }
+    .ui-notice[data-dismissible] .ui-notice-text { padding-right: 1.75rem; }
+    .ui-notice-title { font-size: 12px; font-weight: 600; line-height: 1rem; color: var(--ui-tone-text); }
+    .ui-notice-content { margin-top: 0.125rem; font-size: 12px; line-height: 1.25rem; color: color-mix(in oklab, var(--ui-tone-text) 35%, var(--ui-fg-2)); }
+    .ui-notice[data-tone="info"] .ui-notice-content,
+    .ui-notice[data-tone="accent"] .ui-notice-content { color: var(--ui-fg-2); }
+    .ui-notice-dismiss { position: absolute; top: 0.375rem; right: 0.375rem; }
+    .ui-notice-dismiss.ui-button[data-variant="ghost"] { color: var(--ui-tone-text); }
+
+    .ui-notice[data-variant="row"] {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        min-height: 2.75rem;
+        padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+        border: 1px solid var(--ui-line);
+        border-radius: var(--ui-radius-card);
+        background: var(--ui-fill);
+        font-size: 13px;
+    }
+    /* Inside a section: the section surface with one faint frame, as an empty state there (no washed-out fill). */
+    :is(.application-settings-section, .section-island) .ui-notice[data-variant="row"] {
+        border-color: var(--tile-line, var(--ui-line));
+        background: none;
+    }
+    /* Alone on a page, between the sections: a card like them, with its text on their left edge. */
+    .application-settings-workspace .ui-notice[data-variant="row"]:not(:is(.application-settings-section, .section-island, [role="dialog"], dialog) *) {
+        padding: 0.75rem 1.5rem;
+        border-color: transparent;
+        border-radius: var(--island-radius);
+        background: var(--island-bg);
+    }
+    .ui-notice[data-variant="row"] .ui-notice-text { flex-basis: 12rem; }
+    .ui-notice[data-variant="row"] > .ui-notice-icon { margin-top: 0; }
+    .ui-notice[data-variant="row"] .ui-notice-title { font-size: 13px; color: var(--ui-fg); }
+    .ui-notice[data-variant="row"] .ui-notice-content { margin: 0; font-size: 13px; color: var(--ui-fg-2); }
+    .ui-notice-action { margin-left: auto; display: flex; flex-shrink: 0; align-items: center; gap: 0.375rem; }
+
+    .ui-notice[data-variant="verdict"] {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        min-height: 3.5rem;
+        padding: 0.75rem 0.75rem 0.75rem 1rem;
+        border: 1px solid color-mix(in srgb, var(--ui-tone) 30%, transparent);
+        border-radius: var(--ui-radius-card);
+        background: color-mix(in srgb, var(--ui-tone) 7%, transparent);
+    }
+    .ui-notice[data-variant="verdict"] .ui-notice-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
+    .ui-notice[data-variant="verdict"] .ui-notice-title { font-size: 15px; line-height: 1.25rem; letter-spacing: 0.02em; }
+    .ui-notice[data-variant="verdict"] .ui-notice-content { margin: 0; color: var(--ui-fg-2); }
+
+    .ui-notice[data-variant="bar"] {
+        z-index: 999;
+        width: 100%;
+        padding-block: 0.5rem;
+        border-bottom: 1px solid var(--ui-line);
+        background: var(--island-bg, #fff);
+        color: var(--ui-fg);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+    }
+    .dark .ui-notice[data-variant="bar"] { background: var(--color-coolgray-100); }
+    @media (min-width: 640px) {
+        .ui-notice[data-variant="bar"] { height: 3.5rem; padding-block: 0; }
+    }
+    .ui-notice-bar { display: flex; height: 100%; align-items: center; justify-content: space-between; padding-inline: 0.75rem; }
+
+    /* ---------------------------------------------------------------------
+       Toast (the x-toast queue). Coolify popover surface, library layout:
+       icon on the first text line, actions at the top right.
+       --------------------------------------------------------------------- */
+    .ui-toast {
+        position: relative;
+        display: flex;
+        width: 100%;
+        align-items: flex-start;
+        border-radius: var(--ui-radius-card);
+        box-shadow: var(--ui-shadow-menu), 0 0 0 1px var(--ui-line-strong);
+    }
+    .ui-toast[data-plain] { padding: 0.625rem 5rem 0.625rem 0.875rem; }
+    .ui-toast-icon { margin-top: 0.125rem; width: 1rem; height: 1rem; flex-shrink: 0; color: var(--ui-tone-text); }
+    .ui-toast-main { display: flex; min-width: 0; align-items: flex-start; gap: 0.625rem; }
+    .ui-toast-title { font-size: 13px; font-weight: 600; line-height: 1.25rem; color: var(--ui-fg); }
+    .ui-toast-description { margin-top: 0.125rem; font-size: 12px; line-height: 1.25rem; color: var(--ui-fg-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .ui-toast-actions { position: absolute; top: 0.375rem; right: 0.375rem; display: flex; gap: 0.125rem; }
+    .ui-toast-copy { opacity: 0; }
+    .ui-toast:is(:hover, :focus-within) .ui-toast-copy,
+    .ui-toast-copy[data-copied] { opacity: 1; }
+    .ui-toast-copy[data-copied] { color: var(--ui-success-text) !important; }
+
+    /* ---------------------------------------------------------------------
+       Clipboard
+       --------------------------------------------------------------------- */
+    .ui-clipboard-icon { display: inline-flex; transition: transform 150ms var(--ui-ease-out); }
+    .ui-clipboard:active .ui-clipboard-icon { transform: scale(0.75); }
+    .ui-clipboard [data-copied-icon] { color: var(--ui-success-text); }
+    .ui-clipboard-pill {
+        display: inline-flex;
+        height: 1.75rem;
+        max-width: 100%;
+        min-width: 0;
+        align-items: center;
+        gap: 0.375rem;
+        padding-left: 11px;
+        padding-right: 2px;
+        border: 1px solid var(--input-line, var(--coollabs-line, var(--ui-line-strong)));
+        border-radius: var(--ui-radius-full);
+        background: var(--input-bg, var(--coollabs-recessed, transparent));
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ui-fg);
+    }
+    .ui-clipboard-pill-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ui-clipboard-pill .ui-clipboard { width: 22px; height: 22px; border-radius: var(--ui-radius-full); }
+
+    /* ---------------------------------------------------------------------
+       Time
+       --------------------------------------------------------------------- */
+    .ui-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    /* Tone helper: set --ui-tone and --ui-tone-text from data-tone. Last, so it wins over the
+       component rules above. Every toned component renders data-tone. */
+    [data-tone="neutral"] { --ui-tone: var(--ui-neutral); --ui-tone-text: var(--ui-neutral-text); }
+    [data-tone="accent"] { --ui-tone: var(--ui-accent); --ui-tone-text: var(--ui-accent-text); }
+    [data-tone="success"] { --ui-tone: var(--ui-success); --ui-tone-text: var(--ui-success-text); }
+    [data-tone="warning"] { --ui-tone: var(--ui-warning); --ui-tone-text: var(--ui-warning-text); }
+    [data-tone="error"] { --ui-tone: var(--ui-error); --ui-tone-text: var(--ui-error-text); }
+    [data-tone="info"] { --ui-tone: var(--ui-info); --ui-tone-text: var(--ui-info-text); }
+    [data-tone="blue"] { --ui-tone: var(--ui-blue); --ui-tone-text: var(--ui-blue-text); }
+}

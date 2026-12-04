@@ -94,11 +94,11 @@
                     <x-slot:customActions>
                         <div
                             class="relative mx-auto flex w-full max-w-2xl flex-col gap-5 overflow-hidden rounded-2xl border border-red-200 bg-white p-5 shadow-modal sm:p-6 dark:border-red-500/20 dark:bg-surface">
-                            <button type="button" aria-label="Dismiss real-time connection warning"
-                                class="absolute top-3 right-3 flex size-7 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                                @click="bannerVisible=false;disableRealtime()">
-                                <x-reicon name="x" class="size-3.5" />
-                            </button>
+                            <x-ui.button variant="ghost" size="sm" square label="Dismiss real-time connection warning"
+                                class="absolute top-3 right-3 rounded-full"
+                                x-on:click="bannerVisible=false;disableRealtime()">
+                                <x-ui.icon name="x" :size="14" />
+                            </x-ui.button>
 
                             <div class="flex items-start gap-4 pr-8">
                                 <div
@@ -123,16 +123,15 @@
                             </div>
 
                             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-                                <a target="_blank" rel="noopener noreferrer"
+                                <x-ui.button size="lg" target="_blank"
                                     href="https://coolify.io/docs/knowledge-base/server/firewall"
-                                    class="button h-9 justify-center sm:min-w-28">
+                                    class="justify-center sm:min-w-28">
                                     View docs
-                                </a>
-                                <button type="button"
-                                    class="button h-9 justify-center bg-red-600! text-white! ring-1 ring-red-600/25 hover:bg-red-700! sm:min-w-40 dark:bg-red-500! dark:ring-red-500/30 dark:hover:bg-red-400!"
-                                    @click="bannerVisible=false;disableRealtime()">
+                                </x-ui.button>
+                                <x-ui.button variant="danger" size="lg" class="justify-center sm:min-w-40"
+                                    x-on:click="bannerVisible=false;disableRealtime()">
                                     Acknowledge &amp; disable
-                                </button>
+                                </x-ui.button>
                             </div>
                         </div>
                     </x-slot:customActions>
@@ -147,15 +146,15 @@
                     <div class="relative mx-auto flex w-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-modal transition-all duration-300 dark:border-white/[0.1] dark:bg-surface"
                         x-on:show-sponsorship-reminder.window="bannerVisible = true"
                         :class="reminders.sponsorship.compact ? 'max-w-sm gap-3 p-4' : 'max-w-2xl gap-5 p-5 sm:p-6'">
-                        <button type="button" aria-label="Dismiss sponsorship reminder"
-                            class="absolute top-3 right-3 flex size-7 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                            @click="bannerVisible=false;disableSponsorship()">
-                            <x-reicon name="x" class="size-3.5" />
-                        </button>
+                        <x-ui.button variant="ghost" size="sm" square label="Dismiss sponsorship reminder"
+                            class="absolute top-3 right-3 rounded-full"
+                            x-on:click="bannerVisible=false;disableSponsorship()">
+                            <x-ui.icon name="x" :size="14" />
+                        </x-ui.button>
 
                         <div class="flex items-start gap-4 pr-8">
                             <div x-show="!reminders.sponsorship.compact" x-transition.opacity
-                                class="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 sm:flex dark:border-white/[0.08] dark:bg-white/[0.04]">
+                                class="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 sm:flex dark:border-white/[0.08] dark:bg-white/[0.02]">
                                 <img src="{{ asset('heart.png') }}" alt="" class="size-9">
                             </div>
                             <div class="min-w-0">
@@ -172,25 +171,25 @@
                         </div>
 
                         <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                            <a target="_blank" href="https://github.com/sponsors/coollabsio"
-                                class="button button-highlighted h-9 justify-center sm:flex-1">
+                            <x-ui.button variant="primary" size="lg" target="_blank" href="https://github.com/sponsors/coollabsio"
+                                class="justify-center sm:flex-1">
                                 GitHub Sponsors
-                            </a>
-                            <a x-show="!reminders.sponsorship.compact" x-transition.opacity target="_blank"
+                            </x-ui.button>
+                            <x-ui.button size="lg" x-show="!reminders.sponsorship.compact" x-transition.opacity target="_blank"
                                 href="https://opencollective.com/coollabsio/donate?interval=month&amount=10&name=&legalName=&email="
-                                class="button h-9 justify-center sm:flex-1">
+                                class="justify-center sm:flex-1">
                                 Open Collective
-                            </a>
-                            <a x-show="!reminders.sponsorship.compact" x-transition.opacity
+                            </x-ui.button>
+                            <x-ui.button size="lg" x-show="!reminders.sponsorship.compact" x-transition.opacity
                                 href="https://donate.stripe.com/8x2bJ104ifmB9kB45u38402" target="_blank"
-                                class="button h-9 justify-center sm:flex-1">
+                                class="justify-center sm:flex-1">
                                 Stripe
-                            </a>
-                            <button x-show="!reminders.sponsorship.compact" x-transition.opacity type="button"
-                                class="h-9 cursor-pointer px-2 text-[12px] font-medium text-neutral-500 transition-colors hover:text-black sm:shrink-0 dark:text-fg-dim dark:hover:text-fg"
-                                @click="bannerVisible=false;disableSponsorship()">
+                            </x-ui.button>
+                            <x-ui.button variant="ghost" size="lg" x-show="!reminders.sponsorship.compact" x-transition.opacity
+                                class="px-2 text-[12px] sm:shrink-0"
+                                x-on:click="bannerVisible=false;disableSponsorship()">
                                 Maybe next time
-                            </button>
+                            </x-ui.button>
                         </div>
                     </div>
                 </x-slot:customActions>
@@ -198,18 +197,14 @@
         </span>
     @endif
     @if (request()->query->get('cancelled'))
-        <x-banner>
+        <x-ui.notice variant="bar" tone="error">
             <div class="flex items-center gap-2">
-                <svg class="w-5 h-5 text-red-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd"
-                        d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                        clip-rule="evenodd" />
-                </svg>
+                <x-ui.icon name="alert-circle" :size="20" class="text-red-500" />
                 <span><span class="font-bold text-red-600 dark:text-red-500">Subscription Error.</span> Something went wrong. Please try
                     again or <a class="underline font-medium text-black dark:text-white"
                         href="{{ config('constants.urls.contact') }}" target="_blank">contact support</a>.</span>
             </div>
-        </x-banner>
+        </x-ui.notice>
     @endif
     @if (request()->query->get('success'))
         <span x-init="$nextTick(() => window.toast('Welcome onboard!', {
@@ -219,7 +214,7 @@
         }))"></span>
     @endif
     @if (currentTeam()->subscriptionPastOverDue())
-        <x-banner :closable=false>
+        <x-ui.notice variant="bar" tone="error" :closable="false">
             <div><span class="font-bold text-red-600 dark:text-red-500">WARNING:</span> Your subscription is in over-due. If your
                 latest
                 payment is not paid within a week, all automations <span class="font-bold text-red-600 dark:text-red-500">will
@@ -228,17 +223,17 @@
                 your
                 invoice (or check your email for the invoice).
             </div>
-        </x-banner>
+        </x-ui.notice>
     @endif
     @if (currentTeam()->serverOverflow())
-        <x-banner :closable=false>
+        <x-ui.notice variant="bar" tone="error" :closable="false">
             <div><span class="font-bold text-red-600 dark:text-red-500">WARNING:</span> The number of active servers exceeds the limit
                 covered by your payment. If not resolved, some of your servers <span class="font-bold text-red-600 dark:text-red-500">will
                     be deactivated</span>. Visit <a href="{{ route('subscription.show') }}" {{ wireNavigate() }}
                     class="underline font-medium text-black dark:text-white">/subscription</a> to update your subscription or remove some
                 servers.
             </div>
-        </x-banner>
+        </x-ui.notice>
     @endif
     @if (!currentTeam()->isAnyNotificationEnabled())
         <span x-show="popups.notification">
@@ -246,11 +241,11 @@
                 <x-slot:customActions>
                     <div class="relative mx-auto flex w-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-modal transition-all duration-300 dark:border-white/[0.1] dark:bg-surface"
                         :class="reminders.notification.compact ? 'max-w-sm gap-3 p-4' : 'max-w-2xl gap-5 p-5 sm:p-6'">
-                        <button type="button" aria-label="Dismiss notifications reminder"
-                            class="absolute top-3 right-3 flex size-7 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                            @click="bannerVisible=false;disableNotification()">
-                            <x-reicon name="x" class="size-3.5" />
-                        </button>
+                        <x-ui.button variant="ghost" size="sm" square label="Dismiss notifications reminder"
+                            class="absolute top-3 right-3 rounded-full"
+                            x-on:click="bannerVisible=false;disableNotification()">
+                            <x-ui.icon name="x" :size="14" />
+                        </x-ui.button>
 
                         <div class="flex items-start gap-4 pr-8">
                             <div x-show="!reminders.notification.compact" x-transition.opacity
@@ -273,15 +268,15 @@
                         </div>
 
                         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-                            <a href="{{ route('notifications.email') }}" {{ wireNavigate() }}
-                                class="button h-9 justify-center sm:min-w-28">
+                            <x-ui.button size="lg" :href="route('notifications.email')" :wire:navigate="wireNavigate() !== ''"
+                                class="justify-center sm:min-w-28">
                                 Open notifications
-                            </a>
-                            <button x-show="!reminders.notification.compact" x-transition.opacity type="button"
-                                class="button h-9 justify-center sm:min-w-32"
-                                @click="bannerVisible=false;disableNotification()">
+                            </x-ui.button>
+                            <x-ui.button size="lg" x-show="!reminders.notification.compact" x-transition.opacity
+                                class="justify-center sm:min-w-32"
+                                x-on:click="bannerVisible=false;disableNotification()">
                                 Accept and close
-                            </button>
+                            </x-ui.button>
                         </div>
                     </div>
                 </x-slot:customActions>

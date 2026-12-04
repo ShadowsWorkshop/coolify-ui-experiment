@@ -6,12 +6,12 @@
                 Two-factor authentication is on. Save these recovery codes in a safe place.
             </p>
             <div
-                class="grid gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4 font-mono text-xs text-neutral-700 sm:grid-cols-2 dark:border-white/[0.07] dark:bg-white/[0.05] dark:text-fg-dim">
+                class="grid gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4 font-mono text-xs text-neutral-700 sm:grid-cols-2 dark:border-white/[0.07] dark:bg-white/[0.025] dark:text-fg-dim">
                 @foreach (request()->user()->recoveryCodes() as $code)
                     <div>{{ $code }}</div>
                 @endforeach
             </div>
-            <a href="{{ route('dashboard') }}" class="button w-full justify-center">Continue</a>
+            <x-ui.button :href="route('dashboard')" class="w-full justify-center">Continue</x-ui.button>
         @elseif (session('status') === 'two-factor-authentication-enabled' || request()->user()->two_factor_secret)
             <div
                 class="flex items-center justify-center rounded-[10px] border border-neutral-200 bg-white p-5 dark:border-white/[0.07]">

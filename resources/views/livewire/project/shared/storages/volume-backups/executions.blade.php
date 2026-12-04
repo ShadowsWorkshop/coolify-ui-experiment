@@ -8,7 +8,7 @@
 
     <div wire:poll.5000ms="$refresh">
         <x-application.settings-section title="Executions"
-            description="Review generated archives, availability, and cleanup status." flush>
+            description="Review generated archives, availability, and cleanup status.">
             <x-slot:actions>
                 <x-forms.button wire:click="cleanupFailed">Cleanup failed</x-forms.button>
                 <x-modal-confirmation title="Cleanup Deleted Backup Entries?" isErrorButton
@@ -24,16 +24,15 @@
             </x-slot:actions>
 
             @if ($executionCount > 0)
-                <div class="data-table w-full overflow-x-auto">
-                    <div
-                        class="data-table-header volume-backup-executions-grid border-b border-neutral-200 bg-neutral-50 dark:border-white/[0.08] dark:bg-white/[0.05]">
-                        <span>Status</span>
-                        <span>Archive</span>
-                        <span>Time</span>
-                        <span>Size</span>
-                        <span>Availability</span>
-                        <span class="text-right">Actions</span>
-                    </div>
+                <x-ui.table :collapse="false" label="Volume backup executions">
+                    <x-slot:head class="volume-backup-executions-grid">
+                        <x-ui.table.th>Status</x-ui.table.th>
+                        <x-ui.table.th>Archive</x-ui.table.th>
+                        <x-ui.table.th>Time</x-ui.table.th>
+                        <x-ui.table.th>Size</x-ui.table.th>
+                        <x-ui.table.th>Availability</x-ui.table.th>
+                        <x-ui.table.th align="right">Actions</x-ui.table.th>
+                    </x-slot:head>
 
                     @foreach ($executions as $execution)
                         @php
@@ -77,17 +76,17 @@
                             };
                         @endphp
 
-                        <div wire:key="volume-backup-execution-{{ $execution->id }}"
-                            class="data-table-row volume-backup-executions-grid min-h-16 items-center gap-x-3 border-b border-neutral-200 text-[12px] last:border-b-0 dark:border-white/[0.07]">
-                            <span>
+                        <x-ui.table.row wire:key="volume-backup-execution-{{ $execution->id }}"
+                            class="volume-backup-executions-grid min-h-16 items-center gap-x-3 text-[12px]">
+                            <x-ui.table.cell>
                                 <x-status-badge :status="$statusLabel" :type="$statusType" :pulse="$execution->status === 'running'" />
-                            </span>
+                            </x-ui.table.cell>
 
-                            <span class="min-w-0">
+                            <x-ui.table.cell class="min-w-0">
                                 <x-forms.copy-input :text="$execution->filename ?? 'No archive name'" />
-                            </span>
+                            </x-ui.table.cell>
 
-                            <span class="text-[11px] text-neutral-500 dark:text-fg-faint"
+                            <span role="cell" class="ui-table-cell text-[11px] text-neutral-500 dark:text-fg-faint"
                                 title="Started: {{ formatDateInServerTimezone($execution->created_at, $server) }}@if ($execution->status !== 'running')&#10;Ended: {{ formatDateInServerTimezone($finishedAt, $server) }}@endif">
                                 @if ($execution->status === 'running')
                                     Running for {{ calculateDuration($execution->created_at, now()) }}
@@ -97,11 +96,11 @@
                                 @endif
                             </span>
 
-                            <span class="tabular-nums text-neutral-500 dark:text-fg-dim">
+                            <x-ui.table.cell class="tabular-nums text-neutral-500 dark:text-fg-dim">
                                 {{ $execution->size > 0 ? formatBytes($execution->size) : '-' }}
-                            </span>
+                            </x-ui.table.cell>
 
-                            <span class="flex flex-wrap gap-1">
+                            <x-ui.table.cell class="flex flex-wrap gap-1">
                                 <x-status-badge :status="$execution->local_storage_deleted ? 'Local deleted' : 'Local'"
                                     :type="$execution->local_storage_deleted ? 'neutral' : 'success'" />
                                 @foreach ($s3Replicas as $replica)
@@ -136,15 +135,15 @@
                                             :title="$execution->recovery_error ? 'Last attempt: '.$recoveryErrorLabel : null" />
                                     @endif
                                 @endif
-                            </span>
+                            </x-ui.table.cell>
 
-                            <span class="flex items-center justify-end gap-1">
+                            <x-ui.table.cell align="right" class="flex items-center justify-end gap-1">
                                 @if ($execution->status === 'success' && $execution->isDownloadable())
-                                    <button type="button" class="icon-button shrink-0"
+                                    <x-ui.button variant="ghost" size="sm" square class="shrink-0"
                                         x-on:click="download_volume_backup_file('{{ $execution->id }}')"
-                                        title="Download backup" aria-label="Download backup">
+                                        label="Download backup">
                                         <x-reicon name="upload" class="size-3.5 rotate-180" />
-                                    </button>
+                                    </x-ui.button>
                                 @endif
                                 @if ($recoveryPending && $execution->status !== 'running')
                                     <x-table.row-actions label="Backup actions">
@@ -165,12 +164,12 @@
                                         </x-slot:danger>
                                     </x-table.row-actions>
                                 @elseif ($recoveryPending)
-                                    <button type="button" class="icon-button shrink-0"
+                                    <x-ui.button variant="ghost" size="sm" square class="shrink-0"
                                         wire:click="retryRecovery({{ $execution->id }})"
                                         wire:loading.attr="disabled" wire:target="retryRecovery({{ $execution->id }})"
-                                        title="Retry recovery" aria-label="Retry recovery">
+                                        label="Retry recovery">
                                         <x-reicon name="refresh" class="size-3.5" />
-                                    </button>
+                                    </x-ui.button>
                                 @elseif ($execution->status !== 'running')
                                     <x-modal-confirmation title="Confirm Backup Deletion?" isErrorButton
                                         submitAction="deleteBackup({{ $execution->id }})"
@@ -179,31 +178,34 @@
                                         confirmationLabel="Please confirm the execution of the actions by entering the Backup Filename below"
                                         shortConfirmationLabel="Backup Filename">
                                         <x-slot:trigger>
-                                            <button type="button"
-                                                class="icon-button shrink-0 text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300"
-                                                title="Delete backup" aria-label="Delete backup">
+                                            <x-ui.button variant="ghost" size="sm" square danger
+                                                class="shrink-0 text-red-500 dark:text-red-400"
+                                                label="Delete backup">
                                                 <x-reicon name="trash" class="size-3.5" />
-                                            </button>
+                                            </x-ui.button>
                                         </x-slot:trigger>
                                     </x-modal-confirmation>
                                 @endif
-                            </span>
+                            </x-ui.table.cell>
 
                             @if ($execution->message)
                                 <pre
                                     class="volume-backup-execution-message col-span-6 min-w-0 max-w-full max-h-20 overflow-y-auto overflow-x-hidden bg-transparent py-2 text-[11px] break-words whitespace-pre-wrap text-neutral-600 dark:text-fg-dim">{{ $execution->message }}</pre>
                             @endif
-                        </div>
+                        </x-ui.table.row>
                     @endforeach
-                    <x-table-pagination :from="$executions->firstItem() ?? 0" :to="$executions->lastItem() ?? 0"
-                        :total="$executionCount" :current-page="$currentPage" :last-page="$lastPage"
-                        wire-target="previousPage,nextPage" previous-action="previousPage" next-action="nextPage">
-                        <x-slot:pageSize>
-                            <x-page-size-select model="perPage" livewire
-                                storage-key="coolify.page-size.volume-backup-executions" />
-                        </x-slot:pageSize>
-                    </x-table-pagination>
-                </div>
+                <x-slot:footer>
+<x-table-pagination :from="$executions->firstItem() ?? 0" :to="$executions->lastItem() ?? 0"
+                    :total="$executionCount" :current-page="$currentPage" :last-page="$lastPage"
+                    wire-target="previousPage,nextPage" previous-action="previousPage" next-action="nextPage">
+                    <x-slot:pageSize>
+                        <x-page-size-select model="perPage" livewire
+                            storage-key="coolify.page-size.volume-backup-executions" />
+                    </x-slot:pageSize>
+                </x-table-pagination>
+</x-slot:footer>
+</x-ui.table>
+                
             @else
                 <x-empty size="sm" title="No executions"
                     description="Run the backup schedule to create its first execution."

@@ -74,38 +74,31 @@
 
 <div class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto scrollbar">
     @if ($ask)
-        <div
-            class="rounded-[10px] border border-neutral-200 bg-neutral-50 px-4 py-3 text-[13px] leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-dim">
+        <x-ui.notice tone="info">
             This will revalidate the server, install or update Docker Engine, Docker Compose, and related
             configuration. Docker Engine will restart, so running containers may be briefly unreachable.
-        </div>
+        </x-ui.notice>
         <x-forms.button isHighlighted wire:click="startValidatingAfterAsking">
             Continue
         </x-forms.button>
     @else
-        <div data-validation-checkpoints
-            class="shrink-0 overflow-hidden rounded-[10px] border border-neutral-200 dark:border-white/[0.08]">
-            <div class="border-b border-neutral-200 px-4 py-2.5 dark:border-white/[0.08]">
-                <h3 class="text-[13px] font-medium text-neutral-600 dark:text-fg-dim">Validation checkpoints</h3>
-            </div>
+        <x-ui.section data-validation-checkpoints class="shrink-0" title="Validation checkpoints" flush>
             <div class="divide-y divide-neutral-200 dark:divide-white/[0.07]">
                 @foreach ($checkpoints as $checkpoint)
                     <x-checkpoint-item :title="$checkpoint['title']" :description="$checkpoint['description']"
                         :status="$checkpoint['status']" />
                 @endforeach
             </div>
-        </div>
+        </x-ui.section>
 
         @if ($validationComplete)
-            <div class="mt-auto flex shrink-0 items-center justify-between gap-3 rounded-[10px] border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-3">
-                <div class="flex items-center gap-2 text-[13px] font-medium text-emerald-700 dark:text-emerald-300">
-                    <x-reicon name="check-circle" class="size-4 shrink-0" />
-                    Validation complete
-                </div>
-                <x-forms.button type="button" @click="processDialogOpen = false">
-                    Close
-                </x-forms.button>
-            </div>
+            <x-ui.notice variant="row" tone="success" title="Validation complete" class="mt-auto shrink-0">
+                <x-slot:action>
+                    <x-forms.button type="button" @click="processDialogOpen = false">
+                        Close
+                    </x-forms.button>
+                </x-slot:action>
+            </x-ui.notice>
         @elseif ($isInstalling)
             <section class="application-settings-section validation-installation-logs">
                 <div class="application-settings-section-body">
@@ -115,14 +108,9 @@
         @endif
 
         @isset($error)
-            <div
-                class="rounded-[10px] border border-red-500/20 bg-red-500/[0.06] px-4 py-3 text-[13px] leading-5 text-red-700 dark:text-red-300">
-                <div class="mb-1 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em]">
-                    <x-reicon name="alert-circle" class="size-3.5 shrink-0" />
-                    Validation failed
-                </div>
+            <x-ui.notice tone="error" title="Validation failed">
                 <div class="font-mono text-[12px] leading-5 whitespace-pre-line">{!! $error !!}</div>
-            </div>
+            </x-ui.notice>
             <x-forms.button canGate="update" :canResource="$server" wire:click="retry">
                 <x-reicon name="refresh" class="size-3.5" />
                 Retry validation

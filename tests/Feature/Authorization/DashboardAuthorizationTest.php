@@ -27,13 +27,15 @@ function setupDashboardUser(string $role): array
     return [$user, $team];
 }
 
+/** Home shows starred projects, so the project is starred for the current user. */
 function createProjectForTeam(Team $team): void
 {
-    Project::create([
+    $project = Project::create([
         'uuid' => (string) Str::uuid(),
         'name' => 'Test Project',
         'team_id' => $team->id,
     ]);
+    auth()->user()?->stars()->create(['starrable_type' => Project::class, 'starrable_id' => $project->id, 'position' => 0]);
 }
 
 function createPrivateKeyForTeam(Team $team): int

@@ -1,103 +1,99 @@
-<div wire:poll.5000ms="refreshExecutions" x-data="{
-    init() {
-        let interval;
-        $wire.$watch('isPollingActive', value => {
-            clearInterval(interval);
-            if (value) {
-                interval = setInterval(() => $wire.polling(), 1000);
-            }
-        });
-    }
-}">
-    @forelse($executions as $execution)
-        <div class="border-b border-neutral-200 last:border-b-0 dark:border-white/[0.08]">
-            <button type="button" wire:click="selectExecution({{ data_get($execution, 'id') }})"
-                wire:loading.attr="disabled"
-                wire:target="selectExecution({{ data_get($execution, 'id') }})"
-                class="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.03]">
-                <x-status-badge
-                    :status="match (data_get($execution, 'status')) {
-                        'success' => 'Success',
-                        'running' => 'In progress',
-                        'failed' => 'Failed',
-                        default => str(data_get($execution, 'status'))->headline(),
-                    }"
-                    :type="match (data_get($execution, 'status')) {
-                        'success' => 'success',
-                        'running' => 'warning',
-                        'failed' => 'error',
-                        default => 'neutral',
-                    }" />
-                <div class="min-w-0 flex-1">
-                    <p class="text-sm font-medium text-neutral-950 dark:text-fg">
-                        {{ formatDateInServerTimezone(data_get($execution, 'created_at', now()), $server) }}
-                    </p>
-                    <p class="mt-0.5 text-xs text-neutral-500 dark:text-fg-dim">
-                        @if (data_get($execution, 'status') === 'running')
-                            Cleanup is currently running
-                        @else
-                            {{ calculateDuration(data_get($execution, 'created_at'), data_get($execution, 'finished_at')) }}
-                            · finished {{ \Carbon\Carbon::parse(data_get($execution, 'finished_at'))->diffForHumans() }}
-                        @endif
-                    </p>
-                </div>
-                <x-chevron-down
-                    wire:loading.remove wire:target="selectExecution({{ data_get($execution, 'id') }})"
-                    class="size-4 shrink-0 text-neutral-400 transition-transform {{ data_get($execution, 'id') == $selectedKey ? 'rotate-180' : '' }}" />
-                <x-loading wire:loading wire:target="selectExecution({{ data_get($execution, 'id') }})"
-                    class="size-4 shrink-0" />
-            </button>
-
-            @if (data_get($execution, 'id') == $selectedKey)
-                <div class="border-t border-neutral-200 bg-neutral-50/60 p-4 dark:border-white/[0.08] dark:bg-black/20">
-                    <div class="mb-3 flex items-center justify-between gap-3">
-                        <p class="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-dim">
-                            Execution output
-                        </p>
-                        @if (strlen(data_get($execution, 'message', '')) > 0)
-                            <x-forms.button wire:click.prevent="downloadLogs({{ data_get($execution, 'id') }})">
-                                Download logs
-                            </x-forms.button>
-                        @endif
-                    </div>
-
-                    @if ($this->logLines->isNotEmpty())
-                        <pre class="max-h-80 overflow-auto rounded-lg bg-white text-neutral-700 p-4 font-mono text-xs leading-5 ring-1 ring-neutral-200 dark:bg-neutral-950 dark:text-neutral-300 dark:ring-white/[0.08]">@foreach ($this->logLines as $line)
-{{ $line }}
-@endforeach</pre>
-                        @if ($this->hasMoreLogs())
-                            <div class="mt-3">
-                                <x-forms.button wire:click.prevent="loadMoreLogs">Load more</x-forms.button>
-                            </div>
-                        @endif
+{{-- Recent executions of Docker > Cleanup: the shared table of Recent activity; a row opens its summary and the output of each step. --}}
+<div @if ($executions->contains('status', 'running')) wire:poll.3s="refreshExecutions" @endif>
+    @php
+        $factLabel = 'text-[11px] font-medium text-neutral-500 dark:text-fg-dim';
+        $fact = 'mt-0.5 truncate text-[13px] text-neutral-900 dark:text-fg';
+        $cell = 'truncate text-[12px] text-neutral-600 dark:text-fg-dim';
+    @endphp
+    <x-ui.table label="Recent executions" columns="11rem 8rem 7rem minmax(9rem,1fr) 6rem" min-width="640px">
+        <x-slot:head>
+            <x-ui.table.th class="pl-5">When</x-ui.table.th>
+            <x-ui.table.th>Status</x-ui.table.th>
+            <x-ui.table.th>Trigger</x-ui.table.th>
+            <x-ui.table.th>Disk usage</x-ui.table.th>
+            <x-ui.table.th align="right">Took</x-ui.table.th>
+        </x-slot:head>
+        @forelse ($executions as $execution)
+            @php
+                $status = (string) $execution->status;
+                [$statusLabel, $statusTone] = match ($status) {
+                    'success' => ['Success', 'success'],
+                    'running' => ['In progress', 'warning'],
+                    'failed' => ['Failed', 'error'],
+                    default => [str($status)->headline(), 'neutral'],
+                };
+                $message = (string) $execution->message;
+                $trigger = str_starts_with($message, 'Manual') ? 'Manual' : ($status === 'running' || $message === '' ? '–' : 'Scheduled');
+                preg_match('/before: (\d+)%, Disk usage after: (\d+)%/', $message, $disk);
+                $steps = json_decode((string) $execution->cleanup_log, true) ?: [];
+                $took = $execution->finished_at ? calculateDuration($execution->created_at, $execution->finished_at) : null;
+            @endphp
+            <x-ui.table.row wire:key="cleanup-execution-{{ $execution->id }}" data-cleanup-execution="{{ $status }}">
+                <x-ui.table.cell class="relative min-w-0 pl-5 text-[12px] text-neutral-600 dark:text-fg-dim"
+                    title="{{ formatDateInServerTimezone($execution->created_at, $server) }}">
+                    <x-reicon name="chevron-down" ::class="open ? 'opacity-70' : '-rotate-90 opacity-30'" class="absolute top-1/2 left-0 size-3 -translate-y-1/2 transition-transform" />
+                    <span class="block truncate"><x-ui.time :datetime="$execution->created_at" /></span>
+                </x-ui.table.cell>
+                <x-ui.table.cell label="Status"><x-ui.badge variant="tag" dot :tone="$statusTone">{{ $statusLabel }}</x-ui.badge></x-ui.table.cell>
+                <x-ui.table.cell label="Trigger" class="{{ $cell }}">{{ $trigger }}</x-ui.table.cell>
+                <x-ui.table.cell label="Disk usage" class="{{ $cell }}">
+                    @if ($disk)
+                        {{ $disk[1] }}% → {{ $disk[2] }}%
+                        @if ((int) $disk[1] > (int) $disk[2])<span class="text-success">({{ (int) $disk[1] - (int) $disk[2] }}% freed)</span>@endif
                     @else
-                        <p class="text-sm text-neutral-500 dark:text-fg-dim">
-                            {{ data_get($execution, 'status') === 'running'
-                                ? 'Waiting for cleanup output…'
-                                : 'No output was recorded for this execution.' }}
-                        </p>
+                        –
                     @endif
-
-                    @if (data_get($execution, 'cleanup_log'))
-                        <div class="mt-4 space-y-3">
-                            @foreach (json_decode(data_get($execution, 'cleanup_log'), true) as $result)
-                                <div class="overflow-hidden rounded-lg ring-1 ring-neutral-200 dark:ring-white/[0.08]">
-                                    <div
-                                        class="border-b border-neutral-200 bg-neutral-100 px-3 py-2 dark:border-white/[0.08] dark:bg-white/[0.04]">
-                                        <code
-                                            class="break-all text-xs text-neutral-700 dark:text-neutral-300">{{ data_get($result, 'command') }}</code>
-                                    </div>
-                                    <pre class="overflow-auto p-3 font-mono text-xs leading-5 text-neutral-600 dark:text-neutral-300">{{ filled(trim(data_get($result, 'output', ''))) ? data_get($result, 'output') : 'No output returned.' }}</pre>
+                </x-ui.table.cell>
+                <x-ui.table.cell label="Took" class="{{ $cell }} text-right">{{ $took ?? '–' }}</x-ui.table.cell>
+                <x-slot:details>
+                    <div class="col-start-1 col-end-[-1] min-w-0 pt-1 pb-4 pl-5" data-cleanup-execution-details>
+                        <div class="overflow-hidden rounded-lg border border-neutral-200 dark:border-white/[0.07]">
+                            <div class="grid grid-cols-2 gap-4 border-b border-neutral-100 px-4 py-3 last:border-b-0 sm:grid-cols-4 dark:border-white/[0.05]">
+                                <div class="min-w-0"><p class="{{ $factLabel }}">Started</p><p class="{{ $fact }}">{{ formatDateInServerTimezone($execution->created_at, $server) }}</p></div>
+                                <div class="min-w-0"><p class="{{ $factLabel }}">Finished</p><p class="{{ $fact }}">{{ $execution->finished_at ? formatDateInServerTimezone($execution->finished_at, $server) : 'Still running' }}</p></div>
+                                <div class="min-w-0"><p class="{{ $factLabel }}">Took</p><p class="{{ $fact }}">{{ $took ?? '–' }}</p></div>
+                                <div class="min-w-0"><p class="{{ $factLabel }}">Steps</p><p class="{{ $fact }}">{{ count($steps) }}</p></div>
+                            </div>
+                            <div class="border-b border-neutral-100 px-4 py-3 last:border-b-0 dark:border-white/[0.05]">
+                                <p class="{{ $factLabel }}">Result</p>
+                                <p class="mt-0.5 text-[13px] text-neutral-800 dark:text-fg">{{ $message !== '' ? $message : ($status === 'running' ? 'Cleanup is running.' : 'No result was recorded.') }}</p>
+                            </div>
+                            @if ($steps !== [])
+                                <div class="border-b border-neutral-100 px-4 py-3 last:border-b-0 dark:border-white/[0.05]">
+                                    <p class="{{ $factLabel }} mb-1.5">Steps</p>
+                                    <x-ui.table label="Steps of the cleanup" columns="minmax(14rem,1fr) 12rem">
+                                        <x-slot:head>
+                                            <x-ui.table.th class="pl-5">Step</x-ui.table.th>
+                                            <x-ui.table.th>Result</x-ui.table.th>
+                                        </x-slot:head>
+                                        @foreach ($steps as $stepIndex => $step)
+                                            @php
+                                                $command = (string) data_get($step, 'command', '');
+                                                $output = trim((string) data_get($step, 'output', ''));
+                                            @endphp
+                                            <x-ui.table.row wire:key="cleanup-execution-{{ $execution->id }}-step-{{ $stepIndex }}" data-cleanup-step>
+                                                <x-ui.table.cell class="relative min-w-0 pl-5 text-[12px] font-medium text-neutral-950 dark:text-fg">
+                                                    <x-reicon name="chevron-down" ::class="open ? 'opacity-70' : '-rotate-90 opacity-30'" class="absolute top-1/2 left-0 size-3 -translate-y-1/2 transition-transform" />
+                                                    <span class="block truncate">{{ \App\Livewire\Server\DockerCleanupExecutions::stepName($command) }}</span>
+                                                </x-ui.table.cell>
+                                                <x-ui.table.cell label="Result" class="{{ $cell }}">{{ \App\Livewire\Server\DockerCleanupExecutions::stepResult($output) }}</x-ui.table.cell>
+                                                <x-slot:details>
+                                                    <div class="col-start-1 col-end-[-1] grid min-w-0 gap-3 pt-1 pb-3 pl-5">
+                                                        <x-ui.code.block title="Command" language="shell" wrap :code="$command" />
+                                                        <x-ui.code.block title="Output" :copy="$output !== ''" max-height="16rem" :code="$output !== '' ? $output : 'No output.'" />
+                                                    </div>
+                                                </x-slot:details>
+                                            </x-ui.table.row>
+                                        @endforeach
+                                    </x-ui.table>
                                 </div>
-                            @endforeach
+                            @endif
                         </div>
-                    @endif
-                </div>
-            @endif
-        </div>
-    @empty
-        <x-empty size="sm" title="No cleanup executions"
-            description="Run a manual cleanup or wait for the next scheduled execution."
-            icon-name="storages" />
-    @endforelse
+                    </div>
+                </x-slot:details>
+            </x-ui.table.row>
+        @empty
+            <x-ui.table.empty text="No cleanup ran yet. Run one now or wait for the schedule." />
+        @endforelse
+    </x-ui.table>
 </div>

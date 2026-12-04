@@ -11,6 +11,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
@@ -111,10 +112,219 @@ class Advanced extends Component
     #[Validate(['integer', 'min:0'])]
     public int $maxRestartCount = 0;
 
+    /** The feature whose dialog is open (featuresFor() key), and the dialog. The page is gone: these settings are features of Configuration. */
+    public ?string $feature = null;
+
+    public bool $featureDialog = false;
+
+    /**
+     * The settings of this component as features of the Configuration page (General::features() adds them), one per
+     * setting: key => group, icon, name, line, on, value (the card text), unavailable (why it cannot be added), shown,
+     * default (it has the value Coolify sets) and removable. A setting that Coolify turns on (gzip, build cache, …) is a
+     * card from the start, with "Default"; a setting with a value (stop and restart, resolver) is always a card.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function featuresFor(Application $application): array
+    {
+        $settings = $application->settings;
+        $compose = $application->build_pack === 'dockercompose';
+        $image = $application->build_pack === 'dockerimage';
+        $git = $application->git_based();
+        $labelsByHand = ! $settings->is_container_label_readonly_enabled;
+        $server = $application->destination?->server;
+        $isTraefik = $server?->proxyType() === ProxyTypes::TRAEFIK->value;
+        $proxyBlocked = $labelsByHand ? 'Not with custom labels: the labels set the proxy.' : null;
+        $grace = filled($settings->stop_grace_period) ? (int) $settings->stop_grace_period : DEFAULT_STOP_GRACE_PERIOD_SECONDS;
+        $drain = $settings->rollingUpdateDrainSeconds();
+        $restarts = (int) $application->max_restart_count;
+        $resolver = $settings->traefik_certificate_resolver;
+        $autoDeploy = (bool) $settings->is_auto_deploy_enabled;
+        $cancelQueued = (bool) ($settings->is_auto_cancel_queued_deployments_enabled ?? true);
+        $cancelBuilding = (bool) $settings->is_auto_cancel_building_deployments_enabled;
+        // Health check: what it asks and how often. Resource limits: the limits that differ from no limit.
+        $hcPort = $application->health_check_port ?: (str((string) $application->ports_exposes)->before(',')->trim()->value() ?: '80');
+        $healthLine = ($application->health_check_type ?? 'http') === 'cmd'
+            ? 'Runs '.str((string) $application->health_check_command)->limit(40)
+            : $application->health_check_method.' '.$application->health_check_scheme.'://'.$application->health_check_host.':'.$hcPort.$application->health_check_path.' → '.$application->health_check_return_code;
+        $healthLine .= ' · every '.$application->health_check_interval.' s';
+        $limits = array_values(array_filter([
+            ! in_array((string) $application->limits_cpus, ['', '0'], true) ? 'CPU '.$application->limits_cpus : null,
+            ! in_array((string) $application->limits_cpuset, ['', '0'], true) ? 'cores '.$application->limits_cpuset : null,
+            (int) $application->limits_cpu_shares !== 1024 ? 'CPU weight '.$application->limits_cpu_shares : null,
+            ! in_array((string) $application->limits_memory, ['', '0'], true) ? 'memory '.$application->limits_memory : null,
+            ! in_array((string) $application->limits_memory_reservation, ['', '0'], true) ? 'reserved '.$application->limits_memory_reservation : null,
+            ! in_array((string) $application->limits_memory_swap, ['', '0'], true) ? 'with swap '.$application->limits_memory_swap : null,
+            (int) $application->limits_memory_swappiness !== 60 ? 'swappiness '.$application->limits_memory_swappiness : null,
+        ]));
+        // key => [group, icon, name, line, on, value, unavailable, shown, default]
+        $features = [
+            'healthcheck' => ['container', 'graph', 'Health check', 'Coolify checks that a new container answers before it gets traffic, and the old one stops.',
+                (bool) $application->health_check_enabled, $healthLine, null, ! $compose, false],
+            'limits' => ['container', 'cpu', 'Resource limits', 'Limit the CPU and the memory the container may use.',
+                $limits !== [], implode(' · ', $limits) ?: 'No limits', null, ! $compose, false],
+            'autodeploy' => ['deployment', 'webhook', 'Auto deploy', 'Deploy each push to the branch (Git webhooks).',
+                $autoDeploy, 'Deploys on push · '.($cancelBuilding ? 'a newer push stops older builds' : ($cancelQueued ? 'a newer push cancels queued ones' : 'deploys every push')),
+                null, $git, $autoDeploy && $cancelQueued && ! $cancelBuilding],
+            'buildcache' => ['build', 'layers', 'Build cache', 'Reuse the Docker layers of the last build.',
+                ! $settings->disable_build_cache, 'Reuses layers between builds', null, ! $image, ! $settings->disable_build_cache],
+            'buildargs' => ['build', 'code', 'Build arguments in the Dockerfile', 'Add ARG lines for the build variables to the Dockerfile.',
+                (bool) ($settings->inject_build_args_to_dockerfile ?? true), 'ARG lines added for build variables', null, ! $image, true],
+            'sourcecommit' => ['build', 'sources', 'Commit in the build', 'Give the build SOURCE_COMMIT. Each commit then misses the cache.',
+                (bool) $settings->include_source_commit_in_build, 'SOURCE_COMMIT during the build', null, ! $image, false],
+            'networkhosts' => ['build', 'network', 'Network hosts in the build', 'Let the build reach the containers of its network by name.',
+                (bool) ($settings->include_network_hosts_in_build ?? true), 'The build reaches containers on the network', null, ! $image, true],
+            'submodules' => ['build', 'sources', 'Git submodules', 'Clone the submodules of the repository.',
+                (bool) $settings->is_git_submodules_enabled, 'Clones submodules', null, $git, true],
+            'lfs' => ['build', 'sources', 'Git LFS', 'Fetch the Git LFS files of the repository.',
+                (bool) $settings->is_git_lfs_enabled, 'Fetches LFS files', null, $git, true],
+            'shallow' => ['build', 'sources', 'Shallow clone', 'Clone only the latest commit (--depth=1), faster for big repositories.',
+                (bool) ($settings->is_git_shallow_clone_enabled ?? true), 'Only the latest commit', null, $git, true],
+            'rawcompose' => ['build', 'layers', 'Raw compose deployment', 'Deploy the compose file as it is: Coolify changes nothing in it.',
+                (bool) $settings->is_raw_compose_deployment_enabled, 'Deploys the file as it is', null, $compose, false],
+            'predefinednetwork' => ['build', 'network', 'Destination network', 'Connect the compose services to the network of the destination.',
+                (bool) $settings->connect_to_docker_network, 'On the destination network', null, $compose, false],
+            'containername' => ['container', 'box2', 'Container name', 'Always the same container name, or a prefix for the generated names.',
+                (bool) $settings->is_consistent_container_name_enabled || filled($settings->custom_container_name_prefix),
+                $settings->is_consistent_container_name_enabled ? 'Always '.($settings->custom_internal_name ?: $application->uuid).' (no rolling updates)' : 'Prefix '.$settings->custom_container_name_prefix,
+                null, true, false],
+            'operations' => ['container', 'refresh', 'Stop and restart', 'How long a container gets to stop, the rolling update drain time and the restart limit.',
+                true, implode(' · ', array_filter(['Stops in '.$grace.' s', $compose ? null : 'drain '.$drain.' s', $restarts > 0 ? 'at most '.$restarts.' restarts' : 'no restart limit'])),
+                null, true, blank($settings->stop_grace_period) && $drain === DEFAULT_ROLLING_UPDATE_DRAIN_SECONDS && $restarts === 0],
+            'logdrain' => ['container', 'file-content', 'Log drain', 'Send the container logs to the log drain of the server.',
+                (bool) $settings->is_log_drain_enabled, 'Logs go to the log drain of the server',
+                $server?->isLogDrainEnabled() ? null : 'Turn on a log drain for the server first.', true, false],
+            'gpu' => ['container', 'cpu', 'GPU access', 'Give the container the GPUs of the server.',
+                (bool) $settings->is_gpu_enabled,
+                trim(($settings->gpu_count ? $settings->gpu_count.' GPU' : ($settings->gpu_device_ids ? 'GPUs '.$settings->gpu_device_ids : 'All GPUs')).($settings->gpu_driver ? ' · '.$settings->gpu_driver : '')),
+                null, ! $compose, false],
+            'gzip' => ['proxy', 'bolt', 'Gzip compression', 'The proxy compresses the answers of the application.',
+                ! $labelsByHand && (bool) $settings->is_gzip_enabled, 'Compresses answers', $proxyBlocked, true, true],
+            'stripprefix' => ['proxy', 'link', 'Strip path prefixes', 'The proxy removes the path of a domain, such as /api, before the request reaches the app.',
+                ! $labelsByHand && (bool) $settings->is_stripprefix_enabled, 'Removes path prefixes such as /api', $proxyBlocked, true, true],
+            'resolver' => ['proxy', 'shield-star', 'Certificate resolver', 'The Traefik resolver that gets the HTTPS certificates of the domains.',
+                ! $labelsByHand,
+                match (true) {
+                    blank($resolver) => 'Server setting ('.($server?->traefikCertificateResolver() ?? ServerSetting::TRAEFIK_CERTIFICATE_RESOLVER_NONE).')',
+                    $resolver === ServerSetting::TRAEFIK_CERTIFICATE_RESOLVER_NONE => 'None: your own certificates',
+                    default => 'Resolver '.$resolver,
+                },
+                $proxyBlocked, $isTraefik, blank($resolver)],
+        ];
+
+        return collect($features)
+            ->filter(fn (array $feature) => $feature[7])
+            ->map(function (array $feature, string $key) {
+                $item = array_combine(['group', 'icon', 'name', 'line', 'on', 'value', 'unavailable', 'shown', 'default'], $feature);
+                // A setting with a value cannot be removed, only set back to the default.
+                $item['removable'] = in_array($key, ['operations', 'resolver'], true) ? ! $item['default'] : $item['on'];
+
+                return [...$item, 'owner' => 'advanced'];
+            })
+            ->all();
+    }
+
+    #[On('open-advanced-feature')]
+    public function openFeature(string $key): void
+    {
+        $this->authorize('update', $this->application);
+        $this->application->refresh();
+        $feature = self::featuresFor($this->application)[$key] ?? null;
+        if (! $feature || (! $feature['on'] && $feature['unavailable'])) {
+            return;
+        }
+        $this->syncData();
+        if ($key === 'healthcheck' && ! $this->application->health_check_enabled) {
+            $this->application->health_check_enabled = true;
+            $this->application->save();
+            if ($this->application->isRunning()) {
+                $this->dispatch('info', 'Health check turned on. Redeploy to apply it.');
+            }
+        }
+        $this->feature = $key;
+        $this->featureDialog = true;
+    }
+
+    /** Done: the fields save at once; the cards of the Configuration page read them again. */
+    public function closeFeature(): void
+    {
+        $this->featureDialog = false;
+        $this->feature = null;
+        $this->dispatch('advanced-features-changed');
+    }
+
+    public function updatedFeatureDialog(bool $open): void
+    {
+        if (! $open) {
+            $this->feature = null;
+            $this->dispatch('advanced-features-changed');
+        }
+    }
+
+    /** Remove: a setting turns off; Stop and restart and the resolver go back to the Coolify default. */
+    public function removeFeature(): void
+    {
+        try {
+            $this->authorize('update', $this->application);
+            match ($this->feature) {
+                'autodeploy' => $this->isAutoDeployEnabled = false,
+                'buildcache' => $this->disableBuildCache = true,
+                'buildargs' => $this->injectBuildArgsToDockerfile = false,
+                'sourcecommit' => $this->includeSourceCommitInBuild = false,
+                'networkhosts' => $this->includeNetworkHostsInBuild = false,
+                'submodules' => $this->isGitSubmodulesEnabled = false,
+                'lfs' => $this->isGitLfsEnabled = false,
+                'shallow' => $this->isGitShallowCloneEnabled = false,
+                'rawcompose' => $this->isRawComposeDeploymentEnabled = false,
+                'predefinednetwork' => $this->isConnectToDockerNetworkEnabled = false,
+                'containername' => [$this->isConsistentContainerNameEnabled = false, $this->customInternalName = null, $this->customContainerNamePrefix = null],
+                'logdrain' => $this->isLogDrainEnabled = false,
+                'gpu' => $this->isGpuEnabled = false,
+                'gzip' => $this->isGzipEnabled = false,
+                'stripprefix' => $this->isStripprefixEnabled = false,
+                default => null,
+            };
+            if ($this->feature === 'healthcheck') {
+                $this->application->health_check_enabled = false;
+                $this->application->save();
+            } elseif ($this->feature === 'limits') {
+                $this->application->forceFill([
+                    'limits_cpus' => '0', 'limits_cpuset' => null, 'limits_cpu_shares' => 1024, 'limits_memory' => '0',
+                    'limits_memory_swap' => '0', 'limits_memory_swappiness' => 60, 'limits_memory_reservation' => '0',
+                ])->save();
+            } elseif ($this->feature === 'operations') {
+                $this->stopGracePeriod = '';
+                $this->saveStopGracePeriod();
+                $this->rollingUpdateDrainSeconds = DEFAULT_ROLLING_UPDATE_DRAIN_SECONDS;
+                $this->saveRollingUpdateDrainSeconds();
+                $this->maxRestartCount = 0;
+                $this->saveMaxRestartCount();
+            } elseif ($this->feature === 'resolver') {
+                $this->certificateResolverMode = 'server';
+                $this->saveCertificateResolverMode();
+            } else {
+                $this->instantSave();
+            }
+            $this->closeFeature();
+        } catch (\Throwable $e) {
+            handleError($e, $this);
+        }
+    }
+
     public function mount()
     {
         try {
             $this->syncData();
+            // The old Healthcheck and Resource limits pages redirect to the Configuration page with ?feature=…
+            $open = request()->query('feature');
+            // An open link changes nothing: a feature that is on opens its settings, one that is off the Add features list.
+            if (in_array($open, ['healthcheck', 'limits'], true) && auth()->user()?->can('update', $this->application)) {
+                if (self::featuresFor($this->application)[$open]['on'] ?? false) {
+                    $this->openFeature($open);
+                } else {
+                    $this->dispatch('open-feature-catalog');
+                }
+            }
         } catch (\Throwable $e) {
             return handleError($e, $this);
         }

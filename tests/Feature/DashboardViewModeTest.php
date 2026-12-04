@@ -38,12 +38,23 @@ it('remembers the view of each dashboard section on its own', function () {
         ->assertSee("viewMode: 'table'", false);
 });
 
-it('links to all projects only when the dashboard hides some of them', function () {
-    Project::factory()->count(8)->create(['team_id' => $this->team->id]);
-
+it('shows only starred projects on home and links to all projects', function () {
     Livewire::test(Dashboard::class)->assertDontSee(route('project.index'), false);
 
-    Project::factory()->create(['team_id' => $this->team->id]);
+    $starred = Project::factory()->create(['team_id' => $this->team->id, 'name' => 'Pinned Project']);
+    Project::factory()->create(['team_id' => $this->team->id, 'name' => 'Other Project']);
 
-    Livewire::test(Dashboard::class)->assertSee(route('project.index'), false);
+    // "Open <name>" is the card link; the names alone are also in Recent activity (audit log).
+    Livewire::test(Dashboard::class)
+        ->assertSee(route('project.index'), false)
+        ->assertSee('No favorites yet')
+        ->assertDontSee('Open Pinned Project')
+        ->call('toggleStar', $starred->uuid)
+        ->assertSee('Open Pinned Project')
+        ->assertDontSee('Open Other Project')
+        ->assertDontSee('No favorites yet')
+        ->call('toggleStar', $starred->uuid)
+        ->assertDontSee('Open Pinned Project');
+
+    expect($this->user->stars()->count())->toBe(0);
 });

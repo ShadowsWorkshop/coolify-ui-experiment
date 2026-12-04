@@ -111,7 +111,7 @@ class ResourceOperations extends Component
                     'environment_id' => $new_environment->id,
                 ], $this->cloneVolumeData);
 
-                $route = route('project.application.configuration', [
+                $route = route('project.application.overview', [
                     'project_uuid' => $new_environment->project->uuid,
                     'environment_uuid' => $new_environment->uuid,
                     'application_uuid' => $new_resource->uuid,
@@ -290,7 +290,7 @@ class ResourceOperations extends Component
                 'environment_id' => $new_environment->id,
             ])->save();
             if ($this->resource->type() === 'application') {
-                $route = route('project.application.configuration', [
+                $route = route('project.application.overview', [
                     'project_uuid' => $new_environment->project->uuid,
                     'environment_uuid' => $new_environment->uuid,
                     'application_uuid' => $this->resource->uuid,
@@ -346,7 +346,7 @@ class ResourceOperations extends Component
             }
 
             if ($this->resource->type() === 'application') {
-                $route = route('project.application.configuration', [
+                $route = route('project.application.overview', [
                     'project_uuid' => $projectUuid,
                     'environment_uuid' => $environmentUuid,
                     'application_uuid' => $this->resource->uuid,

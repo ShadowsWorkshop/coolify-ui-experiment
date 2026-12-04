@@ -94,12 +94,10 @@
     {{-- Toolbar: search left; filter and add right --}}
     @if ($view === 'normal')
         <x-table.toolbar class="mt-2" aria-busy="{{ ! $readyToLoad ? 'true' : 'false' }}">
-            <x-slot:search>
-                <x-table.search placeholder="Search environment variables"
-                    loading-target="search,loadEnvironmentVariables" wire:model.live.debounce.300ms="search"
-                    :disabled="! $readyToLoad" />
-            </x-slot:search>
-            <x-table.filter :active-count="$activeFilterCount" :active-text="$activeFilterText"
+            <x-table.search pill placeholder="Search environment variables"
+                loading-target="search,loadEnvironmentVariables" wire:model.live.debounce.300ms="search"
+                :disabled="! $readyToLoad" />
+            <x-table.filter square :active-count="$activeFilterCount" :active-text="$activeFilterText"
                 reset-action="clearFilters">
                         @foreach ([
                             'managed' => 'Managed',
@@ -109,40 +107,23 @@
                             'multiline' => 'Multiline',
                             'literal' => 'Literal',
                         ] as $value => $label)
-                            <button type="button" class="listbox-option" wire:click="toggleVariableFilter('{{ $value }}')">
+                            <button type="button" class="listbox-option" role="option"
+                                aria-selected="{{ in_array($value, $variableFilters, true) ? 'true' : 'false' }}"
+                                wire:click="toggleVariableFilter('{{ $value }}')">
                                 <span>{{ $label }}</span>
-                                @php
-                                    $selected = in_array($value, $variableFilters, true);
-                                @endphp
-                                <span @class([
-                                    'flex size-4 shrink-0 items-center justify-center rounded-[5px] border',
-                                    'border-coollabs bg-coollabs text-white dark:border-brand dark:bg-brand dark:text-white' => $selected,
-                                    'border-neutral-300 bg-white dark:border-white/[0.14] dark:bg-white/[0.045]' => ! $selected,
-                                ])>
-                                    @if ($selected)
-                                        <svg class="size-3" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                                            <path d="m2.25 6.15 2.35 2.3 5.15-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                                        </svg>
-                                    @endif
-                                </span>
+                                <x-ui.option-check />
                             </button>
                         @endforeach
                         @if ($showPreview)
                             <div class="my-1 border-t border-neutral-200 dark:border-white/10"></div>
                             @foreach (['all' => 'All environments', 'production' => 'Production', 'preview' => 'Preview'] as $value => $label)
-                                <button type="button" class="listbox-option" wire:click="setEnvironmentFilter('{{ $value }}')" @click="open = false">
+                                <button type="button" class="listbox-option" role="option"
+                                    aria-selected="{{ $environmentFilter === $value ? 'true' : 'false' }}"
+                                    wire:click="setEnvironmentFilter('{{ $value }}')" @click="open = false">
                                     <span>{{ $label }}</span>
-                                    <span @class([
-                                        'flex size-4 shrink-0 items-center justify-center rounded-[5px] border',
-                                        'border-coollabs bg-coollabs text-white dark:border-brand dark:bg-brand dark:text-white' => $environmentFilter === $value,
-                                        'border-neutral-300 bg-white dark:border-white/[0.14] dark:bg-white/[0.045]' => $environmentFilter !== $value,
-                                    ])>
-                                        @if ($environmentFilter === $value)
-                                            <svg class="size-3" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                                                <path d="m2.25 6.15 2.35 2.3 5.15-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                                            </svg>
-                                        @endif
-                                    </span>
+                                    @if ($environmentFilter === $value)
+                                        <x-reicon name="check" class="ui-menu-check" />
+                                    @endif
                                 </button>
                             @endforeach
                         @endif
@@ -150,29 +131,18 @@
                             <div class="my-1 border-t border-neutral-200 dark:border-white/10"></div>
                             <div class="px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-neutral-400 dark:text-fg-faint">Services</div>
                             @foreach ($this->serviceFilterOptions as $serviceName)
-                                <button type="button" class="listbox-option" wire:click="toggleServiceFilter(@js($serviceName))">
+                                <button type="button" class="listbox-option" role="option"
+                                    aria-selected="{{ in_array($serviceName, $serviceFilters, true) ? 'true' : 'false' }}"
+                                    wire:click="toggleServiceFilter(@js($serviceName))">
                                     <span class="truncate">{{ $serviceName }}</span>
-                                    @php
-                                        $serviceSelected = in_array($serviceName, $serviceFilters, true);
-                                    @endphp
-                                    <span @class([
-                                        'flex size-4 shrink-0 items-center justify-center rounded-[5px] border',
-                                        'border-coollabs bg-coollabs text-white dark:border-brand dark:bg-brand dark:text-white' => $serviceSelected,
-                                        'border-neutral-300 bg-white dark:border-white/[0.14] dark:bg-white/[0.045]' => ! $serviceSelected,
-                                    ])>
-                                        @if ($serviceSelected)
-                                            <svg class="size-3" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                                                <path d="m2.25 6.15 2.35 2.3 5.15-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                                            </svg>
-                                        @endif
-                                    </span>
+                                    <x-ui.option-check />
                                 </button>
                             @endforeach
                         @endif
             </x-table.filter>
             {{-- The table header, with its Name sort, is hidden on small screens (app.css, max-width: 768px). --}}
             <div class="min-[769px]:hidden">
-                <x-table.sort>
+                <x-table.sort square>
                             @foreach (['default' => 'Default order', 'name_asc' => 'Name A–Z', 'name_desc' => 'Name Z–A'] as $value => $label)
                                 <button type="button" class="listbox-option" wire:click="setTableSort('{{ $value }}')" @click="open = false">
                                     <span>{{ $label }}</span>
@@ -186,11 +156,10 @@
                          disabled attribute painted on first load would never re-enable. --}}
                     <x-modal-input title="New Environment Variable" :closeOutside="false">
                         <x-slot:content>
-                            <button type="button"
-                                class="button button-highlighted">
+                            <x-ui.button variant="primary" size="sm">
                                 <x-reicon name="plus" class="size-3.5" />
                                 Add
-                            </button>
+                            </x-ui.button>
                         </x-slot:content>
                         <livewire:project.shared.environment-variable.add :resource="$resource" />
                     </x-modal-input>
@@ -201,7 +170,7 @@
     @if ($view === 'normal')
         @if (! $readyToLoad)
             <div id="environment-table-section"
-                class="application-settings-section-body is-flush mt-1 w-full scroll-mt-28" role="status">
+                class="application-settings-section-body mt-1 w-full lg:p-6! scroll-mt-28" role="status">
                 <span class="sr-only">Loading environment variables</span>
                 <x-skeleton.table flush :rows="6" />
             </div>
@@ -214,34 +183,34 @@
                 $lastVisibleRow = min($currentPage * $perPage, $totalRows);
             @endphp
             <div id="environment-table-section"
-                class="application-settings-section-body relative mt-1 scroll-mt-28 {{ $totalRows > 0 ? 'is-flush' : '' }} w-full">
+                class="application-settings-section-body relative mt-1 w-full scroll-mt-28 lg:p-6!">
                 @if ($this->isSearchActive && $totalRows === 0)
                     <x-empty size="sm" title="No environment variables found"
                         description="No variables match your search." />
                 @elseif ($totalRows > 0)
-                    <div class="data-table w-full">
-                        <div class="environment-table-scroll relative">
-                            <div class="transition-all"
+                    <div class="relative">
+<x-ui.table label="Environment variables" min-width="54.5rem" class="transition-all"
                                 wire:loading.class="pointer-events-none opacity-40 blur-[2px]"
-                                wire:target="toggleVariableFilter,toggleServiceFilter,clearFilters,setEnvironmentFilter,setTableSort,setEnvironmentVariablePage,previousEnvironmentVariablePage,nextEnvironmentVariablePage">
-                            <div class="data-table-header env-table-grid {{ $showEnvironmentType ? '' : 'env-table-grid-no-type' }}">
-                            <x-table.sort-header label="Name" asc="name_asc" desc="name_desc"
-                                action="setTableSort" :current="$tableSort" />
-                            <span class="text-center">Managed</span>
+                                wire:target="toggleVariableFilter,toggleServiceFilter,clearFilters,setEnvironmentFilter,setTableSort,setEnvironmentVariablePage,previousEnvironmentVariablePage,nextEnvironmentVariablePage"
+    :columns="'minmax(14rem,2.5fr) 5rem '.($showEnvironmentType ? '6rem ' : '').'4.5rem 5rem 5rem 4.5rem 7rem'">
+<x-slot:head>
+                            <x-ui.table.th><x-table.sort-header label="Name" asc="name_asc" desc="name_desc"
+                                action="setTableSort" :current="$tableSort" /></x-ui.table.th>
+                            <x-ui.table.th align="center">Managed</x-ui.table.th>
                             @if ($showEnvironmentType)
-                                <span>Type</span>
+                                <x-ui.table.th>Type</x-ui.table.th>
                             @endif
-                            <span class="text-center">Literal</span>
-                            <span class="text-center">Multiline</span>
-                            <span class="text-center">Buildtime</span>
-                            <span class="text-center">Runtime</span>
-                            <span class="text-right">Actions</span>
-                        </div>
+                            <x-ui.table.th align="center">Literal</x-ui.table.th>
+                            <x-ui.table.th align="center">Multiline</x-ui.table.th>
+                            <x-ui.table.th align="center">Buildtime</x-ui.table.th>
+                            <x-ui.table.th align="center">Runtime</x-ui.table.th>
+                            <x-ui.table.th align="right">Actions</x-ui.table.th>
+                        </x-slot:head>
                             @php $renderedScope = null; @endphp
                             @foreach ($this->environmentVariablePageRows as $row)
                             @if ($groupByScope && $row['scope'] !== $renderedScope)
                                 @php $renderedScope = $row['scope']; @endphp
-                                <div class="flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-[12px] font-semibold text-neutral-700 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-fg">
+                                <div class="flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-[12px] font-semibold text-neutral-700 dark:border-white/[0.08] dark:bg-white/[0.015] dark:text-fg">
                                     {{ $renderedScope === 'preview' ? 'Preview deployments' : 'Production' }}
                                 </div>
                             @endif
@@ -256,12 +225,8 @@
                                     :resourceableType="get_class($resource)" :resourceableId="$resource->id" />
                             @endif
                             @endforeach
-                            </div>
-                            <x-table.loading
-                                target="toggleVariableFilter,toggleServiceFilter,clearFilters,setEnvironmentFilter,setTableSort,setEnvironmentVariablePage,previousEnvironmentVariablePage,nextEnvironmentVariablePage"
-                                text="Loading environment variables..." />
-                        </div>
-                        <x-table-pagination :from="$firstVisibleRow" :to="$lastVisibleRow" :total="$totalRows"
+                            <x-slot:footer>
+<x-table-pagination :from="$firstVisibleRow" :to="$lastVisibleRow" :total="$totalRows"
                             :current-page="$currentPage" :last-page="$lastPage"
                             wire-target="setEnvironmentVariablePage,previousEnvironmentVariablePage,nextEnvironmentVariablePage"
                             first-action="setEnvironmentVariablePage(1)"
@@ -272,7 +237,12 @@
                                 <x-page-size-select model="perPage" livewire storage-key="coolify.page-size.environment-variables" />
                             </x-slot:pageSize>
                         </x-table-pagination>
-                    </div>
+</x-slot:footer>
+</x-ui.table>
+<x-table.loading
+                                target="toggleVariableFilter,toggleServiceFilter,clearFilters,setEnvironmentFilter,setTableSort,setEnvironmentVariablePage,previousEnvironmentVariablePage,nextEnvironmentVariablePage"
+                                text="Loading environment variables..." />
+</div>
                 @else
                     <div class="relative min-h-40">
                         <div wire:loading.class="pointer-events-none opacity-40 blur-[2px]" wire:target="clearFilters">

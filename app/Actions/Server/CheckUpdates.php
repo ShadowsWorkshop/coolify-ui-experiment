@@ -3,6 +3,7 @@
 namespace App\Actions\Server;
 
 use App\Models\Server;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -93,6 +94,24 @@ SH;
      *
      * @see https://www.gnu.org/software/grub/manual/grub/html_node/Simple-configuration.html
      */
+    /** apt: the packages that `apt-get autoremove` removes (installed as a dependency, needed by nothing now). */
+    public const APT_AUTOREMOVE_COMMAND = 'LANG=C apt-get -s autoremove 2>/dev/null';
+
+    /** Debian and Ubuntu: the packages whose update asks for the reboot (written next to /var/run/reboot-required). */
+    public const REBOOT_PACKAGES_COMMAND = "sh -c 'cat /var/run/reboot-required.pkgs 2>/dev/null; exit 0'";
+
+    /**
+     * apt: the last changes of the package manager, by Coolify, by unattended-upgrades or by a person on the server.
+     * The first line is the UTC offset of the server (`OFFSET|+0100`): apt writes local times.
+     */
+    public const APT_HISTORY_COMMAND = "sh -c 'echo \"OFFSET|\$(date +%z)\"; tail -n 400 /var/log/apt/history.log 2>/dev/null; exit 0'";
+
+    /** The number of history entries that a check keeps, the newest first. */
+    public const HISTORY_LIMIT = 30;
+
+    /** The changed packages of one history entry that a check keeps. */
+    public const HISTORY_PACKAGES_LIMIT = 60;
+
     public const KERNELS_COMMAND = <<<'SH'
 sh -c 'echo "RUNNING|$(uname -r)"; if command -v dpkg-query >/dev/null 2>&1; then dpkg-query -W -f="\${db:Status-Abbrev}|\${Package}|\${Version}\n" "linux-image-[0-9]*" 2>/dev/null | sed -n "s/^ii *|/KERNEL|/p"; fi; if command -v rpm >/dev/null 2>&1; then rpm -q --qf "KERNEL|%{NAME}|%{VERSION}-%{RELEASE}|%{ARCH}\n" kernel-core kernel kernel-uek-core 2>/dev/null | grep "^KERNEL|"; fi; if command -v grubby >/dev/null 2>&1; then b=$(grubby --default-kernel 2>/dev/null); case "$b" in */vmlinuz-*) echo "BOOT|${b##*/vmlinuz-}";; esac; elif [ -f /etc/default/grub ]; then d=$(cat /etc/default/grub /etc/default/grub.d/*.cfg 2>/dev/null | sed -n "s/^[[:space:]]*GRUB_DEFAULT=//p" | tail -n 1 | tr -d "\042\047"); if [ "$d" = saved ]; then d=$(grub-editenv list 2>/dev/null | sed -n "s/^saved_entry=//p"); fi; case "$d" in ""|0) echo "BOOT|newest";; *) r=$(printf "%s\n" "$d" | sed -n -e "s/.*with Linux \([^ ]*\).*/\1/p" -e "s/.*gnulinux-\([0-9][^>]*\)-\(advanced\|recovery\)-.*/\1/p" | head -n 1); if [ -n "$r" ]; then echo "BOOT|$r"; fi;; esac; fi; exit 0'
 SH;
@@ -227,6 +246,8 @@ SH;
                             (string) instant_remote_process([self::APT_SIMULATE_PHASED_UPGRADE_COMMAND], $server, false),
                         ),
                     );
+                    $out['unused'] = $this->parseAptAutoremove((string) instant_remote_process([self::APT_AUTOREMOVE_COMMAND], $server, false));
+                    $out['history'] = $this->parseAptHistory((string) instant_remote_process([self::APT_HISTORY_COMMAND], $server, false));
                     break;
                 case 'pacman':
                     $out = $this->parsePacmanOutput(instant_remote_process([self::PACMAN_CHECK_COMMAND], $server));
@@ -246,6 +267,9 @@ SH;
 
             $out = $this->addUpdateDetails($out, $packageManager, $securityPackages);
             $out['reboot_required'] = $this->parseRebootStatus((string) instant_remote_process([self::REBOOT_CHECK_COMMAND], $server, false));
+            $out['reboot_packages'] = $out['reboot_required'] === true
+                ? $this->parseRebootPackages((string) instant_remote_process([self::REBOOT_PACKAGES_COMMAND], $server, false))
+                : [];
             $out['kernels'] = $this->parseKernels((string) instant_remote_process([self::KERNELS_COMMAND], $server, false));
             $out['osId'] = $osId;
             $out['package_manager'] = $packageManager;
@@ -301,6 +325,35 @@ SH;
 
         return null;
     }
+
+    /**
+     * What the update of a package does to the server, more exact than the risk: `docker` (Docker and the running
+     * containers restart), `ssh` (the SSH server restarts; open sessions stay), `services` (core system services
+     * restart) or `reboot` (it applies only after a reboot: the kernel, the C library). Null: nothing restarts.
+     *
+     * @return 'docker'|'ssh'|'services'|'reboot'|null
+     */
+    public static function impactFor(?string $packageManager, string $package, ?string $risk = null): ?string
+    {
+        $risk ??= self::riskFor($packageManager, $package);
+
+        return match (true) {
+            $risk === 'docker' => 'docker',
+            $risk === 'kernel' => 'reboot',
+            $risk !== 'system' => null,
+            str_starts_with($package, 'openssh') => 'ssh',
+            in_array($package, ['libc6', 'libc-bin', 'glibc', 'glibc-common', 'musl'], true), str_starts_with($package, 'glibc-langpack-') => 'reboot',
+            default => 'services',
+        };
+    }
+
+    /** The impacts of impactFor(), as words. */
+    public const IMPACT_LABELS = [
+        'docker' => 'Restarts Docker',
+        'ssh' => 'Restarts SSH',
+        'services' => 'Restarts system services',
+        'reboot' => 'Needs a reboot',
+    ];
 
     /**
      * Updates of a saved check result that fix a vulnerable package: its own update, or for a kernel package that
@@ -539,6 +592,100 @@ SH;
             str_contains($output, 'REBOOT=no') => false,
             default => null,
         };
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function parseRebootPackages(string $output): array
+    {
+        return collect(preg_split('/\s+/', trim($output)) ?: [])
+            ->filter(fn (string $package) => preg_match('/^[a-z0-9][a-z0-9.+:-]*$/i', $package) === 1)
+            ->unique()->values()->all();
+    }
+
+    /**
+     * The packages of `apt-get -s autoremove` ("Remv <package> [<version>]").
+     *
+     * @return list<array{package: string, version: ?string}>
+     */
+    public function parseAptAutoremove(string $output): array
+    {
+        preg_match_all('/^Remv (\S+)(?: \[([^\]]+)\])?/m', $output, $matches, PREG_SET_ORDER);
+
+        return collect($matches)
+            ->map(fn (array $match) => ['package' => $match[1], 'version' => ($match[2] ?? '') !== '' ? $match[2] : null])
+            ->unique('package')->values()->all();
+    }
+
+    /**
+     * The entries of /var/log/apt/history.log, the newest first, with the times in UTC (the output starts with the
+     * UTC offset of the server, see APT_HISTORY_COMMAND).
+     * Source: `coolify` for the update and cleanup commands of Coolify (App\Actions\Server\UpdatePackage,
+     * RemoveUnusedPackages, also the removal of chosen unused packages), `automatic` for unattended-upgrades (it writes no command line, or its own), else
+     * `command` with the command line.
+     *
+     * @return list<array{at: string, source: string, command: ?string, user: ?string, counts: array<string, int>, packages: list<array{package: string, action: string, from: ?string, to: ?string}>, error: ?string}>
+     */
+    public function parseAptHistory(string $output): array
+    {
+        $timezone = preg_match('/^OFFSET\|([+-]\d{4})$/m', $output, $offset) === 1 ? $offset[1] : '+0000';
+        $entries = [];
+        foreach (preg_split('/\n\s*\n/', trim($output)) ?: [] as $block) {
+            $fields = [];
+            foreach (explode("\n", $block) as $line) {
+                if (preg_match('/^([A-Za-z-]+): ?(.*)$/', trim($line), $match) === 1) {
+                    $fields[$match[1]] = $match[2];
+                }
+            }
+            if (! isset($fields['Start-Date'])) {
+                continue;
+            }
+            try {
+                $at = Carbon::createFromFormat('Y-m-d  H:i:s', $fields['Start-Date'], $timezone)->utc()->toIso8601ZuluString();
+            } catch (\Throwable) {
+                continue;
+            }
+            $packages = [];
+            $counts = [];
+            foreach (['Upgrade' => 'upgrade', 'Install' => 'install', 'Reinstall' => 'reinstall', 'Downgrade' => 'downgrade', 'Remove' => 'remove', 'Purge' => 'purge'] as $field => $action) {
+                // "name:arch (old, new)", "name:arch (version, automatic)" or "name:arch (version)", separated by "), ".
+                preg_match_all('/([^\s,(]+) \(([^)]*)\)/', $fields[$field] ?? '', $matches, PREG_SET_ORDER);
+                if ($matches === []) {
+                    continue;
+                }
+                $counts[$action] = count($matches);
+                foreach ($matches as [, $name, $versions]) {
+                    $versions = array_map('trim', explode(',', $versions));
+                    $versions = array_values(array_filter($versions, fn (string $version) => $version !== 'automatic'));
+                    $packages[] = [
+                        'package' => (string) preg_replace('/:[a-z0-9_]+$/', '', $name),
+                        'action' => $action,
+                        'from' => in_array($action, ['upgrade', 'downgrade'], true) ? ($versions[0] ?? null) : (in_array($action, ['remove', 'purge'], true) ? ($versions[0] ?? null) : null),
+                        'to' => in_array($action, ['upgrade', 'downgrade'], true) ? ($versions[1] ?? null) : (in_array($action, ['install', 'reinstall'], true) ? ($versions[0] ?? null) : null),
+                    ];
+                }
+            }
+            $command = isset($fields['Commandline']) ? trim($fields['Commandline']) : null;
+            $source = match (true) {
+                $command === null || str_contains($command, 'unattended-upgrade') => 'automatic',
+                preg_match('/^apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold (upgrade|install --only-upgrade .+)$/', $command) === 1,
+                $command === 'apt-get -y autoremove',
+                preg_match('/^apt-get -y remove [a-z0-9][a-z0-9.+:\' -]*$/i', $command) === 1 => 'coolify',
+                default => 'command',
+            };
+            $entries[] = [
+                'at' => $at,
+                'source' => $source,
+                'command' => $source === 'command' ? str($command)->limit(200)->value() : null,
+                'user' => isset($fields['Requested-By']) ? (string) preg_replace('/\s*\(\d+\)$/', '', $fields['Requested-By']) : null,
+                'counts' => $counts,
+                'packages' => array_slice($packages, 0, self::HISTORY_PACKAGES_LIMIT),
+                'error' => isset($fields['Error']) ? str($fields['Error'])->limit(300)->value() : null,
+            ];
+        }
+
+        return array_slice(array_reverse($entries), 0, self::HISTORY_LIMIT);
     }
 
     public function parseZypperOutput(string $output): array

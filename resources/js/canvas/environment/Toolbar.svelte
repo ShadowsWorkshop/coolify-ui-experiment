@@ -21,7 +21,7 @@
 <div use:dock data-ec-toolbar>
   <div class="flex min-w-0 items-center gap-2">
     <BetaBadge />
-    <span class="rounded-full border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-fg-dim" class:hidden={!viewOnly} title={viewOnlyTitle}>View only</span>
+    <span class="rounded-full border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.12] dark:bg-white/[0.035] dark:text-fg-dim" class:hidden={!viewOnly} title={viewOnlyTitle}>View only</span>
   </div>
   <!-- Small screens: the actions wrap onto more rows instead of covering the title. -->
   <div class="ml-auto flex shrink-0 items-center gap-2 max-lg:min-w-0 max-lg:shrink max-lg:flex-wrap" use:adopt={views}>

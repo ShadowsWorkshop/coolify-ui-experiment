@@ -38,7 +38,6 @@ class ScanSettings extends Component
     /** Scopes that only list their ignores. */
     private const IGNORE_ONLY_SCOPES = ['database', 'service'];
 
-    private const LEVEL_NAMES = ['instance' => 'Coolify', 'team' => 'team', 'server' => 'server'];
 
     #[Locked]
     public string $scopeType;
@@ -207,7 +206,7 @@ class ScanSettings extends Component
     }
 
     /**
-     * Writes the stored statuses again after "Count medium problems" changed: of the app now, of the team of a team
+     * Writes the stored statuses again after "Count medium vulnerabilities" changed: of the app now, of the team of a team
      * or server in a job, and of every team with scans for the instance.
      */
     private function refreshStatuses(?Model $scope): void
@@ -344,6 +343,26 @@ class ScanSettings extends Component
     }
 
     /**
+     * The rules that apply now: the own value of this level, else the inherited one. Null for the instance level and
+     * the ignore-only scopes.
+     *
+     * @return array{gate_mode: string, on_scan_error: string, count_medium: bool}|null
+     */
+    private function effectiveRules(?Model $scope): ?array
+    {
+        if ($scope === null || $this->isIgnoreOnly()) {
+            return null;
+        }
+        $inherited = ImageScanPolicyResolver::inheritedFor($scope);
+
+        return [
+            'gate_mode' => filled($this->gateMode) ? (string) $this->gateMode : $inherited['gate_mode']['value']->value,
+            'on_scan_error' => filled($this->onScanError) ? (string) $this->onScanError : $inherited['on_scan_error']['value']->value,
+            'count_medium' => filled($this->countMedium) ? $this->countMedium === '1' : $inherited['count_medium']['value'],
+        ];
+    }
+
+    /**
      * @return array<string, string>|null Inherit option label per rule field, null for the instance level.
      */
     private function inheritLabels(?Model $scope): ?array
@@ -353,7 +372,15 @@ class ScanSettings extends Component
         }
 
         $inherited = ImageScanPolicyResolver::inheritedFor($scope);
-        $label = fn (string $field, string $valueLabel) => 'Use '.self::LEVEL_NAMES[$inherited[$field]['source']].' default ('.$valueLabel.')';
+        // The follow option names the direct parent, where the user can see and change the value: a server follows
+        // its team (which may pass on the instance value), an app its server, a team the Settings page (Settings › Image Scanning).
+        $parent = match (true) {
+            $scope instanceof Team => 'Settings page',
+            $scope instanceof Server => 'team setting',
+            $scope instanceof Application && $scope->destination?->server instanceof Server => 'server setting',
+            default => 'team setting',
+        };
+        $label = fn (string $field, string $valueLabel) => 'Use '.$parent.' ('.$valueLabel.')';
 
         return [
             'gate_mode' => $label('gate_mode', $inherited['gate_mode']['value']->label()),
@@ -428,6 +455,7 @@ class ScanSettings extends Component
         return view('livewire.image-scan.scan-settings', [
             'canEdit' => $this->canEdit($scope),
             'inheritLabels' => $this->inheritLabels($scope),
+            'effectiveRules' => $this->effectiveRules($scope),
             'gateModeOptions' => collect(ImageScanGateMode::cases())
                 ->map(fn (ImageScanGateMode $mode) => array_filter(['value' => $mode->value, 'label' => $mode->label(), 'description' => $mode->description()], fn ($value) => $value !== null))
                 ->all(),

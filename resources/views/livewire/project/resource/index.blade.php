@@ -2,19 +2,17 @@
     <x-slot:title>
         {{ data_get_str($environment, 'name')->limit(10) }} > Resources | Coolify
     </x-slot>
-    <div x-data="resourceIndex()" class="w-full">
+    <div x-data="resourceIndex()" x-keep-on-back="viewMode sortBy page pageSize search typeFilters tagFilters serverFilters statusFilters" class="w-full">
         <header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
                 <div class="flex min-w-0 items-center gap-1.5">
                     <h1 class="truncate text-[24px]! leading-7! font-semibold! tracking-tight!">{{ $environment->name }}</h1>
                     @can('update', $project)
-                        <a href="{{ route('project.environment.edit', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}"
-                            {{ wireNavigate() }}
-                            class="flex size-7 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                            title="Environment settings"
-                            aria-label="Open settings for {{ $environment->name }}">
+                        <x-ui.button variant="ghost" square size="sm" navigate
+                            :href="route('project.environment.edit', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])"
+                            tooltip="Environment settings" aria-label="Open settings for {{ $environment->name }}">
                             <x-reicon name="settings" class="size-4" />
-                        </a>
+                        </x-ui.button>
                     @endcan
                 </div>
                 <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
@@ -30,21 +28,21 @@
                     <x-canvas-view-toggle :views="['list' => ['List view', 'unordered-list']]"
                         :canvas-url="route('project.environment.canvas', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])" />
                 @endif
-                <a href="{{ route('shared-variables.environment.show', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}"
-                    {{ wireNavigate() }}
-                    class="button whitespace-nowrap"
+                <x-ui.button navigate
+                    :href="route('shared-variables.environment.show', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])"
+                    class="whitespace-nowrap"
                     title="Shared variables for this environment"
                     aria-label="Shared variables for {{ $environment->name }}">
                     <x-reicon name="variables" class="size-3.5" />
                     Shared variables
-                </a>
+                </x-ui.button>
                 @can('createAnyResource', [$environment])
-                    <a href="{{ route('project.resource.create', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}"
-                        {{ wireNavigate() }}
-                        class="button whitespace-nowrap button-highlighted">
+                    <x-ui.button variant="primary" navigate
+                        :href="route('project.resource.create', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])"
+                        class="whitespace-nowrap">
                         <x-reicon name="plus" class="size-3.5" />
                         New resource
-                    </a>
+                    </x-ui.button>
                 @endcan
             </div>
         </header>
@@ -55,11 +53,11 @@
                     description="Add an application, database, or service to this environment."
                     icon-name="layers">
                     <x-slot:contents>
-                        <a href="{{ route('project.resource.create', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}"
-                            {{ wireNavigate() }} class="button">
+                        <x-ui.button navigate
+                            :href="route('project.resource.create', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])">
                             <x-reicon name="plus" class="size-3.5" />
                             Add resource
-                        </a>
+                        </x-ui.button>
                     </x-slot:contents>
                 </x-empty>
             @else
@@ -70,55 +68,41 @@
         @else
             <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="relative w-full sm:max-w-sm">
-                    <x-reicon name="search"
-                        class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                    <input x-model.debounce.150ms="search" x-on:input="page = 1" type="search"
-                        placeholder="Search resources"
-                        class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-8! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint">
-                    <button x-cloak x-show="search" x-on:click="search = ''; page = 1" type="button"
-                        class="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                        aria-label="Clear search">
-                        <span class="text-sm leading-none">×</span>
-                    </button>
+                    <x-ui.input type="search" icon="search" x-model.debounce.150ms="search" x-on:input="page = 1"
+                        placeholder="Search resources" aria-label="Search resources" class="pr-7!" />
+                    <x-ui.button variant="ghost" square size="sm" label="Clear search" x-cloak x-show="search"
+                        x-on:click="search = ''; page = 1" class="absolute! top-1/2 right-1 size-6! -translate-y-1/2">
+                        <x-ui.icon name="x" :size="12" />
+                    </x-ui.button>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
                     <x-table.dropdown panel-class="w-64! overflow-hidden! p-0!" :multiselectable="true">
                         <x-slot:trigger>
-                            <button type="button" class="button max-w-64"
-                                :class="activeFilterCount > 0 && 'button-highlighted'"
-                                :title="activeFilterCount > 0 ? filterButtonText : 'Filter'"
-                                aria-haspopup="listbox" :aria-expanded="open">
+                            <x-ui.button class="max-w-64"
+                                x-bind:class="activeFilterCount > 0 && 'button-highlighted'"
+                                x-bind:title="activeFilterCount > 0 ? filterButtonText : 'Filter'"
+                                aria-haspopup="listbox" x-bind:aria-expanded="open">
                             <svg class="size-3.5 opacity-65" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                 <path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="1.7"
                                     stroke-linecap="round" />
                             </svg>
                             <span class="truncate" x-text="activeFilterCount > 0 ? filterButtonText : 'Filter'">Filter</span>
-                            <span x-show="activeFilterCount > 0" x-cloak
-                                class="shrink-0 rounded-full bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-neutral-500 dark:bg-white/[0.07] dark:text-fg-dim"
-                                x-text="activeFilterCount"></span>
-                            </button>
+                            <x-ui.badge variant="tag" x-show="activeFilterCount > 0" x-cloak class="shrink-0"
+                                x-text="activeFilterCount" />
+                            </x-ui.button>
                         </x-slot:trigger>
-                            <div class="max-h-80 overflow-y-auto p-1">
+                            <div class="ui-scroll-hint max-h-80 overflow-y-auto p-1">
                                 <template x-for="group in filterGroups" :key="group.key">
                                     <div x-show="group.options.length > 0">
                                         <div class="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-fg-faint"
                                             x-text="group.label"></div>
                                         <template x-for="option in group.options" :key="`${group.key}-${option.value}`">
-                                            <button type="button" class="listbox-option"
+                                            <button type="button" class="listbox-option" role="option"
+                                                :aria-selected="isFilterSelected(group.key, option.value) ? 'true' : 'false'"
                                                 x-on:click="toggleFilter(group.key, option.value)">
                                                 <span class="min-w-0 flex-1 truncate" x-text="option.label"></span>
-                                                <span
-                                                    class="flex size-4 shrink-0 items-center justify-center rounded-[5px] border"
-                                                    :class="isFilterSelected(group.key, option.value)
-                                                        ? 'border-coollabs bg-coollabs text-white dark:border-brand dark:bg-brand dark:text-white'
-                                                        : 'border-neutral-300 bg-white dark:border-white/[0.14] dark:bg-white/[0.045]'">
-                                                    <svg x-show="isFilterSelected(group.key, option.value)" class="size-3"
-                                                        viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                                                        <path d="m2.25 6.15 2.35 2.3 5.15-5" stroke="currentColor"
-                                                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                                                    </svg>
-                                                </span>
+                                                <x-ui.option-check />
                                             </button>
                                         </template>
                                     </div>
@@ -135,14 +119,14 @@
                     <div :class="viewMode === 'grid' ? '' : 'min-[769px]:hidden'">
                         <x-table.dropdown panel-class="w-48!">
                             <x-slot:trigger>
-                                <button type="button" class="button" aria-haspopup="listbox" :aria-expanded="open">
+                                <x-ui.button aria-haspopup="listbox" x-bind:aria-expanded="open">
                                 <svg class="size-3.5 opacity-65" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                     <path d="M8 5v14m0 0-3-3m3 3 3-3M16 19V5m0 0-3 3m3-3 3 3"
                                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
                                         stroke-linejoin="round" />
                                 </svg>
                                 Sort
-                                </button>
+                                </x-ui.button>
                             </x-slot:trigger>
                                 <template x-for="option in sortOptions" :key="option.value">
                                     <button type="button"
@@ -165,27 +149,25 @@
                 </div>
             </div>
 
-            <div x-show="viewMode === 'table'"
-                class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
-                <div
-                    class="environment-resource-grid border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-faint">
-                    <x-table.sort-header label="Resource" asc="name-asc" desc="name-desc" then="page = 1" />
-                    <x-table.sort-header label="Type" asc="type-asc" desc="type-desc" then="page = 1" class="resource-type" />
-                    <x-table.sort-header label="Status" asc="status-asc" desc="status-desc" then="page = 1" />
-                    <x-table.sort-header label="Domain" asc="domain-asc" desc="domain-desc" then="page = 1" class="resource-domain" />
-                    <x-table.sort-header label="Server" asc="server-asc" desc="server-desc" then="page = 1" class="resource-server" />
-                    <div class="resource-tags">Tags</div>
-                </div>
+            <x-ui.table x-show="viewMode === 'table'" :collapse="false" label="Resources" persist="environment-resources"
+                model="sortBy" x-on:ui-table-sort="page = 1">
+                <x-slot:head class="environment-resource-grid">
+                    <x-ui.table.th column="name">Resource</x-ui.table.th>
+                    <x-ui.table.th column="type" class="resource-type">Type</x-ui.table.th>
+                    <x-ui.table.th column="status">Status</x-ui.table.th>
+                    <x-ui.table.th column="domain" class="resource-domain">Domain</x-ui.table.th>
+                    <x-ui.table.th column="server" class="resource-server">Server</x-ui.table.th>
+                    <x-ui.table.th column="tags" :sortable="false" class="resource-tags">Tags</x-ui.table.th>
+                </x-slot:head>
 
                 <template x-for="item in paginatedResources" :key="item.uuid">
-                    <div
-                        class="environment-resource-grid group relative min-h-14 items-center border-b border-neutral-200 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.07] dark:hover:bg-white/[0.025]">
+                    <x-ui.table.row class="environment-resource-grid group relative">
                         <a :href="item.hrefLink"
                             @click="if (item.version === 'v5') { $event.preventDefault(); window.location.assign(item.hrefLink) }"
                             {{ wireNavigate() }} class="absolute inset-0" :aria-label="`Open ${item.name}`"></a>
-                        <div class="flex min-w-0 items-center gap-3">
+                        <x-ui.table.cell class="flex items-center gap-3">
                             <div
-                                class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                                class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                                 <span class="contents" x-html="item.logoHtml"></span>
                             </div>
                             <div class="min-w-0">
@@ -207,16 +189,16 @@
                                     </template>
                                 </div>
                             </div>
-                        </div>
+                        </x-ui.table.cell>
 
-                        <div class="resource-type min-w-0">
+                        <x-ui.table.cell class="resource-type">
                             <button type="button"
                                 class="table-filter-value truncate text-[12px] text-neutral-600 dark:text-fg-dim"
                                 x-on:click="toggleFilter('typeFilters', item.type)"
                                 x-bind:title="`Filter by ${item.typeLabel}`" x-text="item.typeLabel"></button>
-                        </div>
+                        </x-ui.table.cell>
 
-                        <div class="min-w-0">
+                        <x-ui.table.cell>
                             <x-status-badge dynamic as="button" class="table-filter-value table-filter-badge"
                                 x-on:click="toggleFilter('statusFilters', statusState(item))"
                                 x-bind:title="`${statusTitle(item)} · Filter by ${statusLabel(item)}`">
@@ -224,58 +206,52 @@
                                     x-bind:class="statusDotClass(item)"></span>
                                 <span class="truncate" x-text="statusLabel(item)"></span>
                             </x-status-badge>
-                        </div>
+                        </x-ui.table.cell>
 
-                        <div class="resource-domain min-w-0">
+                        <x-ui.table.cell class="resource-domain">
                             <template x-if="item.fqdn">
                                 <a :href="firstDomain(item.fqdn)" target="_blank"
                                     class="relative inline-block max-w-full truncate align-middle text-[12px] text-neutral-600 hover:underline dark:text-fg-dim"
                                     x-text="displayDomain(item.fqdn)"></a>
                             </template>
                             <span x-show="!item.fqdn" class="text-[12px] text-neutral-400 dark:text-fg-faint">-</span>
-                        </div>
+                        </x-ui.table.cell>
 
-                        <div class="resource-server min-w-0">
+                        <x-ui.table.cell class="resource-server">
                             <button type="button"
                                 class="table-filter-value truncate text-[12px] text-neutral-600 dark:text-fg-dim"
                                 x-on:click="toggleFilter('serverFilters', item.destination?.server?.name || 'Unknown')"
                                 x-bind:title="`Filter by ${item.destination?.server?.name || 'Unknown'}`"
                                 x-text="item.destination?.server?.name || 'Unknown'"></button>
-                        </div>
+                        </x-ui.table.cell>
 
-                        <div class="resource-tags flex min-w-0 items-center gap-1 overflow-hidden">
+                        <x-ui.table.cell class="resource-tags flex items-center gap-1 overflow-hidden">
                             <template x-for="tag in item.tags.slice(0, 2)" :key="tag.id">
-                                <a :href="`/tags/${tag.name}`"
-                                    class="relative max-w-24 truncate rounded-md border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 text-[10px] text-neutral-500 hover:text-black dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-faint dark:hover:text-fg"
-                                    x-text="tag.name"></a>
+                                <a :href="`/tags/${tag.name}`" class="relative flex min-w-0 max-w-24">
+                                    <x-ui.badge variant="tag" class="max-w-full truncate hover:text-black dark:hover:text-fg" x-text="tag.name" />
+                                </a>
                             </template>
                             <span x-show="item.tags.length > 2"
                                 class="text-[10px] text-neutral-400 dark:text-fg-faint"
                                 x-text="`+${item.tags.length - 2}`"></span>
                             <span x-show="item.tags.length === 0"
                                 class="text-[12px] text-neutral-400 dark:text-fg-faint">-</span>
-                        </div>
-                    </div>
+                        </x-ui.table.cell>
+                    </x-ui.table.row>
                 </template>
 
-                <div x-show="filteredResources.length === 0"
-                    class="flex min-h-52 flex-col items-center justify-center px-6 text-center">
-                    <x-reicon name="search" class="mb-3 size-6 text-neutral-300 dark:text-fg-faint" />
-                    <p class="text-[13px] font-medium">No matching resources</p>
-                    <p class="mt-1 text-[12px] text-neutral-500 dark:text-fg-dim">
-                        Try a different search or filter.
-                    </p>
-                </div>
+                <x-ui.table.empty x-show="filteredResources.length === 0"
+                    text="No matching resources. Try a different search or filter." />
                 <x-client-pagination total="filteredResources.length" x-show="filteredResources.length > 0"
                     summary="filteredResources.length === 0 ? '0 resources' : `${rangeStart}-${rangeEnd} of ${filteredResources.length}`"
                     page-size-model="pageSize" storage-key="coolify.page-size.environment-resources" />
-            </div>
+            </x-ui.table>
 
             <div x-cloak x-show="viewMode === 'grid'">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <template x-for="item in paginatedResources" :key="item.uuid">
                         <article
-                            class="group relative flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
+                            class="card-tile group relative flex min-h-28 flex-col p-3">
                             <a :href="item.hrefLink"
                                 @click="if (item.version === 'v5') { $event.preventDefault(); window.location.assign(item.hrefLink) }"
                                 {{ wireNavigate() }} class="absolute inset-0 rounded-xl"
@@ -283,7 +259,7 @@
 
                             <div class="flex items-start gap-3">
                                 <div
-                                    class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
+                                    class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-fg-dim">
                                 <span class="contents" x-html="item.logoHtml"></span>
                                 </div>
                                 <div class="min-w-0 flex-1">
@@ -316,16 +292,9 @@
                     </template>
                 </div>
 
-                <div x-show="filteredResources.length === 0"
-                    class="flex min-h-52 flex-col items-center justify-center rounded-xl border border-neutral-200 bg-white px-6 text-center dark:border-white/[0.08] dark:bg-white/[0.05]">
-                    <x-reicon name="search" class="mb-3 size-6 text-neutral-300 dark:text-fg-faint" />
-                    <p class="text-[13px] font-medium">No matching resources</p>
-                    <p class="mt-1 text-[12px] text-neutral-500 dark:text-fg-dim">
-                        Try a different search or filter.
-                    </p>
-                </div>
+                <x-ui.empty x-show="filteredResources.length === 0" title="No matching resources" description="Try a different search or filter." icon="search" size="sm" />
                 <x-client-pagination total="filteredResources.length" x-show="filteredResources.length > 0"
-                    class="mt-3 rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]"
+                    class="mt-3 rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.025]"
                     summary="filteredResources.length === 0 ? '0 resources' : `${rangeStart}-${rangeEnd} of ${filteredResources.length}`"
                     page-size-model="pageSize" storage-key="coolify.page-size.environment-resources" />
             </div>
@@ -459,8 +428,8 @@
                 const order = direction === 'desc' ? -1 : 1;
 
                 return items.sort((first, second) =>
-                    order * (sortValue(first).localeCompare(sortValue(second)) ||
-                        first.name.localeCompare(second.name)));
+                    order * (sortValue(first).localeCompare(sortValue(second), undefined, { numeric: true, sensitivity: 'base' }) ||
+                        first.name.localeCompare(second.name, undefined, { numeric: true, sensitivity: 'base' })));
             },
             uniqueOptions(options) {
                 return [...new Map(options

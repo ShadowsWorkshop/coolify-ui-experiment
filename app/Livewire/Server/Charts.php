@@ -65,6 +65,39 @@ class Charts extends Component
         }
     }
 
+    /** Choices of the dropdowns on the Metrics circuit: property => [values in seconds or days, unit]. */
+    public const SETTING_CHOICES = [
+        'sentinelMetricsRefreshRateSeconds' => [[5, 10, 15, 30, 60], 's'],
+        'sentinelMetricsHistoryDays' => [[1, 3, 7, 14, 30], 'd'],
+        'sentinelPushIntervalSeconds' => [[30, 60, 120, 300], 's'],
+    ];
+
+    /** A dropdown on the circuit: saves the value at once (Sentinel restarts with it). */
+    public function saveSetting(string $property, string $value): void
+    {
+        if (! array_key_exists($property, self::SETTING_CHOICES) || ! ctype_digit($value)) {
+            return;
+        }
+        $this->{$property} = (int) $value;
+        $this->saveMetricsSettings();
+    }
+
+    /** The options of a dropdown: the choices plus the saved value, as "10 s", "2 min" or "7 days". */
+    public function settingOptions(string $property): array
+    {
+        [$values, $unit] = self::SETTING_CHOICES[$property];
+        $label = function (int $value) use ($unit): string {
+            if ($unit === 'd') {
+                return $value.' '.str('day')->plural($value);
+            }
+
+            return $value >= 60 && $value % 60 === 0 ? ($value / 60).' min' : $value.' s';
+        };
+
+        return collect($values)->push((int) $this->{$property})->unique()->sort()->values()
+            ->map(fn (int $value) => ['value' => (string) $value, 'label' => $label($value)])->all();
+    }
+
     public function toggleMetrics(): void
     {
         try {

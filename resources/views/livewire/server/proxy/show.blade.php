@@ -12,12 +12,12 @@
             </div>
         @else
             <div class="application-settings-form w-full">
-                <x-application.settings-section title="Proxy"
+                <x-ui.section title="Proxy"
                     helper="Configure the reverse proxy for this server.">
-                    <x-empty size="sm" title="Server validation required"
+                    <x-ui.empty size="sm" title="Server validation required"
                         description="Validate this server before configuring its proxy."
-                        icon-name="servers" />
-                </x-application.settings-section>
+                        icon="servers" />
+                </x-ui.section>
             </div>
         @endif
     </div>

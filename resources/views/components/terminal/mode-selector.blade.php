@@ -31,7 +31,7 @@
             {{-- Shell (docker exec) needs a shell in the image; hide it when none is available. --}}
             <button type="button" role="menuitemradio" :aria-checked="terminalMode === '{{ $mode['key'] }}'"
                 @if ($mode['key'] === 'shell') x-show="hasShell" @endif
-                class="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-white"
+                class="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 dark:text-white/65 dark:hover:bg-white/[0.035] dark:hover:text-white"
                 @click="setTerminalMode('{{ $mode['key'] }}')">
                 <span class="min-w-0 flex-1">
                     <span class="block text-[12px] font-medium">{{ $mode['name'] }}</span>

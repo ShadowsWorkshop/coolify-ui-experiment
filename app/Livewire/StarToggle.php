@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Actions\Star\ToggleStar;
 use App\Models\Star;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,20 +35,8 @@ class StarToggle extends Component
     public function toggle(): void
     {
         abort_unless(in_array($this->starrableType, Star::STARRABLE_TYPES, true), 404);
-        $this->authorize('view', $this->starrableType::findOrFail($this->starrableId));
 
-        $this->starred = ! $this->starQuery()->exists();
-
-        if (! $this->starred) {
-            $this->starQuery()->delete();
-        } else {
-            auth()->user()->stars()->firstOrCreate([
-                'starrable_type' => $this->starrableType,
-                'starrable_id' => $this->starrableId,
-            ], [
-                'position' => (auth()->user()->stars()->max('position') ?? -1) + 1,
-            ]);
-        }
+        $this->starred = app(ToggleStar::class)->handle(auth()->user(), $this->starrableType::findOrFail($this->starrableId));
 
         $this->dispatch('star-toggled', type: $this->starrableType, id: $this->starrableId, starred: $this->starred);
     }

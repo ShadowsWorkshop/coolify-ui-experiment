@@ -25,7 +25,7 @@
                 {{ $selectedCount === 0 ? 'No events selected' : $selectedLabels }}
             </span>
             <span
-                class="shrink-0 rounded-full bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-neutral-500 dark:bg-white/[0.07] dark:text-fg-dim">
+                class="shrink-0 rounded-full bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-neutral-500 dark:bg-white/[0.035] dark:text-fg-dim">
                 {{ $selectedCount }}/{{ count($events) }}
             </span>
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
@@ -47,18 +47,7 @@
                     role="option" aria-selected="{{ $event['enabled'] ? 'true' : 'false' }}"
                     wire:click="toggleEvent('{{ $event['property'] }}')" @disabled($disabled)>
                     <span class="truncate">{{ $event['label'] }}</span>
-                    <span @class([
-                        'flex size-4 shrink-0 items-center justify-center rounded-[5px] border',
-                        'border-coollabs bg-coollabs text-white dark:border-brand dark:bg-brand dark:text-white' => $event['enabled'],
-                        'border-neutral-300 bg-white dark:border-white/[0.14] dark:bg-white/[0.045]' => ! $event['enabled'],
-                    ])>
-                        @if ($event['enabled'])
-                            <svg class="size-3" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                                <path d="m2.25 6.15 2.35 2.3 5.15-5" stroke="currentColor" stroke-width="1.8"
-                                    stroke-linecap="round" stroke-linejoin="round" />
-                            </svg>
-                        @endif
-                    </span>
+                    <x-ui.option-check />
                 </button>
             @endforeach
         </div>

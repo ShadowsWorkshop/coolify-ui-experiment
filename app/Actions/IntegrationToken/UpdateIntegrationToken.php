@@ -70,6 +70,11 @@ class UpdateIntegrationToken
             }
         }
 
+        if ($provider === 'cloudflare_tunnel') {
+            // The account and the tunnel come from the token; a token that is not one fails the check below.
+            $metadata = IntegrationToken::cloudflareTunnelDetails($newToken ?? $integrationToken->token) ?? [];
+        }
+
         $storedMetadata = $integrationToken->metadata ?? [];
         $changedConnectionFields = $this->changedConnectionFields($provider, $storedMetadata, $metadata);
         if ($changedConnectionFields !== [] && $newToken === null) {

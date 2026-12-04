@@ -3,33 +3,35 @@
     <x-application.settings-section title="Connect application"
         description="Mount the data volume of this database into an application on the same server. Keep the data in a Docker volume as the database files are writable by every user, so with a bind mount every user on the host can read and change them.">
         @if ($this->connections->isNotEmpty() || $this->composeConnections->isNotEmpty())
-            <div class="mb-4 divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-white/[0.08] dark:border-white/[0.08]">
+            <x-ui.rows variant="list" padded class="mb-4 rounded-lg border border-neutral-200 dark:border-white/[0.08]">
                 @foreach ($this->connections as $connection)
-                    <div wire:key="sqlite-connection-{{ $connection->id }}"
-                        class="flex items-center justify-between gap-3 px-3 py-2 text-[13px]">
-                        <span class="min-w-0 truncate">
+                    <x-ui.rows.row wire:key="sqlite-connection-{{ $connection->id }}" class="text-[13px]">
+                        <span class="block min-w-0 truncate">
                             <a href="{{ $connection->resource?->link() }}"
                                 class="font-medium underline-offset-2 hover:underline">{{ $connection->resource?->name }}</a>
                             <span class="text-neutral-500 dark:text-fg-dim">at {{ $connection->mount_path }}</span>
                         </span>
-                        <x-forms.button type="button" wire:click="unlink({{ $connection->id }})" class="!px-2.5 !text-xs"
-                            canGate="update" :canResource="$database">
-                            Unlink
-                        </x-forms.button>
-                    </div>
+                        <x-slot:actions>
+                            <x-forms.button type="button" wire:click="unlink({{ $connection->id }})" class="!px-2.5 !text-xs"
+                                canGate="update" :canResource="$database">
+                                Unlink
+                            </x-forms.button>
+                        </x-slot:actions>
+                    </x-ui.rows.row>
                 @endforeach
                 @foreach ($this->composeConnections as $composeApplication)
-                    <div wire:key="sqlite-compose-connection-{{ $composeApplication->id }}"
-                        class="flex items-center justify-between gap-3 px-3 py-2 text-[13px]">
-                        <span class="min-w-0 truncate">
+                    <x-ui.rows.row wire:key="sqlite-compose-connection-{{ $composeApplication->id }}" class="text-[13px]">
+                        <span class="block min-w-0 truncate">
                             <a href="{{ $composeApplication->link() }}"
                                 class="font-medium underline-offset-2 hover:underline">{{ $composeApplication->name }}</a>
                             <span class="text-neutral-500 dark:text-fg-dim">in its compose file</span>
                         </span>
-                        <span class="shrink-0 text-xs text-neutral-500 dark:text-fg-dim">Remove it from the compose file to unlink</span>
-                    </div>
+                        <x-slot:actions>
+                            <span class="shrink-0 text-xs text-neutral-500 dark:text-fg-dim">Remove it from the compose file to unlink</span>
+                        </x-slot:actions>
+                    </x-ui.rows.row>
                 @endforeach
-            </div>
+            </x-ui.rows>
         @endif
         @if (count($applicationOptions) === 0)
             <p class="text-[13px] leading-5 text-neutral-500 dark:text-fg-dim">

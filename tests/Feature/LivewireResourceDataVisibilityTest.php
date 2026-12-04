@@ -61,7 +61,7 @@ test('server overview redacts the Sentinel token from a member snapshot', functi
     Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
         ->assertSuccessful()->assertSet('sentinelToken', '')->assertSet('sentinelCustomUrl', null)
         ->call('refresh')->assertSet('sentinelToken', '')->assertSet('sentinelCustomUrl', null);
-    $this->get(route('server.show', ['server_uuid' => $this->server->uuid]))
+    $this->get(route('server.general', ['server_uuid' => $this->server->uuid]))
         ->assertSuccessful()->assertDontSee('SENTINEL-MARKER-SECRET')->assertDontSee('sentinel.example.test/MARKER-SECRET');
 
     useSecretExposureUser($this->admin, $this->team);

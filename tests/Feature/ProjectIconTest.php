@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\S3Storage;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\ProjectIconStorageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -180,6 +181,7 @@ it('does not use an unusable S3 storage URL for a project icon', function () {
 });
 
 it('displays the project icon on the dashboard', function () {
+    $this->user->stars()->create(['starrable_type' => Project::class, 'starrable_id' => $this->project->id, 'position' => 0]);
     $this->project->forceFill([
         'icon_path' => "project-icons/{$this->project->uuid}/icon.jpg",
         'icon_storage_type' => 'local',
@@ -206,4 +208,16 @@ it('displays the project icon in shared variables project views', function () {
     $component = Livewire::test(SharedVariablesProjectIndex::class);
 
     expect(substr_count($component->html(), 'src="'.$iconUrl.'"'))->toBe(2);
+});
+
+it('keeps a transparent 256px png project icon as a png', function () {
+    Storage::fake('images');
+    // A 1×1 transparent PNG: the browser sends its 256px crop as a PNG, so the transparency stays.
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+    $upload = UploadedFile::fake()->createWithContent('project-icon.png', $png);
+
+    app(ProjectIconStorageService::class)->storeProject($this->project, $upload);
+
+    expect($this->project->fresh()->icon_path)->toBe("project-icons/{$this->project->uuid}/icon.png");
+    expect(Storage::disk('images')->get("project-icons/{$this->project->uuid}/icon.png"))->toBe($png);
 });

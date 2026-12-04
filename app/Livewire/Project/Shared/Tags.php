@@ -22,6 +22,12 @@ class Tags extends Component
 
     public $filteredTags = [];
 
+    /** True: one tag input (the Tags field of the application General page) instead of the Tags page. */
+    public bool $field = false;
+
+    /** @var array<int, string> The names in the tag input of the field. */
+    public array $names = [];
+
     public function mount()
     {
         $this->loadTags();
@@ -33,6 +39,28 @@ class Tags extends Component
         $this->filteredTags = $this->tags->filter(function ($tag) {
             return ! $this->resource->tags->contains($tag);
         });
+        $this->names = $this->resource->tags->pluck('name')->values()->all();
+    }
+
+    /** The field saves at once: a new name makes a team tag, a removed one only leaves this resource. */
+    public function updatedNames(): void
+    {
+        try {
+            $this->authorize('update', $this->resource);
+            $names = collect($this->names)->map(fn ($name) => trim(strip_tags((string) $name)))->filter()->unique()->values();
+            $this->validate(['names.*' => 'string|min:2|max:64|not_regex:/\s/'], [
+                'names.*.min' => 'A tag has at least 2 characters.',
+                'names.*.not_regex' => 'A tag has no spaces.',
+            ]);
+            $ids = $names->map(fn (string $name) => ($this->resourceTags()->where('name', $name)->first()
+                ?? Tag::create(['name' => $name, 'team_id' => $this->resource->team()->id]))->id);
+            $this->resource->tags()->sync($ids->all());
+            $this->refresh();
+        } catch (\Exception $e) {
+            $this->refresh();
+
+            handleError($e, $this);
+        }
     }
 
     public function submit()

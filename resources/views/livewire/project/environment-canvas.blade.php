@@ -11,27 +11,27 @@
             <x-canvas-view-toggle on-canvas
                 :list-url="route('project.resource.index', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])"
                 :canvas-url="route('project.environment.canvas', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])" />
-            <a href="{{ route('shared-variables.environment.show', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}"
-                {{ wireNavigate() }} class="button whitespace-nowrap" title="Shared variables for this environment"
+            <x-ui.button :href="route('shared-variables.environment.show', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])"
+                navigate class="whitespace-nowrap" title="Shared variables for this environment"
                 aria-label="Shared variables for {{ $environment->name }}">
                 <x-reicon name="variables" class="size-3.5" />
                 Shared variables
-            </a>
+            </x-ui.button>
             @can('update', $project)
-                <a href="{{ route('project.environment.edit', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}"
-                    {{ wireNavigate() }} class="button whitespace-nowrap" title="Environment settings"
+                <x-ui.button :href="route('project.environment.edit', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])"
+                    navigate class="whitespace-nowrap" title="Environment settings"
                     aria-label="Open settings for {{ $environment->name }}">
                     <x-reicon name="settings" class="size-3.5" />
                     Settings
-                </a>
+                </x-ui.button>
             @endcan
             @can('createAnyResource')
                 {{-- A full page load: the deploy canvas uses the minimal layout. --}}
-                <a href="{{ route('deploy-canvas', ['project' => $project->uuid, 'environment' => $environment->uuid]) }}"
-                    class="button button-highlighted whitespace-nowrap">
+                <x-ui.button variant="primary" :href="route('deploy-canvas', ['project' => $project->uuid, 'environment' => $environment->uuid])"
+                    class="whitespace-nowrap">
                     <x-reicon name="plus" class="size-3.5" />
                     New resource
-                </a>
+                </x-ui.button>
             @endcan
         </div>
     </div>

@@ -14,6 +14,7 @@ class IntegrationToken extends BaseModel
 
     public const PROVIDER_NAMES = [
         'cloudflare' => 'Cloudflare',
+        'cloudflare_tunnel' => 'Cloudflare Tunnel',
         'doppler' => 'Doppler',
         'infisical' => 'Infisical',
         'vault' => 'HashiCorp Vault',
@@ -89,12 +90,34 @@ class IntegrationToken extends BaseModel
 
     /**
      * Capabilities a token of the provider can have. Cloudflare Tunnel setup also writes DNS records, so `tunnel` needs `dns`.
+     * A `cloudflare_tunnel` token is the token of one tunnel (from the Cloudflare dashboard): it only runs cloudflared.
      *
      * @return array<int, string>
      */
     public static function allowedCapabilities(string $provider): array
     {
-        return $provider === 'cloudflare' ? ['dns', 'tunnel'] : ['secrets'];
+        return match ($provider) {
+            'cloudflare' => ['dns', 'tunnel'],
+            'cloudflare_tunnel' => ['tunnel'],
+            default => ['secrets'],
+        };
+    }
+
+    /**
+     * The account and the tunnel of a cloudflared tunnel token (base64 JSON with "a", "t" and "s"), or null when the
+     * text is not such a token. Coolify keeps the two IDs as metadata, so that the page can show the tunnel.
+     *
+     * @return array{account_id: string, tunnel_id: string}|null
+     */
+    public static function cloudflareTunnelDetails(string $token): ?array
+    {
+        $json = base64_decode(trim($token), true);
+        $data = $json === false ? null : json_decode($json, true);
+        if (! is_array($data) || ! is_string($data['a'] ?? null) || ! is_string($data['t'] ?? null) || blank($data['s'] ?? null)) {
+            return null;
+        }
+
+        return ['account_id' => $data['a'], 'tunnel_id' => $data['t']];
     }
 
     /**

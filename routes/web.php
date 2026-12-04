@@ -20,6 +20,8 @@ use App\Http\Controllers\ImageScanSbomController;
 use App\Http\Controllers\OauthController;
 use App\Http\Controllers\ProfileAvatarController;
 use App\Http\Controllers\ProjectIconController;
+use App\Http\Controllers\ApplicationIconController;
+use App\Http\Controllers\ServerIconController;
 use App\Http\Controllers\TeamAvatarController;
 use App\Http\Controllers\UploadController;
 use App\Http\Middleware\CheckForcePasswordReset;
@@ -86,15 +88,18 @@ use App\Livewire\Security\CloudTokens;
 use App\Livewire\Security\IntegrationTokens;
 use App\Livewire\Security\PrivateKey\Index as SecurityPrivateKeyIndex;
 use App\Livewire\SelectTeam;
-use App\Livewire\Server\Advanced as ServerAdvanced;
+use App\Livewire\Server\Alerts as ServerAlerts;
 use App\Livewire\Server\Analytics\Show as ServerAnalytics;
 use App\Livewire\Server\CaCertificate\Show as CaCertificateShow;
 use App\Livewire\Server\Canvas as ServerCanvas;
+use App\Livewire\Server\Containers as ServerContainers;
+use App\Livewire\Server\ContainersCanvas as ServerContainersCanvas;
 use App\Livewire\Server\Charts as ServerCharts;
-use App\Livewire\Server\CloudflareTunnel;
 use App\Livewire\Server\CloudProviderToken\Show as CloudProviderTokenShow;
+use App\Livewire\Server\Connection as ServerConnection;
 use App\Livewire\Server\CreatePage as ServerCreatePage;
 use App\Livewire\Server\Delete as DeleteServer;
+use App\Livewire\Server\Deployments as ServerDeployments;
 use App\Livewire\Server\Destinations as ServerDestinations;
 use App\Livewire\Server\DockerCleanup;
 use App\Livewire\Server\DockerImages;
@@ -102,20 +107,29 @@ use App\Livewire\Server\DockerRegistries as ServerDockerRegistries;
 use App\Livewire\Server\GithubRunners;
 use App\Livewire\Server\Index as ServerIndex;
 use App\Livewire\Server\LogDrains;
-use App\Livewire\Server\PrivateKey\Show as PrivateKeyShow;
+use App\Livewire\Server\Overview as ServerOverview;
 use App\Livewire\Server\Proxy\CertificatesShow as ProxyCertificatesShow;
-use App\Livewire\Server\Proxy\DynamicConfigurations as ProxyDynamicConfigurations;
+use App\Livewire\Server\Proxy\Config as ProxyConfig;
+use App\Livewire\Server\Proxy\Errors as ProxyErrors;
 use App\Livewire\Server\Proxy\Logs as ProxyLogs;
+use App\Livewire\Server\Proxy\Metrics as ProxyMetrics;
+use App\Livewire\Server\Proxy\Overview as ProxyOverview;
+use App\Livewire\Server\Proxy\Requests as ProxyRequests;
+use App\Livewire\Server\Proxy\Routing as ProxyRouting;
 use App\Livewire\Server\Proxy\Show as ProxyShow;
 use App\Livewire\Server\Registries as ServerRegistries;
 use App\Livewire\Server\Resources as ResourcesShow;
+use App\Livewire\Server\Security\Automation as ServerSecurityAutomation;
 use App\Livewire\Server\Security\Index as ServerSecurityIndex;
+use App\Livewire\Server\Security\LoginGuard as ServerSecurityLoginGuard;
 use App\Livewire\Server\Security\Patches as ServerSecurityPatches;
+use App\Livewire\Server\Security\Vulnerabilities as ServerSecurityVulnerabilities;
 use App\Livewire\Server\Sentinel\Logs as SentinelLogs;
 use App\Livewire\Server\Sentinel\Show as SentinelShow;
 use App\Livewire\Server\Show as ServerShow;
 use App\Livewire\Server\Swarm as ServerSwarm;
 use App\Livewire\Server\Transfer as ServerTransfer;
+use App\Livewire\Server\Volumes as ServerVolumes;
 use App\Livewire\Settings\Advanced as SettingsAdvanced;
 use App\Livewire\Settings\Index as SettingsIndex;
 use App\Livewire\Settings\Updates as SettingsUpdates;
@@ -254,6 +268,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/dashboard/canvas', [ServerCanvasController::class, 'dashboard'])->middleware(['access.team-wide', 'api.ability:read']);
         Route::patch('/dashboard/canvas/positions', [ServerCanvasController::class, 'updatePositions'])->middleware(['access.team-wide', 'api.ability:write']);
         Route::get('/servers/{uuid}/canvas', [ServerCanvasController::class, 'show'])->middleware(['access.team-wide', 'api.ability:read']);
+        Route::get('/servers/{uuid}/containers/canvas', [ServerCanvasController::class, 'containersCanvas'])->middleware(['access.team-wide', 'api.ability:read']);
         Route::get('/servers/{uuid}/canvas/containers', [ServerCanvasController::class, 'containers'])->middleware(['access.team-wide', 'api.ability:read']);
         Route::get('/servers/{uuid}/canvas/usage', [ServerCanvasController::class, 'usage'])->middleware(['access.team-wide', 'api.ability:read']);
         Route::get('/servers/{server_uuid}/destinations', [DestinationsController::class, 'index_by_server'])->middleware(['access.team-wide', 'api.ability:read']);
@@ -301,6 +316,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->where('provider', '[A-Za-z0-9_-]+')
             ->name('settings.oauth.provider');
     });
+    if (isDev()) {
+        Route::view('/ui', 'ui-catalog.index')->name('ui.catalog');
+    }
     Route::get('/profile', ProfileIndex::class)->name('profile');
     Route::get('/profile/avatar', ProfileAvatarController::class)->name('profile.avatar');
     Route::get('/profile/appearance', ProfileAppearance::class)->name('profile.appearance');
@@ -423,11 +441,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/canvas', EnvironmentCanvas::class)->name('project.environment.canvas');
     });
     Route::prefix('project/{project_uuid}/environment/{environment_uuid}/application/{application_uuid}')->group(function () {
-        Route::get('/', ApplicationConfiguration::class)->name('project.application.configuration');
+        Route::get('/', ApplicationConfiguration::class)->name('project.application.overview');
+        Route::get('/configuration', ApplicationConfiguration::class)->name('project.application.configuration');
+        // General was renamed Configuration; old links still work.
+        Route::get('/general', fn () => redirect()->route('project.application.configuration', get_route_parameters()));
+        Route::get('/icon', ApplicationIconController::class)->name('project.application.icon');
         Route::get('/domains', ApplicationConfiguration::class)->name('project.application.domains');
         Route::get('/maintenance', ApplicationConfiguration::class)->name('project.application.maintenance');
         Route::get('/swarm', ApplicationConfiguration::class)->name('project.application.swarm');
-        Route::get('/advanced', ApplicationConfiguration::class)->name('project.application.advanced');
+        // The Advanced page is gone: its settings are features of Configuration. Old links still work.
+        Route::get('/advanced', fn () => redirect(route('project.application.configuration', get_route_parameters()).'#features-section'))->name('project.application.advanced');
+        Route::get('/networks', ApplicationConfiguration::class)->name('project.application.networks');
         Route::get('/environment-variables', ApplicationConfiguration::class)->name('project.application.environment-variables');
         Route::get('/persistent-storage', ApplicationConfiguration::class)->name('project.application.persistent-storage');
         Route::get('/backups', ApplicationBackupIndex::class)->name('project.application.backup.index');
@@ -440,17 +464,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/source', ApplicationConfiguration::class)->name('project.application.source');
         Route::get('/servers', ApplicationConfiguration::class)->name('project.application.servers');
         Route::get('/scheduled-tasks', ApplicationConfiguration::class)->name('project.application.scheduled-tasks.show');
+        Route::get('/scheduled-tasks/runs', ApplicationConfiguration::class)->name('project.application.scheduled-tasks.runs');
+        Route::get('/scheduled-tasks/runs/{run_uuid}', ApplicationConfiguration::class)->name('project.application.scheduled-tasks.run');
         Route::get('/webhooks', ApplicationConfiguration::class)->name('project.application.webhooks');
         Route::get('/preview-deployments', ApplicationConfiguration::class)->name('project.application.preview-deployments');
-        Route::get('/healthcheck', ApplicationConfiguration::class)->name('project.application.healthcheck');
+        Route::get('/healthcheck', fn () => redirect(route('project.application.configuration', get_route_parameters()).'?feature=healthcheck#features-section'))->name('project.application.healthcheck');
         Route::get('/rollback', ApplicationConfiguration::class)->name('project.application.rollback');
-        Route::get('/resource-limits', ApplicationConfiguration::class)->name('project.application.resource-limits');
+        Route::get('/resource-limits', fn () => redirect(route('project.application.configuration', get_route_parameters()).'?feature=limits#features-section'))->name('project.application.resource-limits');
         Route::get('/resource-operations', ApplicationConfiguration::class)->name('project.application.resource-operations');
         Route::get('/metrics', ApplicationConfiguration::class)->name('project.application.metrics');
         Route::get('/analytics', ApplicationConfiguration::class)->name('project.application.analytics');
         Route::get('/vulnerabilities', ApplicationConfiguration::class)->name('project.application.vulnerabilities');
         Route::get('/vulnerabilities/sbom/{scan_uuid}/{format}', ImageScanSbomController::class)->name('project.application.vulnerabilities.sbom');
-        Route::get('/tags', ApplicationConfiguration::class)->name('project.application.tags');
+        // Tags are a field of General › Application details now; old links still work.
+        Route::get('/tags', fn () => redirect(route('project.application.configuration', get_route_parameters()).'#application-details-section'))->name('project.application.tags');
         Route::get('/danger', ApplicationConfiguration::class)->name('project.application.danger');
 
         Route::get('/deployment', DeploymentIndex::class)->name('project.application.deployment.index');
@@ -510,6 +537,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/storage-backups/{backup_uuid}/executions', Show::class)->name('project.service.volume-backups.executions');
         Route::get('/storage-backups/{backup_uuid}/danger', Show::class)->name('project.service.volume-backups.danger');
         Route::get('/scheduled-tasks', ServiceConfiguration::class)->name('project.service.scheduled-tasks.show');
+        Route::get('/scheduled-tasks/runs', ServiceConfiguration::class)->name('project.service.scheduled-tasks.runs');
+        Route::get('/scheduled-tasks/runs/{run_uuid}', ServiceConfiguration::class)->name('project.service.scheduled-tasks.run');
         Route::get('/webhooks', ServiceConfiguration::class)->name('project.service.webhooks');
         Route::get('/resource-operations', ServiceConfiguration::class)->name('project.service.resource-operations');
         Route::get('/tags', ServiceConfiguration::class)->name('project.service.tags');
@@ -538,42 +567,63 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/servers/new/{type}', ServerCreatePage::class)->name('server.create.type')->middleware('can:create,'.Server::class)->whereIn('type', ['hetzner', 'vultr', 'digital-ocean', 'hostinger', 'manual']);
 
         Route::prefix('server/{server_uuid}')->group(function () {
-            Route::get('/', ServerShow::class)->name('server.show');
+            Route::get('/', ServerOverview::class)->name('server.show');
+            Route::get('/general', ServerShow::class)->name('server.general');
+            Route::get('/icon', ServerIconController::class)->name('server.icon');
             Route::get('/canvas', ServerCanvas::class)->name('server.canvas');
-            Route::get('/advanced', ServerAdvanced::class)->name('server.advanced');
+            // The Advanced page was split up (General, Observability > Metrics, Security > CA certificate); old links still work.
+            Route::get('/advanced', fn (string $server_uuid) => redirect()->route('server.general', ['server_uuid' => $server_uuid]))->name('server.advanced');
             Route::get('/swarm', ServerSwarm::class)->name('server.swarm');
             Route::get('/sentinel', SentinelShow::class)->name('server.sentinel');
             Route::get('/sentinel/logs', SentinelLogs::class)->name('server.sentinel.logs');
-            Route::get('/private-key', PrivateKeyShow::class)->name('server.private-key');
+            Route::get('/connection', ServerConnection::class)->name('server.connection');
+            Route::get('/deployments', ServerDeployments::class)->name('server.deployments');
+            // The Private Key page moved into Connection; old links still work.
+            Route::get('/private-key', fn (string $server_uuid) => redirect()->route('server.connection', ['server_uuid' => $server_uuid]))->name('server.private-key');
             Route::get('/cloud-provider-token', CloudProviderTokenShow::class)->name('server.cloud-provider-token');
             Route::get('/ca-certificate', CaCertificateShow::class)->name('server.ca-certificate');
             Route::get('/resources', ResourcesShow::class)->name('server.resources');
-            Route::get('/cloudflare-tunnel', CloudflareTunnel::class)->name('server.cloudflare-tunnel');
+            Route::get('/containers', ServerContainers::class)->name('server.containers');
+            Route::get('/containers/canvas', ServerContainersCanvas::class)->name('server.containers.canvas');
+            // The Cloudflare Tunnel page is gone: the tunnel is a connection type on the Connection page.
+            Route::get('/cloudflare-tunnel', fn (string $server_uuid) => redirect()->route('server.connection', ['server_uuid' => $server_uuid]))->name('server.cloudflare-tunnel');
             Route::get('/destinations', ServerDestinations::class)->name('server.destinations');
             Route::get('/log-drains', LogDrains::class)->name('server.log-drains');
             Route::get('/metrics', ServerCharts::class)->name('server.metrics');
+            Route::get('/alerts', ServerAlerts::class)->name('server.alerts');
             Route::get('/analytics', ServerAnalytics::class)->name('server.analytics');
             Route::get('/danger', DeleteServer::class)->name('server.delete');
             Route::get('/transfer', ServerTransfer::class)->name('server.transfer');
             Route::get('/proxy', ProxyShow::class)->name('server.proxy');
+            Route::get('/proxy/overview', ProxyOverview::class)->name('server.proxy.overview');
+            Route::get('/proxy/routing', ProxyRouting::class)->name('server.proxy.routing');
+            Route::get('/proxy/requests', ProxyRequests::class)->name('server.proxy.requests');
+            Route::get('/proxy/errors', ProxyErrors::class)->name('server.proxy.errors');
+            Route::get('/proxy/metrics', ProxyMetrics::class)->name('server.proxy.metrics');
+            Route::get('/proxy/config', ProxyConfig::class)->name('server.proxy.config');
             Route::get('/proxy/certificates', ProxyCertificatesShow::class)->name('server.proxy.certificates');
-            Route::get('/proxy/dynamic', ProxyDynamicConfigurations::class)->name('server.proxy.dynamic-confs');
+            // The dynamic configuration is a section of Config Files now; the old address opens it.
+            Route::get('/proxy/dynamic', fn (string $server_uuid) => redirect()->to(route('server.proxy.config', ['server_uuid' => $server_uuid]).'#server-proxy-dynamic-section'))->name('server.proxy.dynamic-confs');
             Route::get('/proxy/logs', ProxyLogs::class)->name('server.proxy.logs');
             Route::get('/terminal', ExecuteContainerCommand::class)->name('server.command')->middleware('can.access.terminal');
             Route::get('/docker-cleanup', DockerCleanup::class)->name('server.docker-cleanup');
             Route::get('/images', DockerImages::class)->name('server.docker-images');
+            Route::get('/volumes', ServerVolumes::class)->name('server.volumes');
             Route::get('/github-runners', GithubRunners::class)->name('server.github-runners');
             Route::get('/registries', ServerRegistries::class)->name('server.registries')->middleware('can.update.resource');
             Route::get('/security', ServerSecurityIndex::class)->name('server.security')->middleware('can.update.resource');
             Route::get('/security/patches', ServerSecurityPatches::class)->name('server.security.patches')->middleware('can.update.resource');
-            Route::get('/security/vulnerabilities', ServerImageScanning::class)->name('server.security.vulnerabilities')->middleware('can.update.resource');
+            Route::get('/security/automation', ServerSecurityAutomation::class)->name('server.security.automation')->middleware('can.update.resource');
+            Route::get('/security/vulnerabilities', ServerSecurityVulnerabilities::class)->name('server.security.vulnerabilities')->middleware('can.update.resource');
+            Route::get('/security/scanner', ServerImageScanning::class)->name('server.security.scanner')->middleware('can.update.resource');
+            Route::get('/security/login-guard', ServerSecurityLoginGuard::class)->name('server.security.login-guard')->middleware('can.update.resource');
             // Old sub pages. Links in sent notifications still use them.
             Route::get('/security/image-scanning', fn (string $server_uuid) => redirect(route('server.security.vulnerabilities', ['server_uuid' => $server_uuid])))
                 ->name('server.security.image-scanning');
-            foreach (['terminal-access' => 'server-terminal-access-section', 'host-key' => 'server-host-key-section'] as $page => $section) {
-                Route::get("/security/{$page}", fn (string $server_uuid) => redirect(route('server.security', ['server_uuid' => $server_uuid]).'#'.$section))
-                    ->name("server.security.{$page}");
-            }
+            Route::get('/security/terminal-access', fn (string $server_uuid) => redirect(route('server.general', ['server_uuid' => $server_uuid]).'#server-configuration-section'))
+                ->name('server.security.terminal-access');
+            Route::get('/security/host-key', fn (string $server_uuid) => redirect(route('server.connection', ['server_uuid' => $server_uuid]).'#server-host-key-section'))
+                ->name('server.security.host-key');
         });
         Route::get('/destinations', DestinationIndex::class)->name('destination.index');
         Route::get('/destination/{destination_uuid}', DestinationShow::class)->name('destination.show');

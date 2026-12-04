@@ -1,14 +1,9 @@
 <div class="mt-8 w-full lg:mt-3">
     <form wire:submit="submit">
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Docker Compose</h2>
-                    <p>Create a multi-container service directly from a Compose file.</p>
-                </div>
+        <x-ui.section title="Docker Compose" info="Create a multi-container service directly from a Compose file.">
+            <x-slot:actions>
                 <x-forms.button type="submit" wire:target="submit" isHighlighted>Create service</x-forms.button>
-            </div>
-            <div class="application-settings-section-body">
+            </x-slot:actions>
                 <x-forms.textarea useMonacoEditor monacoEditorLanguage="yaml" label="Docker Compose file"
                     rows="20" id="dockerComposeRaw" autofocus placeholder='services:
   app:
@@ -16,7 +11,6 @@
     ports:
       - "80"
 '></x-forms.textarea>
-            </div>
-        </section>
+        </x-ui.section>
     </form>
 </div>

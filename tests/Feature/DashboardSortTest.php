@@ -26,45 +26,50 @@ beforeEach(function () {
     session(['currentTeam' => $this->team]);
 });
 
-it('sorts all projects before it limits the dashboard list', function () {
-    foreach (range(1, Dashboard::ITEM_LIMIT + 1) as $number) {
-        Project::factory()->create([
+// The dashboard tables sort in the browser (x-ui.table, resources/js/ui/data.js uiTable): the server
+// renders the rows in name order with sortable headers and the sort values of the cells.
+it('renders the starred projects in name order with sortable headers', function () {
+    foreach ([9, 1, 2] as $number) {
+        $project = Project::factory()->create([
             'team_id' => $this->team->id,
             'name' => sprintf('sort-project-%02d', $number),
-            'description' => 'description '.(10 - $number),
         ]);
+        $this->user->stars()->create(['starrable_type' => Project::class, 'starrable_id' => $project->id, 'position' => $number]);
     }
 
     Livewire::test(Dashboard::class)
-        ->assertDontSee('sort-project-09')
-        ->call('setProjectSort', 'name-desc')
-        ->assertSet('projectSort', 'name-desc')
-        ->assertSeeInOrder(['sort-project-09', 'sort-project-08', 'sort-project-02'])
-        ->assertDontSee('sort-project-01')
-        ->call('setProjectSort', 'description-asc')
-        ->assertSeeInOrder(['sort-project-09', 'sort-project-08'])
-        ->call('setProjectSort', 'environments-desc')
-        ->assertSet('projectSort', 'description-asc');
+        ->assertSeeInOrder(['sort-project-01', 'sort-project-02', 'sort-project-09'])
+        ->assertSeeHtml('x-data="uiTable(')
+        ->assertSeeHtml('&quot;persist&quot;:&quot;dashboard-projects&quot;')
+        ->assertSeeHtml('data-column="name" data-type="text"')
+        ->assertSeeHtml('data-column="resources" data-type="number"')
+        ->assertSeeHtml('data-sort-key="resources"')
+        ->assertSeeHtml('data-sort="0"')
+        ->assertSeeHtml('data-row-link');
 });
 
-it('sorts servers by name and status', function () {
+it('renders the starred servers with numeric usage columns and their status', function () {
     $privateKey = PrivateKey::factory()->create(['team_id' => $this->team->id]);
-    $servers = collect(['alpha-host', 'bravo-host', 'charlie-host'])->map(fn (string $name) => Server::factory()->create([
+    $servers = collect(['charlie-host', 'alpha-host', 'bravo-host'])->map(fn (string $name) => Server::factory()->create([
         'team_id' => $this->team->id,
         'private_key_id' => $privateKey->id,
         'name' => $name,
     ]));
-    $servers[1]->settings->update(['is_reachable' => true, 'is_usable' => true]);
-    $servers[2]->settings->update(['force_disabled' => true]);
+    $servers->each(fn (Server $server, int $position) => $this->user->stars()->create(['starrable_type' => Server::class, 'starrable_id' => $server->id, 'position' => $position]));
+    $servers[0]->settings->update(['force_disabled' => true]);
 
     Livewire::test(Dashboard::class)
         ->assertSeeInOrder(['alpha-host', 'bravo-host', 'charlie-host'])
-        ->call('setServerSort', 'name-desc')
-        ->assertSeeInOrder(['charlie-host', 'bravo-host', 'alpha-host'])
-        ->call('setServerSort', 'status-asc')
-        ->assertSeeHtml('aria-label="Sort by status, sorted ascending"')
-        // Disabled, Ready, Unavailable
-        ->assertSeeInOrder(['charlie-host', 'bravo-host', 'alpha-host'])
-        ->call('setServerSort', 'status')
-        ->assertSet('serverSort', 'status-asc');
+        ->assertSeeHtml('data-column="cpu" data-type="number"')
+        ->assertSeeHtml('data-column="inbound" data-type="number"')
+        ->assertSeeHtml('data-column="outbound" data-type="number"')
+        ->assertDontSeeHtml('data-column="containers"')
+        ->assertDontSeeHtml('data-column="load"')
+        ->assertSeeHtml('Disabled')
+        ->assertSeeHtml('aria-label="Resize Server column"');
+});
+
+it('has no server-side sort any more', function () {
+    expect(method_exists(Dashboard::class, 'setProjectSort'))->toBeFalse()
+        ->and(method_exists(Dashboard::class, 'setServerSort'))->toBeFalse();
 });

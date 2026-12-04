@@ -2,7 +2,7 @@
 
 use App\Jobs\PushServerUpdateJob;
 use App\Jobs\ServerStorageCheckJob;
-use App\Livewire\Server\Advanced;
+use App\Livewire\Server\SettingsSection as Advanced;
 use App\Models\InstanceSettings;
 use App\Models\NotificationThrottle;
 use App\Models\Server;

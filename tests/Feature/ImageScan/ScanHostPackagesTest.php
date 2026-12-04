@@ -276,11 +276,94 @@ describe('vulnerabilities page', function () {
 
         Livewire::test(HostVulnerabilities::class, ['server_uuid' => $this->server->uuid])
             ->assertSee('CVE-2026-111497')
-            ->assertSee('Update available: 1.1.0-2+deb13u1')
+            ->assertSee('Update available')
+            ->assertSee('1 vulnerability with a known exploit')
+            ->assertSee('1 vulnerability fixed by an update')
             ->call('scanHostPackages')
             ->assertSet('hostScanRunning', true);
 
         Queue::assertPushed(ScanHostPackagesJob::class, fn ($job) => $job->server->is($this->server));
+    });
+
+    it('shows one row per vulnerability with all its packages, and filters the list', function () {
+        $this->actingAs($this->admin);
+        session(['currentTeam' => $this->team]);
+        $this->server->hostScan()->firstOrFail()->update(['findings' => [
+            ['id' => 'CVE-2026-2001', 'severity' => 'low', 'package' => 'openssh-client', 'version' => '1:9.2p1', 'kev' => true],
+            ['id' => 'CVE-2026-2001', 'severity' => 'low', 'package' => 'openssh-server', 'version' => '1:9.2p1', 'kev' => true],
+            ['id' => 'CVE-2026-2002', 'severity' => 'high', 'package' => 'libkrb5-3', 'version' => '1.20'],
+        ]]);
+
+        $page = Livewire::test(HostVulnerabilities::class, ['server_uuid' => $this->server->uuid]);
+        expect(substr_count($page->html(), 'data-vulnerability="CVE-2026-2001"'))->toBe(1);
+        $page->assertSee('and 1 more')
+            ->assertSee('Known exploit')
+            ->assertSee('System package')
+            ->set('show', 'severe')
+            ->assertSee('CVE-2026-2002')
+            ->assertDontSee('data-vulnerability="CVE-2026-2001"', false)
+            ->set('show', 'exploit')
+            ->assertSee('data-vulnerability="CVE-2026-2001"', false)
+            ->assertDontSee('CVE-2026-2002');
+    });
+
+    it('lists the vulnerabilities of the Docker images on the server with their resource', function () {
+        $this->actingAs($this->admin);
+        session(['currentTeam' => $this->team]);
+        $environment = \App\Models\Environment::factory()->create(['project_id' => \App\Models\Project::factory()->create(['team_id' => $this->team->id])->id]);
+        $destination = \App\Models\StandaloneDocker::query()->where('server_id', $this->server->id)->firstOrFail();
+        $application = \App\Models\Application::factory()->create(['name' => 'shop-api', 'environment_id' => $environment->id, 'destination_id' => $destination->id, 'destination_type' => $destination->getMorphClass()]);
+        \App\Models\ImageScan::factory()->create([
+            'server_id' => $this->server->id, 'resource_type' => $application->getMorphClass(), 'resource_id' => $application->id,
+            'image_ref' => 'node:18-alpine',
+            'findings' => [['id' => 'CVE-2024-21896', 'severity' => 'high', 'package' => 'node', 'version' => '18.17.0', 'fixedIn' => '18.19.1']],
+        ]);
+
+        Livewire::test(HostVulnerabilities::class, ['server_uuid' => $this->server->uuid])
+            ->set('show', 'images')
+            ->assertSee('data-type="image"', false)
+            ->assertSee('CVE-2024-21896')
+            ->assertSee('in shop-api')
+            ->assertSee('Fixed in a newer image')
+            ->assertSee('Docker images (1)')
+            ->assertDontSee('data-type="system"', false);
+    });
+
+    it('merges the places of a vulnerability with Merge same CVEs, and the tiles count as the Show filter', function () {
+        $this->actingAs($this->admin);
+        session(['currentTeam' => $this->team]);
+        $environment = \App\Models\Environment::factory()->create(['project_id' => \App\Models\Project::factory()->create(['team_id' => $this->team->id])->id]);
+        $destination = \App\Models\StandaloneDocker::query()->where('server_id', $this->server->id)->firstOrFail();
+        $application = \App\Models\Application::factory()->create(['name' => 'shop-api', 'environment_id' => $environment->id, 'destination_id' => $destination->id, 'destination_type' => $destination->getMorphClass()]);
+        // The same CVE as the system finding of beforeEach, now also in an image.
+        \App\Models\ImageScan::factory()->create([
+            'server_id' => $this->server->id, 'resource_type' => $application->getMorphClass(), 'resource_id' => $application->id,
+            'image_ref' => 'node:18-alpine',
+            'findings' => [['id' => 'CVE-2026-111497', 'severity' => 'critical', 'package' => 'libbrotli1', 'version' => '1.0.9', 'kev' => true]],
+        ]);
+
+        $page = Livewire::test(HostVulnerabilities::class, ['server_uuid' => $this->server->uuid])
+            ->assertSee('data-vuln-stats', false)
+            ->assertViewHas('showCounts', fn (array $counts) => $counts['system'] === 1 && $counts['images'] === 1 && $counts['critical'] === 2 && $counts['exploit'] === 2);
+        expect(substr_count($page->html(), 'data-vulnerability="CVE-2026-111497"'))->toBe(2);
+
+        $page->set('view', 'cves')->assertSee('in the system and 1 app')->assertSee('System and image')
+            ->assertViewHas('showCounts', fn (array $counts) => $counts['critical'] === 1);
+        expect(substr_count($page->html(), 'data-vulnerability="CVE-2026-111497"'))->toBe(1);
+
+        // A tile sets the Show filter.
+        $page->set('view', 'rows')->call('$set', 'show', 'images')->assertSee('data-vuln-stat="images"', false)
+            ->assertDontSee('data-type="system"', false);
+    });
+
+    it('lets an admin ignore an Action required item of the vulnerabilities', function () {
+        $this->actingAs($this->admin);
+        session(['currentTeam' => $this->team]);
+
+        Livewire::test(HostVulnerabilities::class, ['server_uuid' => $this->server->uuid])
+            ->call('ignoreAttention', 'vuln-exploited');
+
+        expect(array_keys((array) $this->server->settings->fresh()->ignored_attention))->toContain('vuln-exploited');
     });
 
     it('classifies kernel findings by the kernel that ran during the scan, not by an older patch check', function () {

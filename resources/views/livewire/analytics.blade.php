@@ -11,8 +11,6 @@ $dimensionLabels = [
     'os' => 'Operating systems',
 ];
 
-$approxBadge = fn (string $tooltip) => '<span title="'.e($tooltip).'" class="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-amber-700 uppercase dark:bg-amber-500/10 dark:text-amber-400">~ approximate</span>';
-
 $serverListboxOptions = array_merge(
     [['value' => '', 'label' => 'All servers']],
     collect($serverOptions)->map(fn ($name, $uuid) => ['value' => $uuid, 'label' => $name])->values()->all(),
@@ -40,76 +38,32 @@ $appListboxOptions = array_merge(
             </div>
         @endif
 
-        @if ($servers->isNotEmpty() && $overview)
-            <div class="flex flex-wrap items-center gap-2">
-                @if ($scopedServerUuid === null)
-                    <div class="relative w-full transition-opacity sm:w-52"
-                        wire:loading.class="pointer-events-none opacity-60" wire:target="serverUuid">
-                        <x-forms.listbox id="serverUuid" live :options="$serverListboxOptions" placeholder="All servers" />
-                        <div class="absolute inset-0 hidden items-center justify-center rounded-lg bg-white/70 dark:bg-base/70"
-                            wire:loading.flex wire:target="serverUuid">
-                            <x-loading compact aria-label="Loading analytics" />
-                        </div>
-                    </div>
-                @endif
-                {{-- Re-key on the server filter so the application listbox re-initializes with the
-                     newly-scoped options (and reset value) instead of showing stale Alpine state. --}}
-                <div class="relative w-full transition-opacity sm:w-52" wire:key="app-filter-{{ $serverUuid }}"
-                    wire:loading.class="pointer-events-none opacity-60" wire:target="appUuid">
-                    <x-forms.listbox id="appUuid" live :options="$appListboxOptions" placeholder="All resources" />
-                    <div class="absolute inset-0 hidden items-center justify-center rounded-lg bg-white/70 dark:bg-base/70"
-                        wire:loading.flex wire:target="appUuid">
-                        <x-loading compact aria-label="Loading analytics" />
-                    </div>
-                </div>
-
-                <div class="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
-                    <div class="relative w-full transition-opacity sm:w-44"
-                        wire:loading.class="pointer-events-none opacity-60" wire:target="setRange">
-                        <x-forms.listbox id="range" onChange="setRange" :onChangeArgs="[]" :options="$rangeListboxOptions" />
-                        <div class="absolute inset-0 hidden items-center justify-center rounded-lg bg-white/70 dark:bg-base/70"
-                            wire:loading.flex wire:target="setRange">
-                            <x-loading compact aria-label="Loading analytics" />
-                        </div>
-                    </div>
-                    <x-live-toggle :active="$live" storageKey="traffic-live" title="Turn live refresh on or off (updates every 60 seconds)" />
-                </div>
-            </div>
-        @endif
     </div>
 
     {{-- Nudge: enabled-eligible servers that haven't turned traffic analytics on yet. --}}
     @if ($scopedServerUuid === null && ! empty($eligibleDisabledServers))
-        <div wire:key="analytics-traffic-nudge" x-data="{ dismissed: localStorage.getItem('traffic-nudge-{{ $nudgeKey }}') === '1' }" x-show="!dismissed" x-cloak
-            class="flex items-start gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-sm dark:border-white/[0.08] dark:bg-white/[0.025]">
-            <div class="min-w-0 flex-1">
-                <p class="text-[12px] font-semibold text-black dark:text-fg">
-                    {{ count($eligibleDisabledServers) === 1 ? '1 server can start collecting traffic analytics' : count($eligibleDisabledServers).' servers can start collecting traffic analytics' }}
-                </p>
-                <p class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
-                    Enabling regenerates the proxy config and restarts the proxy + Sentinel (a brief blip).
-                    Works with Traefik &amp; Caddy.
-                </p>
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-                @if (count($eligibleDisabledServers) === 1)
-                    <a class="button" href="{{ route('server.analytics', ['server_uuid' => $eligibleDisabledServers[0]['uuid']]) }}" {{ wireNavigate() }}>
-                        Set up on {{ \Illuminate\Support\Str::limit($eligibleDisabledServers[0]['name'], 16) }}
-                    </a>
-                @else
-                    <a class="button" href="{{ route('server.index') }}" {{ wireNavigate() }}>
-                        View servers
-                    </a>
-                @endif
-                <button type="button" title="Dismiss"
-                    @click="dismissed = true; localStorage.setItem('traffic-nudge-{{ $nudgeKey }}', '1')"
-                    class="flex h-6 w-6 items-center justify-center rounded-md text-neutral-400 transition-colors hover:text-black dark:text-fg-faint dark:hover:text-fg">
-                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M6 18L18 6" />
-                    </svg>
-                </button>
-            </div>
-        </div>
+        <x-ui.notice variant="row" tone="accent" wire:key="analytics-traffic-nudge"
+            x-data="{ dismissed: localStorage.getItem('traffic-nudge-{{ $nudgeKey }}') === '1' }" x-show="!dismissed" x-cloak
+            :title="count($eligibleDisabledServers) === 1 ? '1 server can start collecting traffic analytics' : count($eligibleDisabledServers).' servers can start collecting traffic analytics'"
+            detail="Enabling regenerates the proxy config and restarts the proxy + Sentinel (a brief blip). Works with Traefik & Caddy.">
+            <x-slot:action>
+                <div class="flex shrink-0 items-center gap-2">
+                    @if (count($eligibleDisabledServers) === 1)
+                        <x-ui.button :href="route('server.analytics', ['server_uuid' => $eligibleDisabledServers[0]['uuid']])" :wire:navigate="wireNavigate() !== ''">
+                            Set up on {{ \Illuminate\Support\Str::limit($eligibleDisabledServers[0]['name'], 16) }}
+                        </x-ui.button>
+                    @else
+                        <x-ui.button :href="route('server.index')" :wire:navigate="wireNavigate() !== ''">
+                            View servers
+                        </x-ui.button>
+                    @endif
+                    <x-ui.button variant="ghost" size="sm" square label="Dismiss"
+                        x-on:click="dismissed = true; localStorage.setItem('traffic-nudge-{{ $nudgeKey }}', '1')">
+                        <x-ui.icon name="x" :size="14" />
+                    </x-ui.button>
+                </div>
+            </x-slot:action>
+        </x-ui.notice>
     @endif
 
     @if ($servers->isEmpty())
@@ -118,264 +72,216 @@ $appListboxOptions = array_merge(
                 description="Enable traffic analytics on a server to see request analytics here."
                 icon-name="analytics">
                 <x-slot:contents>
-                    <a class="button" href="{{ route('server.index') }}" {{ wireNavigate() }}>
+                    <x-ui.button :href="route('server.index')" :wire:navigate="wireNavigate() !== ''">
                         View servers
-                    </a>
+                    </x-ui.button>
                 </x-slot:contents>
             </x-empty>
         @endif
-    @elseif (! $overview)
-        <x-empty size="sm" title="No analytics data yet"
-            description="We could not load traffic analytics for the selected filters and range. Try a different range or check back shortly."
-            icon-name="analytics" />
     @else
         @if ($live)
             <div wire:poll.60s="loadData" class="hidden"></div>
         @endif
 
-        {{-- KPIs --}}
-        <x-application.settings-section id="analytics-overview-section" title="Overview"
-            helper="Aggregate request volume for the selected filters and range.">
-            <div class="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-neutral-200 sm:grid-cols-3 lg:grid-cols-5 dark:bg-white/[0.07]">
-                <div class="flex flex-col bg-[var(--coollabs-base)] px-4 py-3">
-                    <span class="text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">Requests</span>
-                    <span class="mt-1 text-xl font-semibold text-black tabular-nums dark:text-fg" title="{{ number_format($overview['requests'] ?? 0) }} requests">{{ compactNumber($overview['requests'] ?? 0) }}</span>
-                    <div class="mt-auto pt-3">
-                        @include('livewire.traffic._sparkline', [
-                            'id' => $chartId.'-spark-requests',
-                            'initial' => $this->requestsSpark(),
-                            'colorVar' => '--chart-status-3xx',
-                            'event' => 'refreshChartData-'.$chartId.'-status',
-                            'key' => 'requestsSpark',
-                        ])
-                    </div>
-                </div>
-                <div class="flex flex-col bg-[var(--coollabs-base)] px-4 py-3">
-                    <span class="flex items-center text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">
-                        Unique visitors
-                        @if ($uniquesApproximate)
-                            {!! $approxBadge('Summed across servers or services; visitors seen on more than one may be double-counted.') !!}
-                        @endif
-                    </span>
-                    <span class="mt-1 text-xl font-semibold text-black tabular-nums dark:text-fg" title="{{ number_format($overview['uniqueVisitors'] ?? 0) }} unique visitors">{{ compactNumber($overview['uniqueVisitors'] ?? 0) }}</span>
-                    <div class="mt-auto pt-3">
-                        @include('livewire.traffic._sparkline', [
-                            'id' => $chartId.'-spark-visitors',
-                            'initial' => $this->uniquesSpark(),
-                            'colorVar' => '--chart-status-2xx',
-                            'event' => 'refreshChartData-'.$chartId.'-status',
-                            'key' => 'uniquesSpark',
-                        ])
-                    </div>
-                </div>
-                <div class="flex flex-col bg-[var(--coollabs-base)] px-4 py-3">
-                    <span class="text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">Bandwidth</span>
-                    <span class="mt-1 text-xl font-semibold text-black tabular-nums dark:text-fg">{{ formatBytes($this->bandwidthBytes()) }}</span>
-                    <div class="mt-auto pt-3">
-                        @include('livewire.traffic._sparkline', [
-                            'id' => $chartId.'-spark-bandwidth',
-                            'initial' => $this->bandwidthSpark(),
-                            'colorVar' => '--chart-spark-bandwidth',
-                            'event' => 'refreshChartData-'.$chartId.'-status',
-                            'key' => 'bandwidthSpark',
-                        ])
-                    </div>
-                </div>
-                <div class="flex flex-col bg-[var(--coollabs-base)] px-4 py-3">
-                    <span class="text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">Error rate</span>
-                    <span class="mt-1 text-xl font-semibold text-black tabular-nums dark:text-fg">{{ $this->errorRate() }}%</span>
-                    <div class="mt-auto pt-3">
-                        @include('livewire.traffic._sparkline', [
-                            'id' => $chartId.'-spark-errors',
-                            'initial' => $this->errorsSpark(),
-                            'colorVar' => '--chart-status-5xx',
-                            'event' => 'refreshChartData-'.$chartId.'-status',
-                            'key' => 'errorsSpark',
-                        ])
-                    </div>
-                </div>
-                <div class="col-span-2 flex flex-col bg-[var(--coollabs-base)] px-4 py-3 sm:col-span-1">
-                    <span class="flex items-center text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">
-                        p95 latency
-                        @if ($latencyApproximate)
-                            {!! $approxBadge('Highest p95 latency across servers or services; not a true merged percentile.') !!}
-                        @endif
-                    </span>
-                    <span class="mt-1 text-xl font-semibold text-black tabular-nums dark:text-fg">{{ formatLatency($overview['latencyP95'] ?? 0) }}</span>
-                    <div class="mt-auto pt-3">
-                        @include('livewire.traffic._sparkline', [
-                            'id' => $chartId.'-spark-latency',
-                            'initial' => $this->latencySpark(),
-                            'colorVar' => '--chart-status-4xx',
-                            'event' => 'refreshChartData-'.$chartId.'-status',
-                            'key' => 'latencySpark',
-                        ])
-                    </div>
-                </div>
-            </div>
-        </x-application.settings-section>
+        {{-- Traffic: the filters in the header, then the numbers and requests over time. --}}
+        <x-ui.section id="analytics-overview-section" title="Traffic"
+            info="Requests through the proxy, reported by Sentinel, for the chosen resource and time range.">
+            <x-slot:actions>
+                @if ($scopedServerUuid === null)
+                    <span class="contents" wire:key="analytics-server-filter"><x-ui.select id="serverUuid" live size="sm" aria-label="Server" :options="$serverListboxOptions" /></span>
+                @endif
+                {{-- Re-keyed on the server filter, so its options follow the server. --}}
+                <span class="contents" wire:key="app-filter-{{ $serverUuid }}"><x-ui.select id="appUuid" live size="sm" aria-label="Resource" :options="$appListboxOptions" /></span>
+                <x-ui.select id="range" size="sm" onChange="setRange" :onChangeArgs="[]" aria-label="Time range" :options="$rangeListboxOptions" />
+                <span class="mx-1 h-5 w-px bg-neutral-200 dark:bg-white/[0.08]" aria-hidden="true"></span>
+                <x-live-toggle :active="$live" storageKey="traffic-live" title="Turn live refresh on or off (updates every 60 seconds)" />
+            </x-slot:actions>
 
-        {{-- Requests over time (single area series). --}}
-        <x-application.settings-section id="analytics-requests-section" title="Requests" flush
-            helper="Total request volume over time for the selected range.">
-            @include('livewire.traffic._requests-chart')
-        </x-application.settings-section>
+            @if (! $overview)
+                <x-ui.empty size="sm" icon="analytics" title="No requests in this range"
+                    description="Numbers show here once the proxy has served requests. Choose a longer range or another resource." />
+            @else
+                @php
+                    $kpis = [
+                        ['Requests', 'analytics', compactNumber($overview['requests'] ?? 0), number_format($overview['requests'] ?? 0).' requests', 'requests', '--chart-status-3xx', 'requestsSpark', $this->requestsSpark(), null],
+                        ['Unique visitors', 'teams', compactNumber($overview['uniqueVisitors'] ?? 0), number_format($overview['uniqueVisitors'] ?? 0).' unique visitors', 'visitors', '--chart-status-2xx', 'uniquesSpark', $this->uniquesSpark(), $uniquesApproximate ? 'Summed across servers or services: a visitor seen on more than one can count twice.' : null],
+                        ['Bandwidth', 'download', formatBytes($this->bandwidthBytes()), null, 'bandwidth', '--chart-spark-bandwidth', 'bandwidthSpark', $this->bandwidthSpark(), null],
+                        ['Error rate', 'alert-triangle', $this->errorRate().'%', '4xx and 5xx answers', 'errors', '--chart-status-5xx', 'errorsSpark', $this->errorsSpark(), null],
+                        ['p95 latency', 'time-back', formatLatency($overview['latencyP95'] ?? 0), '95% of requests were faster', 'latency', '--chart-status-4xx', 'latencySpark', $this->latencySpark(), $latencyApproximate ? 'The highest p95 across servers or services, not a merged percentile.' : null],
+                    ];
+                @endphp
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-analytics-kpis>
+                    @foreach ($kpis as [$kpiLabel, $kpiIcon, $kpiValue, $kpiTitle, $kpiKey, $kpiColor, $kpiSparkKey, $kpiSpark, $kpiApprox])
+                        <div class="flex min-w-0 flex-col rounded-lg border border-neutral-200 px-4 pt-3 pb-2 dark:border-white/[0.07]" data-kpi="{{ $kpiKey }}">
+                            <span class="flex items-center gap-1.5 text-[12px] text-neutral-500 dark:text-fg-dim">
+                                <x-reicon :name="$kpiIcon" variant="duotone" class="size-4" />
+                                {{ $kpiLabel }}
+                                @if ($kpiApprox)<x-helper :helper="$kpiApprox" :label="'About '.$kpiLabel" />@endif
+                            </span>
+                            <span class="mt-1 text-xl font-semibold text-neutral-950 tabular-nums dark:text-fg" @if ($kpiTitle) title="{{ $kpiTitle }}" @endif>{{ $kpiValue }}</span>
+                            <div class="mt-auto pt-2">
+                                @include('livewire.traffic._sparkline', [
+                                    'id' => $chartId.'-spark-'.$kpiKey,
+                                    'initial' => $kpiSpark,
+                                    'colorVar' => $kpiColor,
+                                    'event' => 'refreshChartData-'.$chartId.'-status',
+                                    'key' => $kpiSparkKey,
+                                ])
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="mt-4">
+                    @include('livewire.traffic._requests-chart')
+                </div>
+            @endif
+        </x-ui.section>
 
-        {{-- Status codes: stacked bar of responses by status class. --}}
-        <x-application.settings-section id="analytics-status-codes-section" title="Status codes"
-            helper="Share of responses by HTTP status class for the selected range.">
-            @include('livewire.traffic._status-codes')
-        </x-application.settings-section>
+        @if ($overview)
+            @php
+                $ipModeEnum = \App\Enums\TrafficIpMode::tryFrom($ipMode) ?? \App\Enums\TrafficIpMode::Full;
+                $rowsOf = fn (string $dimension) => data_get($breakdowns, $dimension, []);
+                $countries = data_get($breakdowns, 'country', []);
+                // Fold raw values into one row per label (several device values read as Desktop; status codes by class).
+                $foldRows = function (iterable $rows, callable $labelOf) {
+                    $folded = [];
+                    foreach ($rows as $row) {
+                        $raw = (string) ($row['value'] ?? '');
+                        $key = $raw === '__other__' ? '__other__' : $labelOf($raw);
+                        $folded[$key]['value'] = $key;
+                        $folded[$key]['requests'] = ($folded[$key]['requests'] ?? 0) + (int) ($row['requests'] ?? 0);
+                        $folded[$key]['bytesOut'] = ($folded[$key]['bytesOut'] ?? 0) + (int) ($row['bytesOut'] ?? 0);
+                    }
 
-        {{-- Top applications + Top hosts side by side; Top paths spans full width below.
-             When filtered to one app, only Top paths applies. --}}
-        <div @class(['grid grid-cols-1 gap-6', 'lg:grid-cols-2' => $appUuid === ''])>
-            @if ($appUuid === '')
-                <x-application.settings-section id="analytics-hosts-section" title="Top hosts"
-                    helper="Served hostnames ranked by request volume." flush>
-                    @include('livewire.traffic._hosts-list', ['hosts' => $topHosts])
-                </x-application.settings-section>
+                    return collect($folded)->sortByDesc('requests')->values()->all();
+                };
+                $deviceRows = $foldRows($rowsOf('device'), fn ($raw) => deviceLabel($raw));
+                $statusClassRows = $foldRows($rowsOf('status'), fn ($raw) => match ($raw[0] ?? '') {
+                    '1' => '1xx informational', '2' => '2xx success', '3' => '3xx redirect', '4' => '4xx client error', '5' => '5xx server error',
+                    default => 'No response status',
+                });
+                // A tab shows only what has data; a tab without any data shows one empty state.
+                $tabs = [
+                    'pages' => ['Pages', ! empty($topHosts) || ! empty($topApps) || ! empty($topPaths)],
+                    'visitors' => ['Visitors', ! empty($countries) || ! empty($deviceRows) || collect(['browser', 'os', 'referer', 'ip'])->contains(fn ($d) => ! empty($rowsOf($d)))],
+                    'responses' => ['Responses', collect(['status', 'protocol', 'cache'])->contains(fn ($d) => ! empty($rowsOf($d)))],
+                    'bots' => ['Bots', collect(['agent', 'useragent'])->contains(fn ($d) => ! empty($rowsOf($d)))],
+                ];
+            @endphp
+            <div x-data="{ tab: localStorage.getItem('analytics-tab') || 'pages' }" x-init="$watch('tab', (value) => localStorage.setItem('analytics-tab', value))">
+            <x-ui.section id="analytics-details-section" title="Details"
+                info="Where the requests go, who sends them, how the proxy answers, and which bots come by.">
+                <x-slot:actions>
+                    <x-ui.segmented size="sm" aria-label="Details" x-model="tab" :value="'pages'"
+                        :options="collect($tabs)->map(fn ($tab, $key) => ['value' => $key, 'label' => $tab[0]])->values()->all()" />
+                </x-slot:actions>
 
-                <x-application.settings-section id="analytics-apps-section" title="Top applications"
-                    helper="Applications and services ranked by request volume. Open one for its analytics." flush>
+                @foreach ($tabs as $tabKey => [$tabLabel, $tabHasData])
+                    <div x-show="tab === '{{ $tabKey }}'" @if ($tabKey !== 'pages') x-cloak @endif data-analytics-tab="{{ $tabKey }}">
+                        @unless ($tabHasData)
+                            <x-ui.empty size="sm" icon="analytics" :title="'No '.strtolower($tabLabel).' data in this range'" description="Choose a longer range or another resource." />
+                        @endunless
+                    </div>
+                @endforeach
+
+                <div x-show="tab === 'pages'" class="grid gap-6" data-analytics-pages>
+                    @if ($appUuid === '' && (! empty($topHosts) || ! empty($topApps)))
+                        <div class="grid gap-6 lg:grid-cols-2">
+                            @if (! empty($topHosts))
+                                <div class="min-w-0">
+                                    <div class="mb-2 flex items-center gap-1.5"><h3 class="text-[13px]! leading-5! font-semibold! text-neutral-950 dark:text-fg">Hosts</h3><x-helper helper="Served hostnames ranked by requests." label="About hosts" /></div>
+                                    @include('livewire.traffic._hosts-list', ['hosts' => $topHosts])
+                                </div>
+                            @endif
+                            @if (! empty($topApps))
+                                <div class="min-w-0">
+                                    <div class="mb-2 flex items-center gap-1.5"><h3 class="text-[13px]! leading-5! font-semibold! text-neutral-950 dark:text-fg">Resources</h3><x-helper helper="Applications and services ranked by requests. Open one for its own analytics." label="About resources" /></div>
                     @if (empty($topApps))
-                        <x-empty size="sm" title="No application data"
-                            description="No per-application requests were recorded for the selected range."
-                            icon-name="unordered-list" />
-                    @else
-                        @php $maxAppRequests = max(1, (int) collect($topApps)->max('requests')); @endphp
-                        {{-- Keyed so the lazy-load morph does not reuse the placeholder skeleton nodes. --}}
-                        <div wire:key="analytics-apps-table" x-data="trafficTable()">
-                            <div class="flex items-center gap-3 px-4 py-2 text-[11px] font-medium text-neutral-500 dark:text-fg-dim">
-                                @include('livewire.traffic._sort-header', ['column' => 'name', 'label' => 'Application / service', 'text' => true, 'class' => 'min-w-0 flex-1'])
-                                <span class="hidden w-16 shrink-0 sm:inline" aria-hidden="true"></span>
-                                @include('livewire.traffic._sort-header', ['column' => 'requests', 'label' => 'Requests', 'class' => 'w-16 shrink-0'])
-                                @include('livewire.traffic._sort-header', ['column' => 'bytesOut', 'label' => 'Bandwidth', 'class' => 'hidden w-16 shrink-0 sm:inline-flex', 'title' => 'Total response data sent'])
-                                <span class="size-3.5 shrink-0" aria-hidden="true"></span>
-                            </div>
-                            <div class="flex flex-col">
-                            @foreach ($topApps as $row)
-                                @php
-                                    $appHref = $row['link'] ?? null;
-                                    $appWidth = min(100, round(($row['requests'] / $maxAppRequests) * 100, 1));
-                                @endphp
-                                <{{ $appHref ? 'a' : 'div' }} wire:key="analytics-app-{{ $row['uuid'] }}"
-                                    @if ($appHref) href="{{ $appHref }}" {{ wireNavigate() }} @endif
-                                    data-row="{{ json_encode(['name' => (string) $row['name'], 'requests' => (int) $row['requests'], 'bytesOut' => (int) $row['bandwidth']]) }}"
-                                    x-show="shown($el)"
-                                    class="flex min-h-11 items-center gap-3 border-t border-neutral-200 px-4 py-2 transition-colors hover:bg-neutral-50 dark:border-white/[0.07] dark:hover:bg-white/[0.03]">
-                                    <span class="flex min-w-0 flex-1 items-baseline gap-1.5">
-                                        <span class="truncate text-[12px] text-black dark:text-fg">{{ $row['name'] }}</span>
-                                        @if (! empty($row['isService']))
-                                            <span class="shrink-0 text-[10px] font-medium tracking-wide text-neutral-400 uppercase dark:text-fg-faint">Service</span>
-                                        @endif
-                                        @if (! empty($row['domain']))
-                                            <span class="hidden truncate text-[11px] text-neutral-400 sm:inline dark:text-fg-faint">{{ $row['domain'] }}</span>
-                                        @endif
-                                    </span>
-                                    <div class="hidden h-1 w-16 shrink-0 overflow-hidden rounded-full bg-neutral-100 sm:block dark:bg-white/[0.06]">
-                                        <div class="h-full rounded-full bg-[var(--chart-status-3xx)]" style="width: {{ $appWidth }}%;"></div>
-                                    </div>
-                                    <span class="w-16 shrink-0 text-right text-[12px] font-medium tabular-nums text-black dark:text-fg"
-                                        title="{{ number_format($row['requests']) }} requests">{{ compactNumber($row['requests']) }}</span>
-                                    <span class="hidden w-16 shrink-0 text-right text-[11px] tabular-nums text-neutral-400 sm:inline dark:text-fg-faint">{{ formatBytes($row['bandwidth']) }}</span>
-                                    @if ($appHref)
-                                        <svg class="size-3.5 shrink-0 text-neutral-300 dark:text-fg-faint" viewBox="0 0 24 24"
-                                            fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                                        </svg>
+                                        <x-empty size="sm" title="No application data"
+                                            description="No per-application requests were recorded for the selected range."
+                                            icon-name="unordered-list" />
                                     @else
-                                        <span class="size-3.5 shrink-0" aria-hidden="true"></span>
+                                        @php $maxAppRequests = max(1, (int) collect($topApps)->max('requests')); @endphp
+                                        {{-- Keyed so the lazy-load morph does not reuse the placeholder skeleton nodes. --}}
+                                        <x-ui.table label="Top applications" columns="minmax(9rem,1fr) 8rem 5.5rem" wire:key="analytics-apps-table" x-data="trafficTable()">
+<x-slot:head>
+<x-ui.table.th>@include('livewire.traffic._sort-header', ['column' => 'name', 'label' => 'Application / service', 'text' => true])</x-ui.table.th>
+<x-ui.table.th align="right">@include('livewire.traffic._sort-header', ['column' => 'requests', 'label' => 'Requests'])</x-ui.table.th>
+<x-ui.table.th align="right">@include('livewire.traffic._sort-header', ['column' => 'bytesOut', 'label' => 'Bandwidth', 'title' => 'Total response data sent'])</x-ui.table.th>
+</x-slot:head>
+@foreach ($topApps as $row)
+                                                @php
+                                                    $appHref = $row['link'] ?? null;
+                                                    $appWidth = min(100, round(($row['requests'] / $maxAppRequests) * 100, 1));
+                                                @endphp
+                                                <x-ui.table.row wire:key="analytics-app-{{ $row['uuid'] }}"
+                                                    :link="$appHref" link-label="Open {{ $row['name'] }}"
+                                                    data-row="{{ json_encode(['name' => (string) $row['name'], 'requests' => (int) $row['requests'], 'bytesOut' => (int) $row['bandwidth']]) }}"
+                                                    x-show="shown($el)">
+<x-ui.table.cell label="Name" class="flex min-w-0 items-center gap-2"><span class="flex min-w-0 flex-1 items-baseline gap-1.5">
+                                                        <span class="truncate text-[12px] text-black dark:text-fg">{{ $row['name'] }}</span>
+                                                        @if (! empty($row['isService']))
+                                                            <span class="shrink-0 text-[10px] font-medium tracking-wide text-neutral-400 uppercase dark:text-fg-faint">Service</span>
+                                                        @endif
+                                                        @if (! empty($row['domain']))
+                                                            <span class="hidden truncate text-[11px] text-neutral-400 sm:inline dark:text-fg-faint">{{ $row['domain'] }}</span>
+                                                        @endif
+                                                    </span></x-ui.table.cell>
+<x-ui.table.cell align="right" label="Requests" class="flex items-center justify-end gap-3"><div class="h-1 w-[4.5rem] shrink-0 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/[0.03]" title="Request volume relative to the busiest row in this list"><div class="h-full rounded-full bg-[var(--chart-status-3xx)]" style="width: {{ $appWidth }}%;"></div></div><span class="min-w-[2.75rem] text-right text-[12px] font-medium tabular-nums text-black dark:text-fg" title="{{ number_format($row['requests']) }} requests">{{ compactNumber($row['requests']) }}</span></x-ui.table.cell>
+<x-ui.table.cell align="right" label="Bandwidth" class="text-[11px] tabular-nums text-neutral-400 dark:text-fg-faint">{{ formatBytes($row['bandwidth']) }}</x-ui.table.cell>
+</x-ui.table.row>
+                                            @endforeach
+<x-slot:footer>
+@include('livewire.traffic._pager')
+</x-slot:footer>
+</x-ui.table>
                                     @endif
-                                </{{ $appHref ? 'a' : 'div' }}>
-                            @endforeach
-                            </div>
-                            @include('livewire.traffic._pager')
+                                </div>
+                            @endif
                         </div>
                     @endif
-                </x-application.settings-section>
-            @endif
-        </div>
+                    @if (! empty($topPaths))
+                        <div class="min-w-0">
+                            <div class="mb-2 flex items-center gap-1.5"><h3 class="text-[13px]! leading-5! font-semibold! text-neutral-950 dark:text-fg">Paths</h3><x-helper helper="The most requested paths." label="About paths" /></div>
+                            @include('livewire.traffic._paths-list', ['paths' => $topPaths])
+                        </div>
+                    @endif
+                </div>
 
-        {{-- Top paths (full width). --}}
-        <x-application.settings-section id="analytics-paths-section" title="Top paths"
-            helper="Most requested paths for the selected range." flush>
-            @include('livewire.traffic._paths-list', ['paths' => $topPaths])
-        </x-application.settings-section>
+                <div x-show="tab === 'visitors'" x-cloak class="grid gap-6" data-analytics-visitors>
+                    @if (! empty($countries))
+                        @include('livewire.traffic._geo', [
+                            'countries' => $countries,
+                            'cities' => trafficCityRows(data_get($breakdowns, 'city', [])),
+                            'attribution' => $attribution,
+                        ])
+                    @endif
+                    <div class="grid gap-6 lg:grid-cols-2">
+                        @include('livewire.traffic._breakdown-block', ['dimension' => 'devices', 'label' => 'Devices', 'rows' => $deviceRows, 'helper' => 'Requests by device type.'])
+                        @include('livewire.traffic._breakdown-block', ['dimension' => 'browser', 'label' => 'Browsers', 'rows' => $rowsOf('browser'), 'helper' => 'Browsers by requests.'])
+                        @include('livewire.traffic._breakdown-block', ['dimension' => 'os', 'label' => 'Operating systems', 'rows' => $rowsOf('os'), 'helper' => 'Operating systems by requests.'])
+                        @include('livewire.traffic._breakdown-block', ['dimension' => 'referer', 'label' => 'Referrers', 'rows' => $rowsOf('referer'), 'helper' => 'The sites that sent visitors, by requests.'])
+                        @if ($ipModeEnum !== \App\Enums\TrafficIpMode::Off)
+                            @include('livewire.traffic._breakdown-block', ['dimension' => 'ip', 'label' => $ipModeEnum->breakdownLabel(), 'rows' => $rowsOf('ip'), 'helper' => $ipModeEnum->breakdownHelper()])
+                        @endif
+                    </div>
+                </div>
 
-        {{-- Locations (countries and cities) --}}
-        @include('livewire.traffic._geo', [
-            'countries' => data_get($breakdowns, 'country', []),
-            'cities' => trafficCityRows(data_get($breakdowns, 'city', [])),
-            'attribution' => $attribution,
-        ])
+                <div x-show="tab === 'responses'" x-cloak class="grid gap-6" data-analytics-responses>
+                    <div class="grid gap-6 lg:grid-cols-2">
+                        @include('livewire.traffic._breakdown-block', ['dimension' => 'status-class', 'label' => 'Status classes', 'rows' => $statusClassRows, 'helper' => 'Requests by status class: 2xx success, 3xx redirect, 4xx client error, 5xx server error.'])
+                        @include('livewire.traffic._breakdown-block', ['dimension' => 'status', 'label' => 'Status codes', 'rows' => $rowsOf('status'), 'helper' => 'The most frequent status codes.'])
+                        @include('livewire.traffic._breakdown-block', ['dimension' => 'protocol', 'label' => 'HTTP versions', 'rows' => $rowsOf('protocol'), 'helper' => 'Requests by HTTP version.'])
+                        @include('livewire.traffic._breakdown-block', ['dimension' => 'cache', 'label' => 'Cache', 'rows' => $rowsOf('cache'), 'helper' => 'Cache outcome (hit, miss, bypass) by requests.'])
+                    </div>
+                </div>
 
-        {{-- Requests by device type (donut) + HTTP versions / cache / status. --}}
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <x-application.settings-section id="analytics-device-section" title="Requests by device type"
-                helper="Share of requests by client device class for the selected range.">
-                @php $deviceChart = $this->deviceChartData(); @endphp
-                @include('livewire.traffic._device-chart', [
-                    'labels' => $deviceChart['labels'],
-                    'series' => $deviceChart['series'],
-                ])
-            </x-application.settings-section>
-
-            @include('livewire.traffic._breakdown-section', [
-                'dimension' => 'protocol',
-                'label' => 'Top HTTP versions',
-                'rows' => data_get($breakdowns, 'protocol', []),
-                'helper' => 'Request volume by negotiated HTTP protocol version.',
-            ])
-        </div>
-
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            @include('livewire.traffic._breakdown-section', [
-                'dimension' => 'cache',
-                'label' => 'Top cache statuses',
-                'rows' => data_get($breakdowns, 'cache', []),
-                'helper' => 'Reverse-proxy cache outcome (hit, miss, bypass, …) by request count.',
-            ])
-            @include('livewire.traffic._breakdown-section', [
-                'dimension' => 'status',
-                'label' => 'Top status codes',
-                'rows' => data_get($breakdowns, 'status', []),
-                'helper' => 'Most frequent HTTP response status codes for the selected range.',
-            ])
-        </div>
-
-        {{-- Referrers / browsers / OS / AI agents / IPs, two per row. --}}
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            @foreach ($dimensionLabels as $dimension => $label)
-                @include('livewire.traffic._breakdown-section', [
-                    'dimension' => $dimension,
-                    'label' => $label,
-                    'rows' => data_get($breakdowns, $dimension, []),
-                ])
-            @endforeach
-            @include('livewire.traffic._breakdown-section', [
-                'dimension' => 'agent',
-                'label' => 'AI agents & bots',
-                'rows' => data_get($breakdowns, 'agent', []),
-                'helper' => 'Bot and AI-crawler traffic (GPTBot, ClaudeBot, Googlebot, …) by request count.',
-            ])
-            @php($ipModeEnum = \App\Enums\TrafficIpMode::tryFrom($ipMode) ?? \App\Enums\TrafficIpMode::Full)
-            @if ($ipModeEnum !== \App\Enums\TrafficIpMode::Off)
-                @include('livewire.traffic._breakdown-section', [
-                    'dimension' => 'ip',
-                    'label' => $ipModeEnum->breakdownLabel(),
-                    'rows' => data_get($breakdowns, 'ip', []),
-                    'helper' => $ipModeEnum->breakdownHelper(),
-                ])
-            @endif
-        </div>
-
-        {{-- User agents (full width — raw UA strings are long). --}}
-        @include('livewire.traffic._breakdown-section', [
-            'dimension' => 'useragent',
-            'label' => 'Top user agents',
-            'rows' => data_get($breakdowns, 'useragent', []),
-            'helper' => 'Most frequent raw User-Agent strings for the selected range.',
-        ])
+                <div x-show="tab === 'bots'" x-cloak class="grid gap-6" data-analytics-bots>
+                    @include('livewire.traffic._breakdown-block', ['dimension' => 'agent', 'label' => 'AI agents and bots', 'rows' => $rowsOf('agent'), 'helper' => 'Bots and AI crawlers (GPTBot, ClaudeBot, Googlebot) by requests.'])
+                    @include('livewire.traffic._breakdown-block', ['dimension' => 'useragent', 'label' => 'User agents', 'rows' => $rowsOf('useragent'), 'helper' => 'The most frequent User-Agent strings.'])
+                </div>
+            </x-ui.section>
+            </div>
+        @endif
     @endif
 </div>

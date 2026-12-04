@@ -1,0 +1,15 @@
+/* ---------------------------------------------------------------- Application → Webhooks
+   (livewire/project/shared/webhooks): one card per Git source, a head and two rows. */
+.wh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 900px) { .wh-grid { grid-template-columns: minmax(0, 1fr); } }
+.wh-card { min-width: 0; overflow: hidden; border-radius: 0.75rem; background: light-dark(#fff, rgb(255 255 255 / 0.02)); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
+.wh-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.875rem 1rem; border-bottom: 1px solid light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.07)); background: light-dark(#fafafa, rgb(255 255 255 / 0.015)); }
+.wh-logo { flex: none; width: 2.25rem; height: 2.25rem; }
+.wh-name { color: light-dark(#0a0a0a, #ededed); font-size: 14px; font-weight: 600; line-height: 1.25rem; }
+.wh-line { overflow: hidden; color: light-dark(#737373, #8b8b8b); font-size: 12.5px; line-height: 1.125rem; text-overflow: ellipsis; white-space: nowrap; }
+.wh-row { display: flex; align-items: center; gap: 0.75rem; min-height: 3.25rem; padding: 0.5rem 1rem; }
+.wh-row + .wh-row { border-top: 1px dashed color-mix(in srgb, var(--ui-fg-3, #a3a3a3) 30%, transparent); }
+.wh-label { flex: none; width: 3.25rem; color: light-dark(#525252, #a3a3a3); font-size: 13px; font-weight: 500; }
+.wh-hidden { color: light-dark(#737373, #8b8b8b); font-size: 13px; }
+.wh-method { flex: none; padding: 0.125rem 0.375rem; border-radius: 0.375rem; color: light-dark(#0f766e, #5eead4); background: light-dark(rgb(13 148 136 / 0.1), rgb(45 212 191 / 0.12)); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.wh-url { display: flex; align-items: center; gap: 0.75rem; }

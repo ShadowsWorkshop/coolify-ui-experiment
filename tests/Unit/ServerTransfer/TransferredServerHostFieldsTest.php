@@ -1,7 +1,6 @@
 <?php
 
-use App\Livewire\Server\CloudflareTunnel;
-use App\Livewire\Server\PrivateKey\Show as PrivateKeyShow;
+use App\Livewire\Server\Connection as PrivateKeyShow;
 use App\Livewire\Server\Show;
 use App\Models\CloudProviderToken;
 use App\Models\InstanceSettings;
@@ -111,11 +110,12 @@ test('the server page still saves a new host for a managed server', function () 
         ->and((int) $this->server->fresh()->port)->toBe(2222);
 });
 
-test('the private key page refuses a new key for an archive', function () {
+test('the Connection page refuses a new key for an archive', function () {
     $server = archiveServerForHostFields($this->server);
 
     Livewire::test(PrivateKeyShow::class, ['server_uuid' => $server->uuid])
-        ->call('setPrivateKey', $this->otherKey->id)
+        ->set('privateKeyId', $this->otherKey->id)
+        ->call('changePrivateKey')
         ->assertDispatched('error')
         ->assertNotDispatched('success');
 
@@ -243,8 +243,9 @@ test('the server page does not search or link a cloud server for an archive', fu
 test('the Cloudflare tunnel of an archive cannot be turned on', function () {
     $archive = archiveServerForHostFields($this->server);
 
-    Livewire::test(CloudflareTunnel::class, ['server_uuid' => $archive->uuid])
-        ->call('manualCloudflareConfig')
+    Livewire::test(PrivateKeyShow::class, ['server_uuid' => $archive->uuid])
+        ->call('setUpCloudflareTunnel', 'manual', 'ssh.example.com')
+        ->assertReturned(['status' => 'error'])
         ->assertDispatched('error');
 
     expect((bool) $archive->settings->fresh()->is_cloudflare_tunnel)->toBeFalse();

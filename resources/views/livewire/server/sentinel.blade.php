@@ -21,7 +21,7 @@
         <x-unsaved-bar action="submit"
             targets="sentinelCustomUrl,sentinelToken" />
 
-        <x-application.settings-section id="server-sentinel-overview-section" title="Sentinel"
+        <x-ui.section id="server-sentinel-overview-section" title="Sentinel"
             helper="Monitor server and container health while collecting historical metrics.">
             <x-slot:actions>
                 <div class="flex items-center gap-2">
@@ -35,14 +35,14 @@
             </x-slot:actions>
 
             @if ($sentinelStatus === 'out_of_sync')
-                <x-callout type="warning" title="Sentinel is out of sync">
+                <x-ui.notice tone="warning" title="Sentinel is out of sync">
                     <div class="space-y-3">
                         <p>Sentinel has not reported within the expected interval. Check these items before syncing again:</p>
                         @if ($sentinelPushProblem = $server->sentinelPushProblem())
-                            <p><span class="font-medium">Last error:</span> <code class="break-all">{{ $sentinelPushProblem }}</code></p>
+                            <p><span class="font-medium">Last error:</span> <x-ui.code class="break-all">{{ $sentinelPushProblem }}</x-ui.code></p>
                         @endif
                         <ul class="list-disc space-y-1 pl-4">
-                            <li>Confirm that the <code>coolify-sentinel</code> container is running.</li>
+                            <li>Confirm that the <x-ui.code>coolify-sentinel</x-ui.code> container is running.</li>
                             <li>
                                 <a class="font-medium underline underline-offset-2"
                                     href="{{ route('server.sentinel.logs', ['server_uuid' => $server->uuid]) }}"
@@ -60,7 +60,7 @@
                                 @if (filled($sentinelCustomUrl))
                                     <p>
                                         From the remote server, test
-                                        <code class="break-all">curl -fsS {{ escapeshellarg(rtrim($sentinelCustomUrl, '/') . '/api/health') }}</code>.
+                                        <x-ui.code class="break-all">curl -fsS {{ escapeshellarg(rtrim($sentinelCustomUrl, '/') . '/api/health') }}</x-ui.code>.
                                     </p>
                                 @else
                                     <p>Set a reachable Coolify URL before syncing Sentinel.</p>
@@ -69,7 +69,7 @@
                             </div>
                         @endif
                     </div>
-                </x-callout>
+                </x-ui.notice>
             @elseif ($sentinelStatus === 'in_sync')
                 <p class="text-sm text-neutral-500 dark:text-fg-dim">
                     Sentinel is connected and reporting server health to this Coolify instance.
@@ -79,10 +79,10 @@
             @else
                 <p class="text-sm text-neutral-500 dark:text-fg-dim">Sentinel started and is waiting for its first authenticated report.</p>
             @endif
-        </x-application.settings-section>
+        </x-ui.section>
 
         @if ($server->isSentinelEnabled())
-            <x-application.settings-section id="server-sentinel-connection-section" title="Connection"
+            <x-ui.section id="server-sentinel-connection-section" title="Connection"
                 helper="Configure how Sentinel authenticates with and reports to Coolify.">
                 <x-slot:actions>
                     <div class="flex items-center gap-2">
@@ -106,10 +106,10 @@
                 </x-slot:actions>
                 <div class="flex flex-col gap-4">
                     @if ($this->isPushUrlInsecure())
-                        <x-callout type="warning" title="Sentinel reports over plain HTTP">
+                        <x-ui.notice tone="warning" title="Sentinel reports over plain HTTP">
                             Sentinel sends its token with every report. Over HTTP, the token and the server data are not
                             encrypted on the network. Set an HTTPS Coolify URL.
-                        </x-callout>
+                        </x-ui.notice>
                     @endif
                     <div class="grid gap-4 lg:grid-cols-2">
                         <x-forms.input canGate="update" :canResource="$server" id="sentinelCustomUrl"
@@ -120,10 +120,10 @@
                             helper="Authentication token used by Sentinel." />
                     </div>
                 </div>
-            </x-application.settings-section>
+            </x-ui.section>
 
             @if (isDev())
-                <x-application.settings-section id="server-sentinel-development-section"
+                <x-ui.section id="server-sentinel-development-section"
                     title="Development overrides"
                     helper="Local testing controls that are unavailable in production.">
                     <div class="grid gap-4 lg:grid-cols-2">
@@ -158,7 +158,7 @@
                             </div>
                         </div>
                     </div>
-                </x-application.settings-section>
+                </x-ui.section>
             @endif
         @endif
     </form>

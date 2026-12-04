@@ -20,11 +20,10 @@ $approxBadge = fn (string $tooltip) => '<span title="'.e($tooltip).'" class="ml-
             helper="Inspect traffic statistics reported by Sentinel.">
             @if ($analyticsServerUuid)
                 <x-slot:actions>
-                    <a class="button" href="{{ route('server.analytics', ['server_uuid' => $analyticsServerUuid]) }}"
-                        {{ wireNavigate() }}>
+                    <x-ui.button navigate href="{{ route('server.analytics', ['server_uuid' => $analyticsServerUuid]) }}">
                         Server analytics
                         <x-external-link />
-                    </a>
+                    </x-ui.button>
                 </x-slot:actions>
             @endif
             <x-empty size="sm" title="Traffic analytics is not enabled"
@@ -63,7 +62,7 @@ $approxBadge = fn (string $tooltip) => '<span title="'.e($tooltip).'" class="ml-
                     </div>
                 </x-slot:actions>
 
-                <div class="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-neutral-200 sm:grid-cols-3 lg:grid-cols-5 dark:bg-white/[0.07]">
+                <div class="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-neutral-200 sm:grid-cols-3 lg:grid-cols-5 dark:bg-white/[0.035]">
                     <div class="flex flex-col bg-[var(--coollabs-base)] px-4 py-3">
                         <span class="text-[11px] font-medium tracking-wide text-neutral-500 uppercase dark:text-fg-dim">Requests</span>
                         <span class="mt-1 text-xl font-semibold text-black tabular-nums dark:text-fg" title="{{ number_format($overview['requests'] ?? 0) }} requests">{{ compactNumber($overview['requests'] ?? 0) }}</span>
@@ -142,7 +141,7 @@ $approxBadge = fn (string $tooltip) => '<span title="'.e($tooltip).'" class="ml-
                 </div>
             </x-application.settings-section>
 
-            <x-application.settings-section id="analytics-requests-section" title="Requests" flush
+            <x-application.settings-section id="analytics-requests-section" title="Requests"
                 helper="Total request volume over time for the selected range.">
                 @include('livewire.traffic._requests-chart')
             </x-application.settings-section>
@@ -153,7 +152,7 @@ $approxBadge = fn (string $tooltip) => '<span title="'.e($tooltip).'" class="ml-
             </x-application.settings-section>
 
             <x-application.settings-section id="analytics-paths-section" title="Top paths"
-                helper="Most requested paths for the selected range." flush>
+                helper="Most requested paths for the selected range.">
                 @include('livewire.traffic._paths-list', ['paths' => $topPaths])
             </x-application.settings-section>
 

@@ -295,7 +295,7 @@ test('the SSH key of the previous instance is a manual step', function () {
 
     expect($item)->not->toBeNull()
         ->and($this->checklist->canCheck($item))->toBeFalse()
-        ->and($this->checklist->linkOf($item))->toBe(["/server/{$this->server->uuid}/private-key", 'Open private key']);
+        ->and($this->checklist->linkOf($item))->toBe(["/server/{$this->server->uuid}/connection", 'Open connection']);
 
     $this->checklist->markDone($this->server, 'previous_ssh_key:server');
     expect(finishTestItem($this->server, 'previous_ssh_key:server')['status'])->toBe('done');

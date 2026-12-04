@@ -26,7 +26,7 @@
         @endif
 
         <div
-            class="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-dim">
+            class="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-dim">
             Create the token in the
             <a :href="providerConsoleUrl"
                 target="_blank" class="font-medium text-coollabs hover:underline dark:text-brand-light">
@@ -46,8 +46,7 @@
         </div>
 
         <div class="flex justify-end border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-            <x-forms.button type="submit"
-                class="button-highlighted"
+            <x-forms.button type="submit" isHighlighted
                 wire:target="addToken">
                 Validate and add
             </x-forms.button>

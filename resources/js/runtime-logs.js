@@ -1,19 +1,31 @@
 import {
-    Virtualizer,
-    elementScroll,
-    measureElement,
-    observeElementOffset,
-    observeElementRect,
-} from '@tanstack/virtual-core';
+    LOG_LEVELS,
+    detectLogLevel,
+    logEntryOf,
+    logLevelLabel,
+    logRowView,
+    normalizeLogLevel,
+    readLogFormat,
+    renderLogRow,
+} from './log-format.js';
 
-// Alpine data provider for the runtime log viewer (x-data="runtimeLogs(...)").
-// Log lines stay in plain arrays outside Alpine's reactive state. Only the rows
-// in the viewport are rendered, so large logs do not freeze the browser tab.
+// Alpine data of the log viewer (x-ui.logs, x-data="logViewer(...)").
+// Log lines stay in plain arrays outside Alpine's reactive state. Only the rows of the
+// current page exist in the DOM, so large logs do not freeze the browser tab.
 
 export const MAX_CLIENT_LOG_LINES = 50000;
 export const STREAM_INTERVAL_MS = 2000;
-const ESTIMATED_ROW_HEIGHT = 30;
-const ESTIMATED_TEXT_ROW_HEIGHT = 20;
+export const DEFAULT_LOG_RANGE = '15m';
+export const DEFAULT_LOG_SORT = 'when-desc';
+const DEFAULT_LOG_LINES = 100;
+const MAX_LOG_LINES = 50000;
+export const DEFAULT_PAGE_SIZE = 25;
+
+const FORMAT_KEY = 'coolify-log-format';
+const WRAP_KEY = 'coolify-log-wrap';
+const COLOR_KEY = 'coolify-color-logs';
+const FILTERS_KEY = 'coolify-log-filters';
+const ONLY_MATCHES_KEY = 'coolify-log-only-matches';
 
 const TIMESTAMP_PATTERN = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z) (.*)$/s;
 const SOURCE_PREFIX = /^([^\t]+)\t(.*)$/s;
@@ -27,50 +39,34 @@ function sourceColor(label) {
     return SOURCE_COLORS[hash % SOURCE_COLORS.length];
 }
 
-export function formatLogDetails(content) {
-    const trimmed = String(content ?? '').trim();
-    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return content;
+function readStorage(key) {
     try {
-        return JSON.stringify(JSON.parse(trimmed), null, 2);
+        return localStorage.getItem(key);
     } catch {
-        return content;
+        return null;
     }
 }
 
-/**
- * A row can expand only when the detail shows more than the row: the row cut
- * the text off, or the text is JSON that the detail formats.
- */
-export function isExpandableLog(content, truncated) {
-    return truncated || formatLogDetails(content) !== content;
+function writeStorage(key, value) {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        // Private windows can refuse storage. The choice then lasts until the page closes.
+    }
 }
 
-const LEVEL_FIELD = /\b(?:level|lvl|severity|loglevel)"?\s*[=:]\s*"?([a-z]+)\b/;
-// A level word at the start of the line, after timestamps: `2026-10-30t16:35:49z info msg`, `[debug] msg`.
-const LEADING_LEVEL = /^(?:\S*\d\S*\s+){0,3}[[(<]?([a-z]+)[\])>:]?(?:\s|$)/;
-const LEVEL_NAMES = {
-    error: ['error', 'err', 'fatal', 'panic', 'critical', 'crit', 'alert', 'emerg', 'emergency'],
-    warning: ['warn', 'warning', 'wrn'],
-    debug: ['debug', 'dbg', 'trace', 'verbose'],
-    info: ['info', 'inf', 'information', 'notice'],
-};
-
-/**
- * Prefer the declared level (`level=debug`, `"level":"debug"`, a leading
- * `INFO`) over keywords, so `INFO ... 0 error events` or `level=debug err=EOF`
- * is not shown as an error.
- */
-export function getLogLevel(content) {
-    for (const pattern of [LEVEL_FIELD, LEADING_LEVEL]) {
-        const declared = content.match(pattern)?.[1];
-        for (const [level, names] of Object.entries(LEVEL_NAMES)) {
-            if (names.includes(declared)) return level;
-        }
-    }
-    if (/\b(error|err|failed|failure|exception|fatal|panic|critical)\b/.test(content)) return 'error';
-    if (/\b(warn|warning|wrn|caution)\b/.test(content)) return 'warning';
-    if (/\b(debug|dbg|trace|verbose)\b/.test(content)) return 'debug';
-    return 'info';
+function createLine({ id, ts = '', time = '', text, source = '', level = null }) {
+    const lower = `${source}\n${text}`.toLowerCase();
+    return Object.freeze({
+        id,
+        ts,
+        time,
+        text,
+        source,
+        sourceColor: source ? sourceColor(source) : '',
+        lower,
+        level: level ?? detectLogLevel(text, text.toLowerCase()),
+    });
 }
 
 /**
@@ -85,20 +81,35 @@ export function parseLogLines(output, nextId) {
         const source = sourced ? sourced[1] : '';
         const body = sourced ? sourced[2] : rawLine;
         const match = body.match(TIMESTAMP_PATTERN);
-        const ts = match ? match[1] : '';
-        const text = match ? match[2] : body;
-        const lower = `${source}\n${text}`.toLowerCase();
-        lines.push(Object.freeze({
+        lines.push(createLine({
             id: nextId(),
-            ts,
-            text,
+            ts: match ? match[1] : '',
+            text: match ? match[2] : body,
             source,
-            sourceColor: source ? sourceColor(source) : '',
-            lower,
-            level: getLogLevel(text.toLowerCase()),
         }));
     }
     return lines;
+}
+
+/** Lines given by the page: strings, or objects with `text`, `time` and `level`. */
+export function staticLogLines(items) {
+    return (Array.isArray(items) ? items : []).map((item, index) => {
+        const value = item !== null && typeof item === 'object' ? item : { text: item };
+        return createLine({
+            id: index + 1,
+            time: String(value.time ?? ''),
+            text: String(value.text ?? ''),
+            level: normalizeLogLevel(value.level),
+        });
+    });
+}
+
+function readStaticLines(element) {
+    try {
+        return staticLogLines(JSON.parse(element.dataset.logLines ?? '[]'));
+    } catch {
+        return [];
+    }
 }
 
 /**
@@ -189,28 +200,22 @@ export function readLogFilters(saved) {
     return filters;
 }
 
-export function filterLogLines(lines, filters, query) {
-    const needle = query.trim().toLowerCase();
-    return lines.filter((line) => filters[line.level] !== false && (!needle || line.lower.includes(needle)));
+export function filterLogLines(lines, filters, query, { source = '', onlyMatches = true } = {}) {
+    const needle = onlyMatches ? query.trim().toLowerCase() : '';
+    return lines.filter((line) => filters[line.level] !== false
+        && (!source || line.source === source)
+        && (!needle || line.lower.includes(needle)));
 }
 
-/** Split text into plain and matching parts. The view renders each part with x-text. */
-export function highlightSegments(text, query) {
+/** Positions of the lines that contain the search text, from `start` on. */
+export function matchingLineIndexes(lines, query, start = 0) {
     const needle = query.trim().toLowerCase();
-    if (!needle) return [{ text, match: false }];
-
-    const segments = [];
-    const lowerText = text.toLowerCase();
-    let lastIndex = 0;
-    let index = lowerText.indexOf(needle);
-    while (index !== -1) {
-        if (index > lastIndex) segments.push({ text: text.substring(lastIndex, index), match: false });
-        segments.push({ text: text.substring(index, index + needle.length), match: true });
-        lastIndex = index + needle.length;
-        index = lowerText.indexOf(needle, lastIndex);
+    const indexes = [];
+    if (!needle) return indexes;
+    for (let i = start; i < lines.length; i++) {
+        if (lines[i].lower.includes(needle)) indexes.push(i);
     }
-    if (lastIndex < text.length) segments.push({ text: text.substring(lastIndex), match: false });
-    return segments;
+    return indexes;
 }
 
 /** Format a Docker UTC timestamp like the server-side log viewer: 2025-Dec-04 11:48:39. */
@@ -246,423 +251,596 @@ function downloadText(content, filename) {
     URL.revokeObjectURL(url);
 }
 
-export function prefersTextView(stored) {
-    return stored !== 'false';
+function fileTimestamp() {
+    return new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
 }
 
-export function initializeRuntimeLogsComponent() {
-    window.Alpine.data('runtimeLogs', (config = {}) => {
-        let lines = [];
-        let filtered = [];
-        let lineId = 0;
-        let virtualizer = null;
-        let cleanupVirtualizer = null;
-        let layoutObserver = null;
-        let streamTimer = null;
-        const nextId = () => ++lineId;
-        const formatTimestamp = createTimestampFormatter(config.timezone);
+function notify(type, message) {
+    window.Livewire?.dispatch(type, [message]);
+}
 
-        return {
-            collapsible: config.collapsible ?? true,
-            expanded: config.expanded ?? false,
-            containerName: config.containerName ?? 'logs',
-            findShortcutLabel: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘F' : 'Ctrl+F',
-            logsLoaded: false,
-            allLines: false,
-            loadingAll: false,
-            loadingLines: false,
-            loading: false,
-            fullscreen: false,
-            alwaysScroll: false,
-            followManuallyDisabled: false,
-            isScrolling: false,
-            lastTouchY: 0,
-            scrollDebounce: null,
-            destroyed: false,
-            colorLogs: localStorage.getItem('coolify-color-logs') === 'true',
-            textView: prefersTextView(localStorage.getItem('coolify-log-text-view')),
-            logFilters: readLogFilters(localStorage.getItem('coolify-log-filters')),
-            searchQuery: '',
-            appliedQuery: '',
-            matchCount: 0,
-            lineCount: 0,
-            expandedLogs: {},
-            virtualRows: [],
-            totalSize: 0,
-            scrollMargin: 0,
-            multipleSources: false,
+/** Sort for the screen. `lines` are in log order, oldest first, and stay untouched. */
+export function sortLogLines(lines, sort = DEFAULT_LOG_SORT) {
+    const [column, direction] = String(sort).split('-');
+    const newestFirst = lines.slice().reverse();
+    if (column === 'level') {
+        const sign = direction === 'desc' ? -1 : 1;
+        return newestFirst.sort((left, right) => sign * (LOG_LEVELS.indexOf(left.level) - LOG_LEVELS.indexOf(right.level)));
+    }
+    if (column === 'message') {
+        const sign = direction === 'desc' ? -1 : 1;
+        return newestFirst
+            .map((line) => ({ line, key: logEntryOf(line).message.toLowerCase() }))
+            .sort((left, right) => sign * (left.key < right.key ? -1 : left.key > right.key ? 1 : 0))
+            .map(({ line }) => line);
+    }
+    return direction === 'asc' ? lines.slice() : newestFirst;
+}
 
-            init() {
+/**
+ * The rows of one page. `held`: lines that arrived above a reader on a later page. They shift the
+ * page down, so the rows on screen stay the same.
+ */
+export function logPageWindow({ total, page, perPage, held = 0 }) {
+    const pageable = Math.max(0, total - held);
+    const totalPages = Math.max(1, Math.ceil(pageable / perPage));
+    const current = Math.min(Math.max(1, page), totalPages);
+    const offset = current === 1 ? 0 : held;
+    const start = Math.min(total, (current - 1) * perPage + offset);
+    const end = Math.min(total, start + perPage);
+    return { page: current, totalPages, start, end };
+}
+
+/** The page that shows the row at `index`. A row above the held part is on the first page. */
+export function logPageOfIndex(index, perPage, held = 0) {
+    if (index < perPage) return { page: 1, held: 0 };
+    if (index < held + perPage) return { page: 1, held: 0 };
+    return { page: Math.floor((index - held) / perPage) + 1, held };
+}
+
+/** The length of a time range key such as 15m, 6h or 7d, in milliseconds. */
+export function logRangeMs(range) {
+    const match = /^(\d+)([mhd])$/.exec(String(range));
+    return match ? Number(match[1]) * { m: 60000, h: 3600000, d: 86400000 }[match[2]] : null;
+}
+
+/** Remove the lines that are older than the time range. Lines are in log order. */
+export function dropLinesBefore(lines, cutoff) {
+    let first = 0;
+    while (first < lines.length) {
+        const time = lines[first].ts ? Date.parse(`${lines[first].ts.slice(0, 19)}Z`) : NaN;
+        if (Number.isNaN(time) || time >= cutoff) break;
+        first++;
+    }
+    return first === 0 ? lines : lines.slice(first);
+}
+
+export function createLogViewer(config = {}) {
+    const live = Boolean(config.live);
+    let root = null;
+    let lines = [];
+    let filtered = [];
+    let sorted = [];
+    let matches = [];
+    let held = 0;
+    let lineId = 0;
+    let linesObserver = null;
+    let streamTimer = null;
+    let loadGeneration = 0;
+    const refs = {};
+    // Most parts sit inside the table's own Alpine scope, where $refs of this component cannot see them.
+    const ref = (name) => {
+        if (!refs[name]?.isConnected) refs[name] = root?.querySelector?.(`[data-log-ref="${name}"]`) ?? null;
+        return refs[name];
+    };
+    // The field can be teleported into a section header, and a hidden copy stays in the toolbar.
+    const searchInput = () => [...document.querySelectorAll(`[data-log-search-input="${config.viewerId}"]`)]
+        .find((input) => input.getClientRects().length > 0) ?? null;
+    const nextId = () => ++lineId;
+    const formatTimestamp = createTimestampFormatter(config.timezone);
+    const savedWrap = live ? readStorage(WRAP_KEY) : null;
+
+    return {
+        live,
+        levels: LOG_LEVELS,
+        collapsible: config.collapsible ?? false,
+        expanded: config.expanded ?? true,
+        containerName: config.containerName ?? 'logs',
+        findShortcut: /Mac|iPhone|iPad/.test(navigator.platform) ? 'Meta+F' : 'Control+F',
+        format: readLogFormat(readStorage(FORMAT_KEY)),
+        wrap: savedWrap === null ? Boolean(config.wrap) : savedWrap === 'true',
+        colorLogs: readStorage(COLOR_KEY) === 'true',
+        onlyMatches: readStorage(ONLY_MATCHES_KEY) !== 'false',
+        logFilters: readLogFilters(readStorage(FILTERS_KEY)),
+        showTime: true,
+        range: DEFAULT_LOG_RANGE,
+        streaming: live,
+        fullscreen: false,
+        logsLoaded: false,
+        loading: false,
+        refreshing: false,
+        loadingAll: false,
+        downloadingAll: false,
+        allLines: false,
+        linesMode: 'limit',
+        linesInput: DEFAULT_LOG_LINES,
+        searchQuery: '',
+        appliedQuery: '',
+        sourceFilter: '',
+        sources: [],
+        levelCounts: { error: 0, warning: 0, info: 0, debug: 0 },
+        matchCount: 0,
+        matchCursor: -1,
+        activeMatchId: null,
+        lineCount: 0,
+        visibleCount: 0,
+        expandedLogs: {},
+        logSort: DEFAULT_LOG_SORT,
+        page: 1,
+        perPage: DEFAULT_PAGE_SIZE,
+        totalPages: 1,
+        pageStart: 0,
+        pageEnd: 0,
+        pageRows: [],
+        destroyed: false,
+
+        init() {
+            root = this.$el;
+            this.$watch('searchQuery', () => this.applyFilters(true));
+            this.$watch('logSort', () => this.applyFilters(true));
+            this.$watch('format', (format) => writeStorage(FORMAT_KEY, format));
+            this.$watch('range', () => this.applyRange());
+            this.$watch('page', () => this.syncRows());
+            this.$watch('perPage', () => {
+                held = 0;
+                this.syncRows();
+            });
+
+            if (live) {
+                this.showTime = this.$wire.showTimeStamps !== false;
                 this.allLines = Number(this.$wire.numberOfLines) === -1;
-                this.$watch('searchQuery', () => this.applyFilters());
-                this.$watch('loading', () => this.$nextTick(() => this.updateVirtualizer()));
-                this.$nextTick(() => this.mountVirtualizer());
+                this.linesMode = this.allLines ? 'all' : 'limit';
+                this.linesInput = this.allLines ? DEFAULT_LOG_LINES : (this.$wire.numberOfLines ?? DEFAULT_LOG_LINES);
+                this.$watch('linesMode', (mode) => {
+                    if (mode === 'all' && !this.allLines) this.showAllLogs();
+                    if (mode === 'limit' && this.allLines) this.applyLines();
+                });
                 streamTimer = setInterval(() => this.streamTick(), STREAM_INTERVAL_MS);
                 if (this.expanded) {
                     this.refresh();
                     this.logsLoaded = true;
                 }
-            },
+                return;
+            }
 
-            destroy() {
-                this.destroyed = true;
-                clearInterval(streamTimer);
-                clearTimeout(this.scrollDebounce);
-                layoutObserver?.disconnect();
-                cleanupVirtualizer?.();
-                virtualizer = null;
-            },
+            this.setStaticLines();
+            // Livewire updates this attribute when the page's lines change.
+            linesObserver = new MutationObserver(() => this.setStaticLines());
+            linesObserver.observe(root, { attributes: true, attributeFilter: ['data-log-lines'] });
+        },
 
-            mountVirtualizer() {
-                if (this.destroyed || virtualizer) return;
-                virtualizer = new Virtualizer({
-                    count: 0,
-                    getScrollElement: () => this.$refs.viewport ?? null,
-                    estimateSize: () => (this.textView ? ESTIMATED_TEXT_ROW_HEIGHT : ESTIMATED_ROW_HEIGHT),
-                    getItemKey: (index) => filtered[index]?.id ?? index,
-                    overscan: 12,
-                    // Follow mode keeps the newest line in view. Otherwise the first line stays at the top.
-                    anchorTo: 'start',
-                    observeElementRect,
-                    observeElementOffset,
-                    scrollToFn: elementScroll,
-                    // A row can be measured before its text is laid out. Caching that 0
-                    // collapses the top of the list and the first lines never come back.
-                    measureElement: (element, entry, instance) => {
-                        const size = measureElement(element, entry, instance);
-                        if (size > 0) return size;
-                        const index = instance.indexFromElement(element);
-                        const key = instance.options.getItemKey(index);
-                        return instance.itemSizeCache.get(key) ?? instance.options.estimateSize(index);
-                    },
-                    onChange: () => {
-                        // Measurement corrections can advance the internal offset while the
-                        // element is still at the top, which hides the first lines.
-                        this.pinScrollOffset();
-                        this.syncRows();
-                    },
-                });
-                cleanupVirtualizer = virtualizer._didMount();
-                virtualizer._willUpdate();
-                if (window.ResizeObserver) {
-                    layoutObserver = new ResizeObserver(() => {
-                        const margin = this.measureScrollMargin();
-                        if (margin !== this.scrollMargin) this.updateVirtualizer();
-                    });
-                    if (this.$refs.list) layoutObserver.observe(this.$refs.list);
-                    if (this.$refs.viewport) layoutObserver.observe(this.$refs.viewport);
-                }
-                this.updateVirtualizer();
-            },
+        destroy() {
+            this.destroyed = true;
+            clearInterval(streamTimer);
+            linesObserver?.disconnect();
+        },
 
-            measureScrollMargin() {
-                const list = this.$refs.list;
-                const viewport = this.$refs.viewport;
-                if (!list || !viewport || this.lineCount === 0) return 0;
-                const margin = list.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
-                return Number.isFinite(margin) ? Math.max(0, margin) : 0;
-            },
+        setStaticLines() {
+            lines = readStaticLines(root);
+            lineId = lines.length;
+            this.applyFilters();
+        },
 
-            // Keep the virtual offset on the real scroll position while the reader is at the top.
-            pinScrollOffset() {
-                const viewport = this.$refs.viewport;
-                if (!virtualizer || this.alwaysScroll || !viewport || viewport.scrollTop !== 0) return;
-                if (!virtualizer.scrollOffset && !virtualizer.scrollAdjustments) return;
-                virtualizer.scrollOffset = 0;
-                virtualizer.scrollAdjustments = 0;
-            },
+        /** Add a line to a viewer without a server source. */
+        appendLine(line) {
+            this.appendLines(staticLogLines([line]).map((record) => Object.freeze({ ...record, id: nextId() })));
+        },
 
-            updateVirtualizer() {
-                if (!virtualizer) return;
-                this.pinScrollOffset();
-                this.scrollMargin = this.measureScrollMargin();
-                virtualizer.setOptions({
-                    ...virtualizer.options,
-                    count: filtered.length,
-                    scrollMargin: this.scrollMargin,
-                    anchorTo: this.alwaysScroll ? 'end' : 'start',
-                    // A new function makes the virtualizer recalculate keys after every data change.
-                    getItemKey: (index) => filtered[index]?.id ?? index,
-                });
-                virtualizer._willUpdate();
-                this.syncRows();
-            },
+        get pageSummary() {
+            return `${this.visibleCount === 0 ? 0 : this.pageStart + 1}–${this.pageEnd} of ${this.visibleCount}`;
+        },
 
-            syncRows() {
-                if (!virtualizer) return;
-                this.virtualRows = virtualizer.getVirtualItems()
-                    .filter((item) => filtered[item.index])
-                    .map((item) => ({ key: item.key, index: item.index, start: item.start, line: filtered[item.index] }));
-                this.totalSize = virtualizer.getTotalSize();
-            },
+        get hasFilter() {
+            return this.levels.some((level) => !this.logFilters[level]);
+        },
 
-            measureRow(el, logLine = null) {
-                const line = el.querySelector('[data-log-line]');
-                const message = line?.querySelector('.runtime-log-message');
-                if (line && message && !this.textView) {
-                    const text = logLine?.text ?? message.textContent;
-                    line.toggleAttribute('data-expandable', isExpandableLog(text, message.scrollWidth > message.clientWidth));
-                }
-                virtualizer?.measureElement(el);
-            },
+        get levelSummary() {
+            const on = this.levels.filter((level) => this.logFilters[level]);
+            if (on.length === this.levels.length) return 'All levels';
+            if (on.length === 0) return 'No levels';
+            return on.length === 1 ? logLevelLabel(on[0]) : `${on.length} levels`;
+        },
 
-            async refresh() {
-                if (this.loading) return;
-                this.loading = true;
-                try {
-                    this.replaceLines(await this.$wire.getLogs());
-                } finally {
+        get matchLabel() {
+            if (!this.appliedQuery) return '';
+            if (this.matchCount === 0) return 'No matches';
+            return this.matchCursor >= 0 ? `${this.matchCursor + 1} of ${this.matchCount}` : `${this.matchCount} found`;
+        },
+
+        get multipleSources() {
+            return this.sources.length > 1;
+        },
+
+        get sourceSummary() {
+            return this.sourceFilter || 'All containers';
+        },
+
+        syncRows() {
+            const view = logPageWindow({ total: sorted.length, page: this.page, perPage: this.perPage, held });
+            if (view.page === 1) held = 0;
+            if (view.page !== this.page) this.page = view.page;
+            this.totalPages = view.totalPages;
+            this.pageStart = view.start;
+            this.pageEnd = view.end;
+            this.pageRows = sorted.slice(view.start, view.end).map((line, offset) => ({ key: line.id, index: view.start + offset, line }));
+        },
+
+        // Runs for every rendered row. A row is rebuilt only when what it shows has changed,
+        // so a stream update leaves the rows on screen alone.
+        paintRow(element, row) {
+            const line = row.line;
+            const expanded = this.format === 'coolify' && this.expandedLogs[line.id] === true;
+            const showTime = this.showTime && this.format !== 'plain';
+            const showSource = this.multipleSources && !this.sourceFilter;
+            const current = this.activeMatchId === line.id;
+            const signature = [line.id, this.format, this.appliedQuery, showTime, showSource, expanded].join('\u0001');
+
+            if (element.logRowSignature !== signature) {
+                element.logRowSignature = signature;
+                const hadFocus = element.contains(document.activeElement);
+                const rowElement = renderLogRow(element, logRowView(line, {
+                    format: this.format,
+                    showTime,
+                    showSource,
+                    formatTime: formatTimestamp,
+                    expanded,
+                }), this.appliedQuery, document, { row: ref('rowTemplate'), details: ref('detailsTemplate') });
+                if (hadFocus) rowElement.focus?.({ preventScroll: true });
+            }
+            element.toggleAttribute('data-current-match', current);
+        },
+
+        toggleExpanded() {
+            this.expanded = !this.expanded;
+            if (this.expanded && !this.logsLoaded) {
+                this.logsLoaded = true;
+                this.refresh();
+            }
+        },
+
+        // `force`: a newer request replaces one that is still running; the older answer is dropped.
+        async refresh(force = false) {
+            if (!live || (this.loading && !force)) return;
+            const generation = ++loadGeneration;
+            this.loading = true;
+            try {
+                const output = await this.$wire.getLogs();
+                if (generation === loadGeneration) this.replaceLines(output);
+            } finally {
+                if (generation === loadGeneration) this.loading = false;
+            }
+        },
+
+        // The Refresh button and every choice that needs other lines: the icon turns while they load.
+        async reload() {
+            this.refreshing = true;
+            try {
+                await this.refresh(true);
+            } finally {
+                this.refreshing = false;
+            }
+        },
+
+        applyRange() {
+            this.$wire.logRange = this.range;
+            this.page = 1;
+            held = 0;
+            return this.reload();
+        },
+
+        // Live keeps the chosen range up to date. Paused stops the updates and keeps the lines.
+        toggleLive() {
+            this.streaming = !this.streaming;
+            if (this.streaming) return this.streamTick();
+            loadGeneration++;
+            this.loading = false;
+            return undefined;
+        },
+
+        async applyLines() {
+            const value = Math.floor(Number(this.linesInput));
+            const lineTotal = value >= 1 ? Math.min(value, MAX_LOG_LINES) : DEFAULT_LOG_LINES;
+            this.linesInput = lineTotal;
+            this.allLines = false;
+            if (lineTotal === this.$wire.numberOfLines) return;
+            this.$wire.numberOfLines = lineTotal;
+            await this.reload();
+        },
+
+        async showAllLogs() {
+            const generation = ++loadGeneration;
+            this.loading = true;
+            this.loadingAll = true;
+            try {
+                const output = await this.$wire.showAllLogs();
+                if (generation !== loadGeneration) return;
+                this.replaceLines(output);
+                this.allLines = true;
+            } finally {
+                this.loadingAll = false;
+                if (generation === loadGeneration) {
                     this.loading = false;
+                    // The load failed: back to the limit.
+                    if (!this.allLines) this.linesMode = 'limit';
                 }
-            },
+            }
+        },
 
-            async refreshLines() {
-                if (this.loading) return;
-                this.loadingLines = true;
-                try {
-                    await this.refresh();
-                } finally {
-                    this.loadingLines = false;
+        sinceArgument() {
+            const bySource = {};
+            let last = null;
+            let sourced = false;
+            for (const line of lines) {
+                if (!line.ts) continue;
+                last = line.ts;
+                if (line.source) {
+                    sourced = true;
+                    bySource[line.source] = line.ts;
                 }
-            },
+            }
+            if (!sourced) return last;
+            return Object.keys(bySource).length > 0 ? bySource : null;
+        },
 
-            async showAllLogs() {
-                if (this.loading) return;
-                this.loading = true;
-                this.loadingAll = true;
-                try {
-                    this.replaceLines(await this.$wire.showAllLogs());
-                    this.allLines = true;
-                } finally {
-                    this.loading = false;
-                    this.loadingAll = false;
-                }
-            },
+        async streamTick() {
+            if (this.destroyed || this.loading || !this.expanded || document.hidden || !this.streaming) return;
+            const since = this.sinceArgument();
+            if (!since) {
+                await this.refresh();
+                return;
+            }
+            const generation = loadGeneration;
+            this.loading = true;
+            try {
+                const output = await this.$wire.getLogs(since);
+                if (this.destroyed || !this.streaming || generation !== loadGeneration) return;
+                this.appendLines(newLinesSince(lines, parseLogLines(output, nextId)));
+                this.dropExpiredLines();
+            } finally {
+                if (generation === loadGeneration) this.loading = false;
+            }
+        },
 
-            sinceArgument() {
-                const bySource = {};
-                let last = null;
-                let sourced = false;
-                for (const line of lines) {
-                    if (!line.ts) continue;
-                    last = line.ts;
-                    if (line.source) {
-                        sourced = true;
-                        bySource[line.source] = line.ts;
-                    }
-                }
-                if (!sourced) return last;
-                return Object.keys(bySource).length > 0 ? bySource : null;
-            },
+        dropExpiredLines() {
+            // Measured from the newest line: the browser clock can differ from the server clock.
+            const length = logRangeMs(this.range);
+            const newest = lastTimestamp(lines);
+            if (!length || !newest) return;
+            const kept = dropLinesBefore(lines, Date.parse(`${newest.slice(0, 19)}Z`) - length);
+            if (kept === lines) return;
+            lines = kept;
+            this.applyFilters();
+        },
 
-            async streamTick() {
-                if (this.destroyed || this.loading || !this.expanded || document.hidden || !this.$wire.streamLogs) return;
-                const since = this.sinceArgument();
-                if (!since) {
-                    await this.refresh();
-                    return;
-                }
-                this.loading = true;
-                try {
-                    const output = await this.$wire.getLogs(since);
-                    if (this.destroyed || !this.$wire.streamLogs) return;
-                    this.appendLines(newLinesSince(lines, parseLogLines(output, nextId)));
-                } finally {
-                    this.loading = false;
-                }
-            },
+        replaceLines(output) {
+            if (this.destroyed) return;
+            lines = parseLogLines(output, nextId);
+            this.expandedLogs = {};
+            held = 0;
+            this.applyFilters();
+        },
 
-            replaceLines(output) {
-                if (this.destroyed) return;
-                lines = parseLogLines(output, nextId);
-                this.expandedLogs = {};
+        filterOptions() {
+            return { source: this.sourceFilter, onlyMatches: this.onlyMatches };
+        },
+
+        countLines(added, reset = false) {
+            const counts = reset ? { error: 0, warning: 0, info: 0, debug: 0 } : { ...this.levelCounts };
+            const sources = new Set(reset ? [] : this.sources);
+            for (const line of added) {
+                counts[line.level] = (counts[line.level] ?? 0) + 1;
+                if (line.source) sources.add(line.source);
+            }
+            this.levelCounts = counts;
+            if (sources.size !== this.sources.length) this.sources = [...sources].sort();
+            if (this.sourceFilter && !sources.has(this.sourceFilter)) this.sourceFilter = '';
+        },
+
+        // New lines are filtered on their own. On a later page they do not move the rows on screen.
+        appendLines(newLines) {
+            if (newLines.length === 0) return;
+            lines = lines.concat(newLines);
+            if (lines.length > MAX_CLIENT_LOG_LINES) {
+                lines = lines.slice(lines.length - MAX_CLIENT_LOG_LINES);
                 this.applyFilters();
-            },
+                return;
+            }
 
-            appendLines(newLines) {
-                if (newLines.length === 0) return;
-                lines = lines.concat(newLines);
-                if (lines.length > MAX_CLIENT_LOG_LINES) {
-                    lines = lines.slice(lines.length - MAX_CLIENT_LOG_LINES);
-                }
-                this.applyFilters();
-            },
+            this.countLines(newLines);
+            const added = filterLogLines(newLines, this.logFilters, this.searchQuery, this.filterOptions());
+            for (const line of added) filtered.push(line);
+            if (this.page > 1 && this.logSort === DEFAULT_LOG_SORT) held += added.length;
+            this.orderLines();
+        },
 
-            applyFilters() {
-                filtered = filterLogLines(lines, this.logFilters, this.searchQuery);
-                this.appliedQuery = this.searchQuery.trim();
-                this.matchCount = this.appliedQuery ? filtered.length : 0;
-                this.lineCount = lines.length;
-                const sources = new Set(filtered.map((line) => line.source).filter(Boolean));
-                this.multipleSources = sources.size > 1;
-                // Wait for x-show to reveal the list so its offset can be measured.
-                this.$nextTick(() => {
-                    this.updateVirtualizer();
-                    if (this.alwaysScroll) this.scrollToBottom();
-                });
-            },
+        applyFilters(firstPage = false) {
+            this.countLines(lines, true);
+            filtered = filterLogLines(lines, this.logFilters, this.searchQuery, this.filterOptions());
+            this.appliedQuery = this.searchQuery.trim();
+            if (firstPage) {
+                this.page = 1;
+                held = 0;
+            }
+            this.orderLines();
+        },
 
-            visibleText(source = filtered) {
-                const withTime = this.$wire.showTimeStamps;
-                const showSource = new Set(source.map((line) => line.source).filter(Boolean)).size > 1;
-                return source
-                    .map((line) => {
-                        const body = withTime && line.ts ? `${formatTimestamp(line.ts)} ${line.text}` : line.text;
-                        return showSource && line.source ? `${line.source} | ${body}` : body;
-                    })
-                    .join('\n');
-            },
+        orderLines() {
+            sorted = sortLogLines(filtered, this.logSort);
+            matches = matchingLineIndexes(sorted, this.appliedQuery);
+            this.matchCursor = this.activeMatchId === null
+                ? -1
+                : matches.findIndex((index) => sorted[index].id === this.activeMatchId);
+            if (this.matchCursor === -1) this.activeMatchId = null;
+            this.lineCount = lines.length;
+            this.visibleCount = sorted.length;
+            this.matchCount = matches.length;
+            this.syncRows();
+        },
 
-            formatTimestamp(ts) {
-                return formatTimestamp(ts);
-            },
+        goToMatch(step) {
+            if (matches.length === 0) return;
+            const from = this.matchCursor === -1 && step < 0 ? 0 : this.matchCursor;
+            this.matchCursor = (from + step + matches.length) % matches.length;
+            const index = matches[this.matchCursor];
+            this.activeMatchId = sorted[index].id;
+            const target = logPageOfIndex(index, this.perPage, held);
+            held = target.held;
+            this.page = target.page;
+            this.syncRows();
+            this.$nextTick(() => ref('list')?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: 'nearest' }));
+        },
 
-            highlight(text) {
-                return highlightSegments(text, this.appliedQuery);
-            },
+        visibleText(source = filtered) {
+            const showSource = new Set(source.map((line) => line.source).filter(Boolean)).size > 1;
+            return source
+                .map((line) => {
+                    const time = line.ts ? formatTimestamp(line.ts) : line.time;
+                    const body = this.showTime && time ? `${time} ${line.text}` : line.text;
+                    return showSource && line.source ? `${line.source} | ${body}` : body;
+                })
+                .join('\n');
+        },
 
-            formatLogDetails(content) {
-                return formatLogDetails(content);
-            },
+        // A click anywhere on a row opens its details. Enter and Space click the row.
+        toggleRow(line, event) {
+            if (this.format !== 'coolify') return;
+            if (!event.target.closest?.('[data-log-line]') || window.getSelection()?.toString()) return;
+            this.expandedLogs[line.id] = !this.expandedLogs[line.id];
+        },
 
-            toggleLogDetails(id, event) {
-                if (this.textView) return;
-                if (window.getSelection()?.toString()) return;
-                if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
-                if (event.type === 'keydown') event.preventDefault();
-                if (!this.expandedLogs[id] && !event.currentTarget?.hasAttribute('data-expandable')) return;
-                this.expandedLogs[id] = !this.expandedLogs[id];
-            },
+        toggleLogFilter(level) {
+            this.logFilters[level] = !this.logFilters[level];
+            writeStorage(FILTERS_KEY, JSON.stringify(this.logFilters));
+            this.applyFilters(true);
+        },
 
-            isLogExpanded(id) {
-                return !this.textView && this.expandedLogs[id] === true;
-            },
+        setSourceFilter(source) {
+            this.sourceFilter = source;
+            this.applyFilters(true);
+        },
 
-            toggleLogFilter(level) {
-                this.logFilters[level] = !this.logFilters[level];
-                localStorage.setItem('coolify-log-filters', JSON.stringify(this.logFilters));
-                this.applyFilters();
-            },
+        toggleOnlyMatches() {
+            this.onlyMatches = !this.onlyMatches;
+            writeStorage(ONLY_MATCHES_KEY, this.onlyMatches);
+            this.applyFilters(true);
+        },
 
-            toggleColorLogs() {
-                this.colorLogs = !this.colorLogs;
-                localStorage.setItem('coolify-color-logs', this.colorLogs);
-            },
+        toggleColorLogs() {
+            this.colorLogs = !this.colorLogs;
+            writeStorage(COLOR_KEY, this.colorLogs);
+        },
 
-            // Plain text lines without columns, row borders, or expandable details.
-            toggleTextView() {
-                this.textView = !this.textView;
-                localStorage.setItem('coolify-log-text-view', this.textView);
-                this.$nextTick(() => {
-                    virtualizer?.measure();
-                    this.$refs.list?.querySelectorAll('.runtime-log-virtual-row').forEach((el) => this.measureRow(el));
-                    this.updateVirtualizer();
-                    if (this.alwaysScroll) this.scrollToBottom();
-                });
-            },
+        toggleWrap() {
+            this.wrap = !this.wrap;
+            if (live) writeStorage(WRAP_KEY, this.wrap);
+        },
 
-            // The browser holds unredacted lines, so fetch the redacted copy from the server
-            // and apply the same level and search filters before downloading it.
-            async downloadLogs() {
+        async toggleTimestamps() {
+            if (live) {
+                await this.$wire.toggleTimestamps();
+                this.showTime = this.$wire.showTimeStamps !== false;
+            } else {
+                this.showTime = !this.showTime;
+            }
+        },
+
+        // The menu handles arrow keys and letters. In the number field they belong to the field.
+        keepFieldKeys(event) {
+            if (!['Escape', 'Tab'].includes(event.key)) event.stopPropagation();
+        },
+
+        // The browser holds unredacted lines, so copies and downloads of a live log come from the server.
+        // They keep the log order, whatever the sort on the screen.
+        copyLogs() {
+            if (!navigator.clipboard) {
+                notify('error', 'Clipboard is not available. Please use HTTPS or localhost.');
+                return;
+            }
+            const text = live
+                ? this.$wire.copyLogs().then((logs) => logs.replace(/^([^\t\n]+)\t/gm, '$1 | '))
+                : Promise.resolve(this.visibleText());
+            window.copyTextToClipboard(text)
+                .then(() => notify('success', 'Logs copied to clipboard.'))
+                .catch(() => notify('error', 'Failed to copy logs to clipboard.'));
+        },
+
+        // Applies the same level, container and search filters as the screen.
+        async downloadLogs() {
+            let exported = filtered;
+            if (live) {
                 let logs;
                 try {
                     logs = await this.$wire.copyLogs();
                 } catch {
-                    window.Livewire.dispatch('error', ['Failed to prepare logs for download.']);
+                    notify('error', 'Failed to prepare logs for download.');
                     return;
                 }
                 if (!logs) return;
                 let id = 0;
-                const exported = filterLogLines(parseLogLines(logs, () => ++id), this.logFilters, this.searchQuery);
-                const timestamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
-                downloadText(this.visibleText(exported) + '\n', `${this.containerName}-logs-${timestamp}.txt`);
-            },
+                exported = filterLogLines(parseLogLines(logs, () => ++id), this.logFilters, this.searchQuery, this.filterOptions());
+            }
+            downloadText(`${this.visibleText(exported)}\n`, `${this.containerName}-logs-${fileTimestamp()}.txt`);
+        },
 
-            makeFullscreen() {
-                this.fullscreen = !this.fullscreen;
-                if (this.fullscreen === false) {
-                    this.alwaysScroll = false;
-                }
-            },
+        async downloadAllLogs() {
+            if (this.downloadingAll) return;
+            this.downloadingAll = true;
+            try {
+                const logs = await this.$wire.downloadAllLogs();
+                if (!logs) return;
+                downloadText(logs, `${this.containerName}-all-logs-${fileTimestamp()}.txt`);
+                notify('success', 'Full log downloaded.');
+            } catch {
+                notify('error', 'Failed to download logs.');
+            } finally {
+                this.downloadingAll = false;
+            }
+        },
 
-            handleKeyDown(event) {
-                if (event.key === 'Escape' && this.fullscreen) {
-                    this.makeFullscreen();
-                }
-                if (isFindShortcut(event) && this.ownsFindShortcut()) {
-                    event.preventDefault();
-                    this.$refs.search.focus();
-                    this.$refs.search.select();
-                }
-            },
+        toggleFullscreen() {
+            this.fullscreen = !this.fullscreen;
+        },
 
-            // Focus inside this viewer wins. Otherwise, unless the user types in another
-            // field or works in another viewer, the fullscreen viewer or else the first
-            // open viewer takes it. A second Ctrl+F in the search field falls through
-            // to the browser find.
-            ownsFindShortcut() {
-                if (!this.expanded) return false;
-                const active = document.activeElement;
-                if (active === this.$refs.search) return false;
-                if (this.$root.contains(active)) return true;
-                if (active?.closest('[data-runtime-logs]')) return false;
-                if (active?.isContentEditable || active?.matches('input, textarea, select')) return false;
-                const target = document.querySelector('[data-runtime-logs="fullscreen"]')
-                    ?? document.querySelector('[data-runtime-logs="expanded"]');
-                return target === this.$root;
-            },
+        handleKeyDown(event) {
+            if (event.key === 'Escape' && this.fullscreen) {
+                this.toggleFullscreen();
+            }
+            if (isFindShortcut(event) && this.ownsFindShortcut()) {
+                event.preventDefault();
+                searchInput()?.focus();
+                searchInput()?.select();
+            }
+        },
 
-            scrollToBottom() {
-                if (this.destroyed || !virtualizer || filtered.length === 0) return;
-                this.isScrolling = true;
-                virtualizer.scrollToIndex(filtered.length - 1, { align: 'end' });
-                setTimeout(() => { this.isScrolling = false; }, 50);
-            },
+        // Focus inside this viewer wins. Otherwise, unless the user types in another
+        // field or works in another viewer, the fullscreen viewer or else the first
+        // open live viewer takes it. A second Ctrl+F in the search field falls through
+        // to the browser find.
+        ownsFindShortcut() {
+            if (!this.expanded) return false;
+            const active = document.activeElement;
+            if (active === searchInput()) return false;
+            if (root.contains(active) && active !== document.body) return true;
+            if (!live) return false;
+            if (active?.closest('[data-log-viewer]')) return false;
+            if (active?.isContentEditable || active?.matches('input, textarea, select')) return false;
+            const target = document.querySelector('[data-log-viewer="fullscreen"]')
+                ?? document.querySelector('[data-log-viewer="expanded"][data-live-source]');
+            return target === ref('logPanel');
+        },
+    };
+}
 
-            toggleScroll() {
-                this.alwaysScroll = !this.alwaysScroll;
-                this.followManuallyDisabled = !this.alwaysScroll;
-                this.updateVirtualizer();
-                if (this.alwaysScroll) this.scrollToBottom();
-            },
-
-            disableFollow() {
-                this.alwaysScroll = false;
-            },
-
-            handleWheel(event) {
-                if (this.alwaysScroll && event.deltaY < 0) this.disableFollow();
-            },
-
-            handleTouchStart(event) {
-                this.lastTouchY = event.touches[0].clientY;
-            },
-
-            handleTouchMove(event) {
-                if (!this.alwaysScroll) return;
-                const currentY = event.touches[0].clientY;
-                if (currentY > this.lastTouchY) this.disableFollow();
-                this.lastTouchY = currentY;
-            },
-
-            handleKeyScroll(event) {
-                if (this.alwaysScroll && ['ArrowUp', 'PageUp', 'Home'].includes(event.key)) this.disableFollow();
-            },
-
-            handleScroll(event) {
-                if (this.isScrolling || this.destroyed) return;
-                clearTimeout(this.scrollDebounce);
-                this.scrollDebounce = setTimeout(() => {
-                    if (this.destroyed) return;
-                    const el = event.target;
-                    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-                    const overflows = el.scrollHeight - el.clientHeight > 10;
-                    if (!this.alwaysScroll && !this.followManuallyDisabled && overflows && el.scrollTop > 0 && distanceFromBottom <= 10) {
-                        this.alwaysScroll = true;
-                        this.updateVirtualizer();
-                    }
-                }, 150);
-            },
-        };
-    });
+export function initializeRuntimeLogsComponent() {
+    window.Alpine.data('logViewer', createLogViewer);
 }

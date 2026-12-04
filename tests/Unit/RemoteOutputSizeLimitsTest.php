@@ -3,11 +3,11 @@
 use App\Actions\Proxy\GetProxyConfiguration;
 use App\Jobs\ScheduledTaskJob;
 use App\Livewire\Project\Shared\GetLogs;
-use App\Livewire\Server\Proxy\DynamicConfigurations;
 use App\Models\Application;
 use App\Models\PrivateKey;
 use App\Models\Server;
 use App\Models\User;
+use App\Support\ProxyConfigFiles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -29,39 +29,27 @@ function remoteOutputTestServer(): Server
     ]);
 }
 
-it('bounds dynamic proxy configuration files and their combined Livewire payload', function () {
+it('bounds the proxy configuration files: their count, the size of each and of all', function () {
     $server = Mockery::mock(remoteOutputTestServer())->makePartial();
     $server->shouldReceive('proxyPath')->andReturn('/data/proxy');
-    $this->actingAs(User::query()->latest('id')->firstOrFail());
-    $files = collect(range(1, 101))->map(fn (int $number) => sprintf('file%03d.yml', $number))->implode("\n");
+    $scripts = [];
+    Process::fake(function ($process) use (&$scripts) {
+        $scripts[] = remoteProcessScript($process);
+        // 25 files of the largest size: 6.25 MB, over the limit of all files together.
+        $file = base64_encode(str_repeat('x', ProxyConfigFiles::MAX_FILE_BYTES));
 
-    Process::fake(function ($process) use ($files) {
-        if (str_contains(remoteProcessScript($process), 'ls -1')) {
-            return Process::result(output: $files);
-        }
-
-        if (str_contains(remoteProcessScript($process), 'file001.yml')) {
-            return Process::result(output: str_repeat('x', DynamicConfigurations::MAX_CONFIGURATION_FILE_SIZE_BYTES + 1));
-        }
-
-        if (preg_match('/file00[2-6]\.yml/', remoteProcessScript($process))) {
-            return Process::result(output: str_repeat('x', DynamicConfigurations::MAX_CONFIGURATION_FILE_SIZE_BYTES));
-        }
-
-        return Process::result(output: 'x');
+        return Process::result(output: collect(range(1, 25))->map(fn (int $n) => "__COOLIFY_PROXY_CONFIG_FILE__ dynamic/f{$n}.yaml\n{$file}")->implode("\n"));
     });
 
-    $component = Mockery::mock(DynamicConfigurations::class)->makePartial();
-    $component->server = $server;
-    $component->shouldReceive('authorize')->once();
-    $component->shouldReceive('dispatch')->andReturnSelf();
-    $component->loadDynamicConfigurations();
+    $files = ProxyConfigFiles::read($server);
+    $script = collect($scripts)->first(fn (string $script) => str_contains($script, '__COOLIFY_PROXY_CONFIG_FILE__'));
 
-    expect($component->contents)->toHaveCount(5)
-        ->toHaveKeys(['file002|yml', 'file003|yml', 'file004|yml', 'file005|yml', 'file006|yml'])
-        ->not->toHaveKeys(['file001|yml', 'file007|yml', 'file101|yml']);
-    Process::assertNotRan(fn ($process) => str_contains(remoteProcessScript($process), 'file101.yml'));
+    expect($files)->toHaveCount(20)
+        ->and(array_sum(array_map('strlen', $files)))->toBeLessThanOrEqual(ProxyConfigFiles::MAX_TOTAL_BYTES)
+        ->and($script)->toContain('head -c '.ProxyConfigFiles::MAX_FILE_BYTES)
+        ->and($script)->toContain('-gt '.(ProxyConfigFiles::MAX_FILES + 1));
 });
+
 it('fails explicitly when a source fixture cannot be read', function () {
     remoteOutputSource('missing-source-fixture.php');
 })->throws(RuntimeException::class, 'Unable to read source fixture:');

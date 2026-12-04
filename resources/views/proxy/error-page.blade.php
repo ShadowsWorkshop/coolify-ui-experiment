@@ -1,8 +1,5 @@
-@extends('proxy.layout')
-
-@section('title', 'Site not available')
-
-@section('content')
+{{-- A component, not @extends: sections would stay from a page rendered earlier in the same request. --}}
+@component('proxy.layout', ['title' => 'Site not available'])
     <p class="status">503 Service Unavailable</p>
     <h1>This site is not available at the moment</h1>
     <p><span id="host">This site</span> cannot answer your request right now. Please try again later.</p>
@@ -15,4 +12,4 @@
         </ul>
         <a href="https://coolify.io/docs/troubleshoot/applications/no-available-server" rel="noopener noreferrer">Read the troubleshooting guide</a>
     </section>
-@endsection
+@endcomponent

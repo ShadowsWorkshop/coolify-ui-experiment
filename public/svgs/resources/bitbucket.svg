@@ -1,0 +1,5 @@
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="200" height="200" rx="55.2101" fill="#2684FF" fill-opacity="0.16"/>
+<defs><linearGradient id="bitbucket-fold" x1="22.03" y1="10.75" x2="12.4" y2="18.27" gradientUnits="userSpaceOnUse"><stop offset="0.18" stop-color="#0052CC"/><stop offset="1" stop-color="#2684FF"/></linearGradient></defs>
+<g transform="translate(42,42) scale(4.83)"><path d="M2.65 3A.65.65 0 0 0 2 3.77l2.73 16.5c.07.42.43.73.85.73h13.05c.31 0 .58-.23.63-.54L22 3.77A.65.65 0 0 0 21.35 3H2.65Zm11.4 11.88H9.94l-1.1-5.81h6.18l-.97 5.81Z" fill="#2684FF"/><path d="M21.17 9.07h-6.15l-1.03 6.01H9.94l-4.8 5.7s.23.2.55.2h13.05c.31 0 .58-.23.63-.54l1.8-11.37Z" fill="url(#bitbucket-fold)"/></g>
+</svg>

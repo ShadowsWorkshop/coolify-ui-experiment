@@ -29,6 +29,7 @@ function trafficTable({ per = 10, key = 'requests', dir = 'desc' } = {}) {
 
         init() {
             this.resort();
+            this.$watch('per', () => this.resort());
             observer = new MutationObserver(() => this.resort());
             observer.observe(this.$root, {
                 childList: true,

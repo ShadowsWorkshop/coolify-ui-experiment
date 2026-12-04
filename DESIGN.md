@@ -20,25 +20,33 @@ change.
 
 ## P1. The feel
 
-- **Compact and calm.** 13–14px UI text, 32px controls, small radii, short
+- **Compact and calm.** 13–14px UI text, 30px controls, small radii, short
   labels. The data is the hero, not the chrome.
-- **Layers, not boxes.** Depth comes from a few surface steps (canvas, card,
-  well, control), 1px borders, and very soft shadows. Never use thick borders or
-  heavy floating shadows.
-- **Card and well.** Content sits in an inset panel (the well) inside a soft
-  outer box with a small title row. In light mode the well is lighter than the
-  outer box. In dark mode a top-level card is a near-canvas outer box with a
-  lighter `#121212` well.
-- **Tactile buttons.** Buttons and navigation icon tiles have a 2px bottom
-  edge. They lift 1px on hover and press down on click.
+- **Islands, not boxes.** Depth comes from a few surface steps (backdrop,
+  island, control), faint 1px lines, and very soft shadows. Never put a box in
+  a box (no card-and-well), and never use thick borders or heavy floating
+  shadows.
+- **Sections are islands.** Each top-level section, standalone empty state, or
+  standalone list is one rounded island, like the sidebar and the top bar: a
+  bold title, the description as a line under it, a faint divider, then the
+  fields. There is no inner box. On desktop the islands sit on the backdrop
+  with no border; below 1024px (and on canvas pages) the island has a faint
+  hairline because the page has the island color. Inside an island or a
+  dialog, a sub-section is flat content, and content that needs grouping
+  (an empty state, a drop zone, a list) gets one faint frame at most.
+- **Flat buttons.** Buttons have a 1px edge all round and no bottom edge.
+  Hover changes only the fill; a press scales the button to 0.96 (Gitbay). Sidebar items
+  are plain rows with no icon tiles.
 - **Dark gray, not black.** Dark mode page canvas and the top bar are neutral
-  sRGB 10,10,10 (`#0a0a0a`). Card wells sit one step up (`#121212`). Light mode is
-  pure neutral gray.
+  `#141414`. Cards, inputs, and menus step up from it in small neutral steps
+  (`#181818`, `#1a1a1a`, `#1d1d1d`); tiles and table rows are `#121212`. The brightest
+  text is a soft white (`#d9d9d9`), not pure white. Light mode is pure neutral
+  gray.
 - **One accent.** Coolify purple in both themes (`#6b16ed`, hover `#7317ff`,
-  pressed `#5a12c7`, depth `#4a0fa3`, light text and icons `#a391ff`). Yellow
+  pressed `#5a12c7`, light text and icons `#a391ff`). Yellow
   is only for real warnings. In the default dark theme the sidebar, including
-  the logo cell, is purple-black (`#120e1a`) with a faint brand wash. Users
-  who want a neutral sidebar can pick a custom theme. The dark command palette
+  the logo cell, has the canvas color (`#141414`), so all islands share one
+  neutral color. Users who want a colored sidebar can pick a custom theme. The dark command palette
   has a light purple tint. The page canvas stays neutral.
 - **Quiet text.** Sentence case. A clear text ladder: primary, dim, faint.
   No em dashes in UI copy.
@@ -59,13 +67,11 @@ follow the theme.
     /* Surfaces (light: pure neutral) */
     --ui-canvas: oklch(98.5% 0 0);          /* page background and sidebar */
     --ui-panel: #ffffff;                    /* top header bar */
-    --ui-card-bg: rgb(0 0 0 / 0.75%);       /* card outer box */
-    --ui-card-border: rgb(0 0 0 / 9%);
-    --ui-well-bg: #ffffff;                  /* card body (inset well) */
-    --ui-well-border: rgb(0 0 0 / 8%);
-    --ui-well-shadow: 0 1px 2px rgb(0 0 0 / 6%);
-    --ui-control-bg: oklch(96% 0 0);        /* inputs, select triggers */
-    --ui-control-border: oklch(14.5% 0 0 / 0.1);
+    --ui-island: #ffffff;                   /* sections, standalone empty states, dialogs */
+    --ui-backdrop: #fafafa;                 /* behind the islands (desktop) */
+    --ui-frame-line: rgb(0 0 0 / 4.5%);     /* one faint frame; island hairline below lg */
+    --ui-control-bg: #f8f8f8;               /* inputs, select triggers */
+    --ui-control-border: rgb(0 0 0 / 7%);
     --ui-menu-bg: oklch(96% 0 0);           /* dropdown, listbox, popover (opaque) */
     --ui-menu-border: oklch(14.5% 0 0 / 0.1);
     --ui-hover: oklch(92.2% 0 0);           /* menu option and row hover */
@@ -81,7 +87,6 @@ follow the theme.
     --ui-accent: oklch(49.65% 0.2709 289.33);     /* purple */
     --ui-accent-top: oklch(52.34% 0.287 289.16);  /* primary button gradient */
     --ui-accent-bottom: oklch(43.76% 0.2369 289.82);
-    --ui-accent-edge: oklch(38.04% 0.2031 290.47); /* primary button depth edge */
     --ui-accent-fg: #ffffff;
     --ui-success: oklch(48% 0.135 149.58);
     --ui-warning: oklch(50% 0.105 80);
@@ -91,7 +96,6 @@ follow the theme.
     --ui-card-shadow: 0 1px 2px rgb(0 0 0 / 5%);
     --ui-menu-shadow: 0 4px 12px rgb(0 0 0 / 0.12), 0 2px 4px rgb(0 0 0 / 0.08);
     --ui-modal-shadow: 0 24px 64px rgb(0 0 0 / 0.55), 0 4px 16px rgb(0 0 0 / 0.4);
-    --ui-depth-color: rgb(0 0 0 / 0.22);    /* button and tile bottom edge */
 
     /* Motion */
     --ui-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -100,23 +104,21 @@ follow the theme.
 
 .dark {
     /* Surfaces (dark: pure neutral dark gray) */
-    --ui-canvas: #0a0a0a;              /* page and top bar */
+    --ui-canvas: #141414;              /* page and top bar */
     --ui-panel: #121212;               /* cards and table headers, not the top bar */
-    --ui-card-bg: rgb(255 255 255 / 6%);
-    --ui-card-border: rgb(255 255 255 / 8%);
-    --ui-well-bg: rgb(0 0 0 / 34%);
-    --ui-well-border: rgb(255 255 255 / 7%);
-    --ui-well-shadow: 0 1px 2px rgb(0 0 0 / 25%);
-    --ui-control-bg: rgb(255 255 255 / 3%);
-    --ui-control-border: rgb(255 255 255 / 8%);
-    --ui-menu-bg: oklch(25.2% 0 0);
-    --ui-menu-border: oklch(36% 0 0);
-    --ui-hover: oklch(29.31% 0 0);
+    --ui-island: #141414;
+    --ui-backdrop: #0c0c0c;
+    --ui-frame-line: rgb(255 255 255 / 4.5%);
+    --ui-control-bg: #191919;
+    --ui-control-border: rgb(255 255 255 / 5.5%);
+    --ui-menu-bg: #1d1d1d;
+    --ui-menu-border: #1f1f1f;
+    --ui-hover: #262626;
     --ui-divider: rgb(255 255 255 / 7%);
     --ui-chrome-border: rgb(255 255 255 / 4%);
 
     /* Text */
-    --ui-fg: oklch(96.12% 0 0);
+    --ui-fg: #d9d9d9;                  /* soft white: text, titles, active items */
     --ui-fg-dim: oklch(76.99% 0 0);
     --ui-fg-faint: oklch(65% 0 0);
 
@@ -124,48 +126,52 @@ follow the theme.
     --ui-accent: #6b16ed;
     --ui-accent-top: #7317ff;
     --ui-accent-bottom: #5a12c7;
-    --ui-accent-edge: #4a0fa3;
     --ui-accent-fg: #ffffff;
     --ui-accent-light: #a391ff;
-    --ui-sidebar: #120e1a;
+    --ui-sidebar: #141414;
     --ui-card: #121212;
     --ui-success: oklch(72.27% 0.192 149.58);
     --ui-warning: oklch(88.13% 0.1507 91.7);
     --ui-error: oklch(66% 0.2 27.33);
 
-    --ui-depth-color: rgb(255 255 255 / 0.08);
 }
 ```
 
 Rules for the tokens:
 
-- Translucent surfaces (`--ui-card-bg`, `--ui-well-bg`, `--ui-control-bg`) take
-  the color of what is below them.
+- Dark translucent white fills are half strength (a card is 2.5% white, a row
+  hover 1.25%), so stacked fills stay dark instead of washing out to grey.
+  Selection indicators keep full strength so they stay readable: the active
+  segmented-control pill, the current option in a switcher menu, a
+  keyboard-selected row, and the current step. Separators drawn as fills,
+  skeleton loaders, and data bars are not surfaces and keep their values too.
+- Islands are opaque (`--ui-island`). A faint frame (`--ui-frame-line`) has no
+  fill of its own, so it takes the island color. Input fields are opaque
+  (`--ui-control-bg`) with a soft border, so they read the same everywhere.
 - Floating surfaces (menus, popovers, tooltips, modals) must be opaque. Use
   `--ui-menu-bg`, never a translucent value, or the content behind shows
   through.
 - Keep the page canvas, cards, menus, and logs pure neutral (chroma 0). The
   default dark sidebar, the logo cell above it, and the dark command palette
   are the tinted surfaces.
-- **Dark lightness level.** The canvas is at 14.48% and the header panel at
-  19.13%. To
+- **Dark lightness level.** The canvas and the header panel are `#141414`. To
   change the level, move every dark surface and border token by the same
   amount (canvas, panel, menu, hover, borders, and the Coolify surface ladder),
   so the steps between layers stay the same. If you move only some of them, a
   hover fill can become darker than its menu.
 - Primary buttons, focus rings, and active navigation use purple in both
-  themes. Warning yellow is not an accent.
+  themes. Secondary (default) buttons never use purple. Warning yellow is not an accent.
 - Do not hard-code the brand purple (`#6b16ed`, `rgb(107 22 237 / …)`,
-  `rgb(163 145 255 / …)`, `#8a4dff`), the dark canvas (`#0a0a0a`), or the
+  `rgb(163 145 255 / …)`, `#8a4dff`), the dark canvas (`#141414`), or the
   card color (`#121212`) in component CSS. Use the tokens: `--color-brand`,
-  `-hover`, `-press`, `-depth`, `-light`, `-ring`, `-foreground`,
+  `-hover`, `-press`, `-light`, `-ring`, `-foreground`,
   `--color-sidebar`, `--color-app`, and `--color-card`. For a translucent tint, use
   `color-mix(in srgb, var(--color-brand) 14%, transparent)`. A custom theme
   (`html[data-theme="custom"]`) overrides only these tokens, so a hard-coded
   value stays purple when the user picks another color.
 - The custom theme has four colors: Sidebar, Selected (the current page in
   the sidebar), Accent, and Background. The accent gives the brand fill and its
-  hover, press, depth, and ring shades, and `--color-brand-foreground` (the
+  hover, press, and ring shades, and `--color-brand-foreground` (the
   computed `--theme-accent-foreground`, so text stays readable on a light color
   such as yellow). The surface, border, and text tokens come from one ladder
   in `app.css` that mixes the readable text color into the background. The
@@ -174,7 +180,7 @@ Rules for the tokens:
   utilities follow it). When you add a color token, give it a value in that
   ladder.
 - A translucent fill on a control that sits directly on the page (not in a
-  card or table) shows the floating-navigation dots through it. Mix the tint
+  card or table) shows the page backdrop through it. Mix the tint
   with the canvas instead:
   `color-mix(in srgb, var(--color-brand) 6%, var(--color-app))`. Controls in
   cards keep the translucent tint, so they blend with the card.
@@ -190,23 +196,22 @@ Rules for the tokens:
 | | 24px | page titles (with a 13px faint summary below) |
 | Weight | 500 / 600 | 500 for labels and buttons, 600 for titles |
 | Height | 24px | badges |
-| | 32px | buttons, inputs, select triggers, menu options |
-| | 36px | navigation rows with tiles |
+| | 30px | buttons, inputs, select triggers, segmented controls (token `--ui-h-md`) |
+| | 32px | menu options, navigation rows |
 | | 40px / 48px | table header / table rows |
-| Radius | 6px | menu options |
-| | 8px | buttons, inputs, card wells, navigation tiles |
-| | 10px | menus and popovers (6px options + 4px inset) |
-| | 12px | card outer box |
+| Radius | 6px | menu options, navigation rows |
+| | 8px | buttons, inputs |
+| | 10px | menus and popovers (6px options + 4px inset), faint frames |
+| | 12px | islands (sections, standalone empty states, dialogs) |
 | | full | badges, pills |
-| Spacing | 6px | card outer padding |
-| | 16px | well padding, page gutters on small screens |
-| | 24px | gap between cards (use a flex or grid gap, not margins) |
-| Motion | 80ms | button lift and press |
-| | 120ms | color, border, and focus changes |
+| Spacing | 16px / 24px | island padding: 16px top, 24px sides and bottom (20px below lg) |
+| | 16px | page gutters on small screens |
+| | 8px | gap between islands (use a flex or grid gap, not margins) |
+| Motion | 120ms | color, border, and focus changes |
 | | 150ms | menu swaps, row hover |
 
-Nested boxes normally follow `outer radius = inner radius + inset`. The card
-(12px outer, 8px well, 6px inset) is an accepted exception.
+Nested boxes follow `outer radius = inner radius + inset`. There is no card
+and well: an island holds content or one faint frame, never a second box.
 
 ## P4. Components
 
@@ -214,35 +219,40 @@ Class names below are examples. Keep the values and structure.
 
 ### App shell
 
-- Three layers: the canvas (page and sidebar, `--ui-canvas`), the top header
-  bar (`--ui-panel`, 48px high), and the cards on the canvas.
-- In dark mode, the outer box of a top-level card is
-  `color-mix(in srgb, var(--ui-panel) 66%, black)` (about `#0c0c0c`), and its
-  well is `--ui-panel` (`#121212`). Tables use the same pair: the darker mix
-  for the header row and `--ui-panel` for the rows.
-- In light mode the sidebar is the canvas color and has a 1px
-  `--ui-chrome-border` right edge. In the default dark theme the sidebar
-  column, including the logo cell, is `#120e1a` with a faint lavender right
-  edge (`rgb(163 145 255 / 0.10)`). The nav has a brand-purple wash that
-  starts at 9% and fades out; the logo cell has a flat 9% wash, so the two
-  read as one surface. A custom theme gets the neutral sidebar rules and its
-  own sidebar color.
-- The top bar matches the canvas. It has no bottom border at rest. After the
-  page scrolls under it, dark mode draws a neutral hairline
-  (`rgb(255 255 255 / 0.06)`), a translucent bar, blur, and a soft shadow.
-  The logo cell stays the solid sidebar color.
+- Desktop (1024px and up) is a set of **islands** on a backdrop: the sidebar
+  (with the logo cell as its top), the top bar (breadcrumb bar), the settings
+  rail on settings pages (1280px and up), and the content. Each island has a
+  12px radius and sits 8px from its neighbours and the window edges. There are
+  no dividers between them; the gaps separate them. Island and backdrop:
+  `#ffffff` on `#fafafa` in light mode, `#141414` (`--ui-canvas`) on `#0c0c0c`
+  in dark mode. Content scrolls inside its island and never shows in a gap.
+- On a page with settings sections (and on the dashboard), the content island
+  dissolves: the content column shows the backdrop, and each top-level section
+  is an island, 8px
+  apart and flush with the top bar and the sidebar. Pages without sections
+  (lists, the dashboard) keep the content island with cards inside it.
+- Below 1024px there are no islands: a sticky mobile top bar and a drawer.
+- In dark mode, an island is `--ui-canvas` (`#141414`). Tables use
+  `--ui-panel` (`#121212`) for the rows and a darker mix for the header row.
+- In light mode the sidebar island is the island color. In the default dark
+  theme the sidebar island, including the logo cell, is `#141414`, the same
+  color as the top bar and content islands, with no tint. A custom theme sets
+  its own sidebar color.
+- The top bar is a 40px island (8px from the top) that starts one gap after
+  the sidebar island. It is opaque and does not change when the page scrolls.
 - Keep the chrome borders faint. A strong border on near-black looks like a
   line drawn on the page.
 
 ### App header (logo cell)
 
-- The logo cell is the top of the sidebar column, in the 48px top bar. It is
-  as wide as the sidebar: 224px expanded, 64px collapsed.
+- The logo cell is the top of the sidebar island, in the 48px top bar row. It
+  is as wide as the sidebar island: 216px expanded, 56px collapsed (the
+  sidebar column minus the 8px gap).
 - Expanded: the wordmark (15px semibold, tight tracking, `--ui-fg`), then the
   version on the same baseline (10.5px medium, `--ui-fg-faint`), with 6px
-  between them and 16px side padding. An update badge sits at the right end.
-- Collapsed: only the 20px logo mark, centered. The cell gets a bottom border
-  so that it lines up with the top bar edge.
+  between them. The wordmark lines up with the nav icons below it (22px from
+  the island edge). An update badge sits at the right end.
+- Collapsed: only the 20px logo mark, centered.
 - The update badge is a small pill: 18px high, 6px side padding, 9.5px
   semibold text, fully rounded, a 10% fill, and a 25% inset ring of the same
   color. It is purple in light mode and warning yellow in dark mode. While an
@@ -272,42 +282,30 @@ Class names below are examples. Keep the values and structure.
 .nav-section { padding: 4px 10px; font-size: 11px; font-weight: 500; color: var(--ui-fg-faint); }
 .nav-item {
     display: flex; align-items: center; gap: 10px;
-    height: 36px; padding: 0 10px 0 4px;
+    height: 32px; padding: 0 10px; border-radius: 6px;
     font-size: 13px; font-weight: 500; color: var(--ui-fg-dim);
-    background: transparent;                /* the row itself never fills */
+    transition: color 120ms, background-color 120ms;
 }
-.nav-item:hover, .nav-item.is-active { color: var(--ui-fg); }
-.nav-tile {                                 /* 30px tile: 16px icon + 6px padding + 1px border */
-    box-sizing: content-box; width: 16px; height: 16px; padding: 6px;
-    border: 1px solid rgb(0 0 0 / 9%); border-radius: 8px; background: #fafafa;
-    box-shadow: 0 2px 0 var(--ui-depth-color);
-    transition: transform 80ms, box-shadow 80ms, border-color 120ms, background-color 120ms;
-}
-.dark .nav-tile {
-    border-color: rgb(255 255 255 / 0.07);
-    background: rgb(255 255 255 / 0.03);
-    color: oklch(72% 0 0);
-}
-.nav-item:hover .nav-tile { transform: translateY(-1px); box-shadow: 0 3px 0 var(--ui-depth-color); }
-.nav-item:active .nav-tile { transform: translateY(2px); box-shadow: none; }
-.nav-item.is-active .nav-tile {
-    color: #fff;
-    border-color: #8a4dff;
-    background: linear-gradient(180deg, var(--ui-accent-top), var(--ui-accent-bottom));
-    --ui-depth-color: var(--ui-accent-edge);
-    box-shadow: 0 2px 0 var(--ui-accent-edge);  /* no glow: the row clips it */
-}
+.nav-item:hover { background: rgb(0 0 0 / 4%); color: var(--ui-fg); }
+.dark .nav-item:hover { background: rgb(255 255 255 / 5%); }
+.nav-item.is-active { background: rgb(0 0 0 / 5%); color: var(--ui-fg); }  /* solid pill, no accent rail */
+.dark .nav-item.is-active { background: rgb(255 255 255 / 6%); }
+.nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }  /* no tile around the icon */
 ```
 
 - Use outline icons (1.5px stroke) at 16px. A brand item can use a one-color
   brand mark when it is clearer than an outline icon.
+- Icon style is a user setting (Appearance > Icons): Outline (default) or
+  Duotone. Duotone uses the web library's duotone glyphs (a 0.5 opacity layer
+  under a solid layer, `currentColor`). Small marks (chevron, arrows, check,
+  x, plus, minus, dots, grip, sort), icons at 14px and smaller, and names with
+  no duotone glyph stay outline in both styles.
 - Rows with a submenu end in a 12px chevron. In dark mode the chevron is
   hidden until the row is hovered, focused, or current.
 - Group rows under section labels (11px in light mode; 10.5px uppercase muted
   gray in dark mode), and separate groups with a 1px divider.
-- Do not put a glow (a blurred `box-shadow`) on a tile. The current row clips
-  it, so it shows as a dim square behind the tile.
-- In the collapsed sidebar, Search is a tile like the other items: no row fill
+- Do not use accent-tinted gradients or a glow on navigation rows.
+- In the collapsed sidebar, Search is an icon like the other items: no row fill
   and no frame around it. Only the expanded sidebar shows Search as an input.
 - A menu that replaces another menu in place starts with a back row: a
   centered label and a 12px left chevron (`‹ Dashboard`).
@@ -317,42 +315,51 @@ Class names below are examples. Keep the values and structure.
   other pages the main menu has no row above its items, and Dashboard is the
   first item, right under Search.
 
-### Card (outer box, title row, well)
+### Section island (every top-level section; a hairline below 1024px)
 
 ```css
-.card {
-    display: flex; flex-direction: column;
-    border: 1px solid var(--ui-card-border); border-radius: 12px; padding: 6px;
-    background: var(--ui-card-bg); box-shadow: var(--ui-card-shadow);
-    overflow: visible;                      /* menus and tooltips must escape */
+.section {
+    padding: 16px 24px 24px; border-radius: 12px;      /* the island radius */
+    border: 0;                                         /* no border: the gap separates islands */
+    background: var(--ui-island);                      /* #fff light, #141414 dark */
 }
-.dark .card { background: color-mix(in srgb, var(--ui-panel) 66%, black); box-shadow: none; }  /* top-level card */
-.dark .card > .card-well { background: var(--ui-panel); box-shadow: none; }  /* top-level well */
-.card-header {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 16px; padding: 4px 8px 10px;
+.section-header {
+    margin: 0 -24px 16px; padding: 0 24px 12px;        /* divider runs edge to edge */
+    border-bottom: 1px solid rgb(0 0 0 / 4%);          /* dark: rgb(255 255 255 / 4.5%) */
 }
-.card-title { font-size: 13px; font-weight: 600; line-height: 20px; color: var(--ui-fg-dim); }
-.card-description { margin-top: 2px; font-size: 11px; line-height: 16px; color: var(--ui-fg-faint); }
-.card-header a { font-size: 11px; font-weight: 500; color: var(--ui-fg-faint); }
-.card-header a:hover { color: var(--ui-fg); }
-.card-well {
-    position: relative; padding: 16px;
-    border: 1px solid var(--ui-well-border); border-radius: 8px;
-    background: var(--ui-well-bg); box-shadow: var(--ui-well-shadow);
-}
-.card-well.is-flush { padding: 0; }        /* tables and lists that touch the edge */
+.section-title { font-size: 16px; font-weight: 600; line-height: 22px; letter-spacing: -0.01em; color: var(--ui-fg); }
+.section-description { margin-top: 1px; font-size: 13px; line-height: 18px; color: var(--ui-fg-dim); }
+.section-body { padding: 0; border: 0; background: none; }          /* no inner box */
+.section-body.is-flush { margin: 0 -24px -24px; border-radius: 0 0 12px 12px; }  /* tables, lists */
 ```
 
-- Card actions (buttons, badges, a filter) go in the title row on the right.
-- Keep one collection in one card: its toolbar at the top of a flush well, its
-  table below, and its pagination in the same well.
+- Stack section islands with the 8px island gap.
+- Header actions sit on the right of the title row.
+
+### Nested content (in an island or a dialog)
+
+```css
+.section .section { border: 0; padding: 0; background: none; }   /* flat: no second box */
+.section .section-header { margin: 0 0 12px; padding: 0; border: 0; }
+.section .section-title { font-size: 13px; line-height: 20px; }
+.section .section + .section { border-top: 1px solid var(--ui-divider); padding-top: 20px; }
+.frame {                                   /* empty state, drop zone, list: one frame at most */
+    border: 1px solid var(--ui-frame-line); border-radius: 10px; background: none;
+}
+.frame[data-dashed] { border-style: dashed; }
+```
+
+- Section actions (buttons, badges, a filter) go in the title row on the right.
+- Show the description as a line of text under the title. Do not hide it in a
+  tooltip on the title.
+- Keep one collection in one island: its toolbar at the top of a flush body,
+  its table below, and its pagination in the same body.
 
 ### Inputs and select triggers
 
 ```css
 .input {
-    display: block; width: 100%; height: 32px; padding: 0 12px;
+    display: block; width: 100%; height: 30px; padding: 0 12px;
     border: 1px solid var(--ui-control-border); border-radius: 8px;
     background: var(--ui-control-bg); color: var(--ui-fg); font-size: 14px;
     transition: border-color 120ms var(--ui-ease-out), box-shadow 120ms var(--ui-ease-out);
@@ -364,36 +371,52 @@ Class names below are examples. Keep the values and structure.
 
 - Use a custom listbox, not the native `<select>`.
 - Show a text input and a select trigger with the same height, fill, border,
-  and radius.
+  and radius. Focus changes only the border, to the accent.
+- Read-only and disabled fields read as "set elsewhere": a see-through grey
+  tint a little darker than the card (`rgb(0 0 0 / 3.5%)` light, `22%` dark),
+  a dashed border (`rgb(0 0 0 / 13%)`, `rgb(255 255 255 / 10%)`), and readable
+  text (`#525252`, `#a3a3a3`), not a flat grey block. Buttons inside the field
+  (copy, reveal) keep working. Disabled buttons do not use this look.
 
 ### Buttons
 
-```css
-.button {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    height: 32px; padding: 0 10px; border-radius: 6px;
-    border: 1px solid rgb(0 0 0 / 9%); background: #ffffff; color: var(--ui-fg);
-    font-size: 13px; font-weight: 500; white-space: nowrap;
-    box-shadow: 0 2px 0 var(--ui-depth-color);
-    transition: color 120ms, background-color 120ms, border-color 120ms,
-                box-shadow 80ms, transform 80ms;
-    transition-timing-function: var(--ui-ease-out);
-}
-.dark .button:not(.button-primary) { border-color: rgb(255 255 255 / 8%); background: rgb(255 255 255 / 6%); }
-.button:hover { transform: translateY(-1px); box-shadow: 0 3px 0 var(--ui-depth-color); }
-.button:active { transform: translateY(2px); box-shadow: none; }
-.button:focus-visible { outline: none; box-shadow: 0 2px 0 var(--ui-depth-color), 0 0 0 1px var(--ui-accent); }
-.button:disabled { box-shadow: none; transform: none; opacity: 0.5; cursor: not-allowed; }
-.button-primary {
-    --ui-depth-color: var(--ui-accent-edge);
-    border-color: var(--ui-accent-bottom); color: var(--ui-accent-fg);
-    background: linear-gradient(to bottom, var(--ui-accent-top), var(--ui-accent-bottom));
-}
-```
+Buttons follow Gitbay (web library `Button` and `dashboard.css`) exactly.
+Source: `.button` and `.button-highlighted` in `resources/css/utilities.css`,
+`.button-error`, the focus ring and the press in `resources/css/app.css`.
 
-- Use one primary button per area. Other actions are neutral buttons.
-- Destructive actions use the error color for text and focus ring.
-- With Appearance → Style → Flat, all buttons lose the raised edge.
+| | Light | Dark |
+|---|---|---|
+| Neutral fill / hover | `#f6f6f6` / `#f6f6f6` | white 6% / 10% |
+| Neutral gradient (over the fill) | white 70% to black 4% | white 6% to black 10% |
+| Neutral hover | + white 40% over the gradient | the fill + white 4% |
+| Neutral edge (1px) | `#d9d9d9` | white 14% |
+| Neutral text | `#171717` | `#d9d9d9` |
+| Drop shadow | `0 1px 2px rgb(0 0 0 / 7%)` | none |
+| Primary fill | gradient: accent + 12% white to accent + 12% black | same |
+| Primary hover | both stops 8% lighter | same |
+| Primary edge / text | accent + 28% black / `--color-accent-foreground` (white) | same |
+| Danger fill | gradient: `#ef4444` + 8% white to `#ef4444` + 16% black (Gitbay `--color-error-hi` / `-lo`) | same |
+| Danger hover | both stops 8% lighter | same |
+| Danger edge / text | `#dc2626` / white | `#b91c1c` / white |
+| Focus | ring 2px, accent at 60%, no offset (all variants) | same |
+| Press | scale 0.96 (100ms in, 280ms back) | same |
+| Disabled | the variant look at 50% opacity, `not-allowed` | same |
+| Loading | spinner in the button text color, content hidden, width kept | same |
+
+Size: 30px high (`--ui-h-md`, as Gitbay; `sm` 26px, `lg` 34px), 12px side
+padding, 8px radius, 13px text, weight 500, 6px gap, 14px icons (square
+buttons keep the icon size). Labels use `capitalize`.
+
+- Use one primary button per area. Other actions are neutral buttons. Only
+  the primary button uses the accent; a custom theme replaces the purple there.
+- Destructive actions are the red danger button.
+- Neutral, primary and danger buttons share one gradient structure: the top
+  lighter, the bottom darker, a 1px edge, the whole gradient lighter on hover.
+  Only primary uses the accent. Ghost buttons stay flat.
+- All buttons, including split buttons, have an 8px radius. The split action
+  halves (`.split-action-main` / `.split-action-caret`) are primary buttons.
+- Buttons in the sidebar (the account button) are quieter in dark mode: a 4%
+  white fill and an 8% white hairline (7% and 12% on hover).
 
 ### Menus, listboxes, and popovers
 
@@ -412,25 +435,103 @@ Class names below are examples. Keep the values and structure.
 .menu-option:hover { background: var(--ui-hover); }
 ```
 
-- Mark the selected option with a check mark on the right, not with a fill.
+- Mark the selected option with a check mark at the right end, not with a fill. In a multi-select list, every
+  option has a checkbox at the right end instead (`<x-ui.option-check />`).
 - Keep trigger labels static (`Filter`, `Sort`); show the selection in the menu.
 - Render menus above everything; never clip them at a card or modal edge.
 
 ### Tables
 
-- Header row: 40px, 13px medium, `--ui-fg-faint`, and a 1px `--ui-divider`
-  bottom border. Fill: `rgb(0 0 0 / 2%)` in light mode,
-  `color-mix(in srgb, var(--ui-panel) 66%, black)` in dark mode (the same as
-  the card outer box).
-- Dark mode rows use the card well color (`--ui-panel`, `#121212`), so a
-  table looks like a card: header on top, content below.
-- Data rows: about 48px, 10px 16px padding, a 1px divider, and a faint hover
-  fill. Put the row action at the far right.
+- One rounded frame (10px radius, a 1px line), no fill of its own: the table
+  sits on its island. The line is very faint: `rgb(0 0 0 / 3.5%)` in light
+  mode, `rgb(255 255 255 / 3.5%)` in dark mode (`--table-line`).
+- Header row: 40px, 13px medium, `--ui-fg-faint`, a band of
+  `rgb(0 0 0 / 2%)` / `rgb(255 255 255 / 2%)` (`--table-band`), and the same
+  line below it.
+- Data rows: about 48px, 10px 16px padding, the same line between rows, and
+  the header band as the hover fill. Put the row action at the far right.
 - Toolbar on top (search left; filter, sort, and add right), pagination in the
   footer. Hide the footer when there is only one page.
 - Use a table, not cards, for a collection that can grow.
-- Grid view tiles of a collection are cards without a well. In dark mode they
-  are `--ui-panel`, the same as the header bar.
+- Columns resize: a 1px line on the column edge shows on hover (accent on
+  focus and drag). Widths and sort are kept per table in the browser.
+- A sortable header is the whole label with an arrow after it (up: ascending).
+  Text starts A to Z, numbers and dates high to low; a table is never unsorted.
+  Tables whose rows are all on the page sort in the browser, instantly.
+- A wide table lets the user hide columns: a "Columns" button in the toolbar
+  (a columns icon; "N hidden" after the label when some are hidden) opens a
+  menu with a checkbox per column, in header order. The first column (the
+  row's name) and the Actions column always show (checked, disabled); one other
+  column always stays. A hidden column leaves no gap, and the table needs less
+  width before it scrolls sideways. Kept per table in the browser, with the
+  widths and the sort. All columns show by default.
+- Grid view tiles of a collection are flat cards: a 10px frame in a faint
+  line (`rgb(0 0 0 / 4.5%)`, dark `rgb(255 255 255 / 4.5%)`) and a barely
+  visible fill (`0.8%` / `1.2%`). No shadow and no lift: hover only makes the
+  line (`10%`) and the fill (`1.5%` / `2.5%`) a little stronger.
+- A table with many numeric columns (the server tables) has column lines: a
+  1px `--table-line` between the columns over the full row height, the cells
+  padded 10px 16px. Numbers are right-aligned in tabular figures.
+- A server table row is compact like Gitbay: 52px with two text lines (cells
+  padded 8px 12px; 12px sides so that eight columns fit). It shows the server (32px icon, 14px name with a status
+  badge after it: green "Online", red "Unreachable", red "Disabled", grey
+  "Unknown" / "Transferred", amber "Issue" (never "Online"; a short word, so the name keeps its room) when the proxy
+  or Sentinel needs work; under it a 12px dim line with the badge note first, in the badge
+  tone ("Coolify does not connect: unreachable 7+ days" for a
+  disabled server, "Proxy not running", "Proxy update available" or
+  "Sentinel out of sync" for Issue), then the description, else "Debian GNU/Linux 12
+  (bookworm) · aarch64"; a line with a note wraps to two lines, so the cause is
+  readable without hover, and that row is taller). When the name line is too narrow for the name and the full badge, the
+  badge shows only its dot (a 22px pill in the same tone; screen readers still
+  read the label), and the line under the name starts with the state word in
+  the badge tone ("Unreachable · Debian …", "Issue · Proxy not running"), so
+  the name keeps its distinguishing part ("UX srv-27 …") and the state is
+  always visible text, never color only. The name box (`.server-name-box`,
+  cards `.server-card-head`) is a container and each label has its own width
+  (Unreachable first, Online last). The badge has no tooltip and a click on it
+  opens the server, like the rest of the row.
+  A cut name has its full text as the row link title (hover) and wraps to show
+  in full while the row link has keyboard focus. Then CPU, memory and disk as thin bars
+  (48 × 4px, rounded, green, amber from 70 %, red from 90 %, on a 10 % track)
+  with "21.5 %" after each, Inbound ("↓ 7.1 KB/s") and Outbound ("↑ 9.9 KB/s"),
+  updates ("2", under it "1 security" in the warning color) and a narrow
+  Actions column (labelled) with the star and a settings button (opens the server page, like the row). No data: "—". The table fits a 1280px window
+  (932px before it scrolls sideways); the Server column takes the free width.
+- A server shows its icon (uploaded on the General page) on a square tile,
+  32px in tables and on cards (radius 8px), 64px on the General page; without
+  one, the servers glyph on the same tile (`x-server-icon`).
+- A server card shows CPU, memory, and disk as small rings (28px, a 4px
+  stroke, green, amber from 70 %, red from 90 %) with the percent and a label
+  beside each. While the values load they are faint pulsing bars. When no value
+  can come, one short note replaces the rings and says why ("Metrics off", "No
+  data yet", "No usage: server unreachable", "No usage: Coolify does not
+  connect"); a server table row says it in one cell over the usage columns.
+  "—" is only for one missing value.
+- A star toggle (favorite) sits with the row or card actions: a 28px icon
+  button, the outline star in the subtle text color, filled amber
+  (`#f5a524`, `#e29112` on hover) when on. On a grid card it appears on hover
+  or focus; a starred card always shows it.
+- An activity feed (dashboard Recent activity) is a list of simple rows, not a
+  table: a 36px round avatar with initials (brand tint), then "**Name** what
+  happened" in 13px, and under it a 7px status dot (green, amber, red, or
+  neutral) and a short time ("5m ago"). The whole row is the link; hover is a
+  faint fill.
+- Live usage of one server (server page) is a row of arc gauges: a 270° arc
+  (10px stroke, rounded ends) in the brand color, amber from 70 %, red from
+  90 % of full scale, a white knob at the value, a small spaced uppercase
+  label above, the readout (34px, tabular) with its unit in the middle, a
+  caption ("2 cores", "1.7 GB of 3.8 GB", "1 Gbit/s link") and the 0 / max
+  ends below. Without data the arc is empty with "—" and the row is faded.
+- Facts about a machine (operating system, versions, memory) are tiles: a
+  10px tile on a faint fill (`3%` black, `4.5%` white in dark) with an 18px
+  grey stroke icon, a 12.5px muted label, and the value in 15px semibold,
+  truncated on one line.
+- A favorites island with nothing starred shows an empty state with a star
+  icon, a one-line hint ("Star a project on the Projects page to pin it
+  here.") and a button to the full list.
+- Show a short state in a cell as a chip: a 22px pill, 11.5px medium text, a
+  faint border. Muted for "None" or a default, warning for a state that needs
+  attention, error for a missing value.
 
 ### View switcher
 
@@ -465,27 +566,29 @@ Class names below are examples. Keep the values and structure.
 
 ### Empty state
 
-- On its own: the card outer box and well, with centered text, at least 160px
+- One surface only. On its own: an island with centered text, at least 160px
   high (128px small, 384px large).
-- Inside a card: only the centered text, because the card is the frame.
+- Inside a section or a dialog: one faint frame (dashed for a drop target).
 - Optional 44px icon tile, a 14px medium title (`--ui-fg`), a 13px faint
-  description (max width 28rem), and an optional action. No dashed border.
+  description (max width 28rem), and an optional action.
 
 ### Modals and toasts
 
-- Modals use the card anatomy (outer box, title row, well), size to their
-  content on desktop, and put the actions on the right below a divider. Use
-  `--ui-modal-shadow`. In dark mode the edge is only the 1px card border, with
-  no extra hairline ring outside it.
+- Modals are one panel (the island look): a title row with a faint divider,
+  a plain body (no inset box), and the actions on the right below a faint
+  divider. They size to their content on desktop. Use `--ui-modal-shadow`. In
+  dark mode the edge is only the shadow, with no hairline ring.
 - Toasts are compact cards (max width 26rem) with a status icon tile, a title,
   an optional description, and a dismiss button. They close after 4 seconds
   and pause on hover.
 - The toast edge blends into the toast background. In dark mode it is
   `rgb(255 255 255 / 0.05)`, not the control border.
-- The status icon tile is 3D, like a navigation tile: a 1px border and a 2px
-  bottom edge in the status color (`currentColor` at 22% and 30%).
+- The status icon tile is flat: a 1px border in the
+  status color (`currentColor` at 22%).
 
 ### Command palette
+
+Component: `x-ui.command` (look only; the global search keeps its logic).
 
 - In dark mode the palette has a light brand tint: the shell is
   `color-mix(in oklab, #6b16ed 10%, <elevated>)` with a
@@ -506,8 +609,8 @@ Class names below are examples. Keep the values and structure.
 ## P5. Traps
 
 - **Translucent fills stack.** A control fill of `rgb(255 255 255 / 3%)` looks
-  right on the dark well but is invisible on a menu. If you change a control
-  token for one area, set the opaque value again on the floating panels in it.
+  right on an island but is invisible on a menu. If you change a control token
+  for one area, set the opaque value again on the floating panels in it.
 - **Global overrides of utility classes.** If the app has a global rule that
   replaces a border or fill utility (for example, to make borders crisper),
   that rule also hits new elements. Check the computed value, not the class.
@@ -522,13 +625,13 @@ Class names below are examples. Keep the values and structure.
 
 1. Copy the P2 token sheet and load the fonts (Geist Sans, Geist Mono).
 2. Set the canvas on the page and the sidebar, and the panel on the header bar.
-3. Build the card, input, button, menu, badge, and empty-state components from
-   P4 before the pages. Use only the tokens in them.
-4. Put every page section in a card. Stack cards with a 24px gap.
+3. Build the island, input, button, menu, badge, and empty-state components
+   from P4 before the pages. Use only the tokens in them.
+4. Put every page section in an island. Stack islands with the 8px gap.
 5. Use a table for collections, and the status badge for states.
 6. Check in light and dark mode, with the sidebar expanded and collapsed, and
-   with a menu open inside a card. Measure the computed colors of the canvas,
-   card, well, input, and menu; they must match the token sheet.
+   with a menu open inside an island. Measure the computed colors of the
+   backdrop, island, input, and menu; they must match the token sheet.
 
 ---
 
@@ -538,7 +641,7 @@ This part defines how Coolify applies the design language with its Livewire +
 Blade + Alpine + Tailwind v4 frontend. It covers the global shell, project and
 environment pages, application navigation, settings surfaces, tables, modals,
 toasts, terminals, and metrics. In Coolify, the tokens of Part 1 map to the
-`--coollabs-*`, `--color-*`, `--card-*`, and `--well-*` variables in
+`--coollabs-*`, `--color-*`, `--island-*`, `--tile-*`, and `--card-fg*` variables in
 `resources/css/app.css`.
 
 Use this file as the source of truth for frontend design work. Update it in the
@@ -568,16 +671,17 @@ compact divided list, not legacy green check SVGs or fixed-width status rows.
 The interface is compact and product-focused:
 
 - near-neutral layered surfaces instead of large bordered boxes;
-- 13–14px UI typography and 32px controls;
-- layer cards are a soft outer box around an inset well (see section 5),
-  with 1px borders and a restrained `0 1px 2px rgb(0 0 0 / 0.05)` lift, never
-  heavy borders or a strong floating shadow;
+- 13–14px UI typography and 30px controls;
+- sections are islands with no box inside them (see section 5); nested
+  content is flat or in one faint frame; never heavy borders or a strong
+  floating shadow;
 - full-width data tables for dense collections;
-- outline Reicon glyphs through `<x-reicon>`;
+- Reicon glyphs through `<x-reicon>`: outline, or duotone when the user picks
+  that icon style;
 - the Coolify purple brand accent in both themes (`#6b16ed`); yellow only for
   real warnings, such as "Update available";
-- the active sidebar item is a purple gradient tile with a 2px depth edge and
-  no glow. The row itself stays transparent;
+- the active sidebar item is a plain row with a solid neutral selected pill
+  (no icon tile, no accent rail);
 - sentence-case labels and headings;
 - never use the em dash (`—`) in UI copy. Prefer a period, colon, comma, or
   ASCII hyphen (`-`) for empty cells and separators.
@@ -586,18 +690,11 @@ Avoid oversized titles, generic dashboard cards, strong shadows, thick
 dividers, native browser selects, and isolated colored buttons that do not
 match the current action styles.
 
-Standard `.button` controls use a compact 2px bottom depth. Hover raises the
-button face by 1px and increases the visible depth to 3px. Pressing moves the
-face down 2px into the edge and removes the depth until release, keeping the
-overall bottom position stable. Disabled controls stay flat,
-and focus-visible controls retain the accent ring alongside the depth.
-Movement and depth-shadow changes transition over 80ms; color transitions keep
-the shared 120ms duration.
+Standard `.button` controls (`rounded-lg`, 8px; the split action halves
+`.split-action-main` / `.split-action-caret` too) are flat: a 1px edge all round, no bottom edge.
+Hover changes only the fill (150ms); a press scales to 0.96. Focus-visible
+buttons show one ring for every variant: 2px of the accent at 60%. See Buttons.
 Standard button labels use `capitalize`, giving each word an initial capital.
-Highlighted buttons use `--color-coollabs-300` for their bottom edge; the
-custom theme derives it from its bright color mixed with black, so custom
-colors keep a matching edge. Dark mode matches the depth edge of neutral
-buttons to their regular border color (`rgb(255 255 255 / 0.08)`).
 
 ---
 
@@ -640,26 +737,29 @@ The surface ladder is defined in `resources/css/app.css`.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--coollabs-canvas` | 97% off-white | 14.48% (= `--color-app`) | page canvas (kept below card fills so cards lift) |
-| `--color-panel` | white | 19.13% | topbar, top-level card outer box, table header row |
-| `--coollabs-elevated` | 98% neutral | 20.02% | shells and modal headers |
-| `--coollabs-base` | white | 22.64% | nested modal bodies and legacy panels |
-| `--coollabs-recessed` | 96% neutral | 25.2% | inputs and listboxes (`rgb(255 255 255 / 3%)` inside the dark card well) |
-| `--coollabs-fill` | 92.2% neutral | 29.31% | dividers, passive fills, menu hover |
-| `--coollabs-line` | translucent dark | 36% | control borders (`rgb(255 255 255 / 8%)` inside the dark card well) |
-| `--coollabs-hairline` | 85.5% neutral | 36% | shell rings (crisp enough to read as a card edge, ~1.6:1) |
+| `--coollabs-canvas` | 97% off-white | `#141414` (= `--color-app`) | page canvas |
+| `--color-panel` | white | `#141414` | topbar, table header row |
+| `--coollabs-elevated` | 98% neutral | `#181818` | shells and modal headers |
+| `--coollabs-base` | white | `#1a1a1a` | nested modal bodies and legacy panels |
+| `--coollabs-recessed` | 96% neutral | `#1d1d1d` | recessed surfaces |
+| `--input-bg` | `#f8f8f8` | `#191919` | input fields, select and listbox triggers, chip inputs |
+| `--input-line` | `rgb(0 0 0 / 0.07)` | `rgb(255 255 255 / 0.055)` | field borders |
+| `--coollabs-fill` | 92.2% neutral | `#262626` | dividers, passive fills, menu hover |
+| `--coollabs-line` | translucent dark | `#1f1f1f` | control borders |
+| `--coollabs-hairline` | 85.5% neutral | `#1f1f1f` | card and table edges and dividers |
 
-The dark level is fixed: canvas 14.48%, panel 19.13%. Also `--color-surface`
-20.02%, `--color-raised` 22.64%, `--color-selected` 26.86%, and `--color-log`
-15.91%. All dark surfaces are pure neutral (chroma 0). To change the level, move the full ladder
-by the same amount, including the opaque reset values for floating panels in
-the card well (`.dark .application-settings-section-body :is(.listbox-panel,
-...)`).
+The dark level is fixed: canvas and panel `#141414`. Also `--color-surface`
+`#181818`, `--color-raised` `#1a1a1a`, `--color-selected` `#242424`,
+`--color-log` `#0e0e0e`, and the legacy `--color-coolgray-100…500`
+`#181818`, `#1a1a1a`, `#1d1d1d`, `#212121`, `#2a2a2a`. Dark text: `--color-fg`,
+`--color-white` (read by `text-white` titles), and `--color-nav-active` are a
+soft white `#d9d9d9`; `--color-fg-dim` stays as is. All dark surfaces are pure neutral (chroma 0). To change the level, move the full ladder
+by the same amount.
 | `--coollabs-subtle` | 50% neutral | 70.8% neutral | labels and muted titles (light darkened for WCAG AA 4.5:1) |
 
 Accent behavior uses Coolify purple in both themes. Brand tokens live in
 `@theme` as `--color-brand` (`#6b16ed`), `--color-brand-hover` (`#7317ff`),
-`--color-brand-press` (`#5a12c7`), `--color-brand-depth` (`#4a0fa3`), and
+`--color-brand-press` (`#5a12c7`), and
 `--color-brand-light` (`#a391ff`). Dark mode sets `--color-accent` to
 `--color-brand`. `--color-warning` stays yellow and is only for real warnings.
 
@@ -680,40 +780,49 @@ The app shell is three distinct surface layers, not one flat color. The
 content canvas is the base, the topbar breadcrumb bar lifts off it, and cards
 lift off the content:
 
-- **Content canvas** is the base layer: `bg-app` in dark (deepest,
-  `--color-app` `oklch(14.48% 0 0)`, sRGB 10,10,10), `bg-neutral-50` in light. The
-  `<main>` content area and page body use it.
-- **Topbar chrome** uses the canvas color in dark (`#0a0a0a`) and `bg-white`
-  in light. It has no bottom border until the page scrolls under it. Scrolling
-  adds `is-scrolled` on `<html>` (see `layouts/app.blade.php`) and the dark bar
-  becomes `rgb(10 10 10 / 0.72)` with blur and a neutral hairline. In dark
-  mode, top-level card wells and table rows use `--color-card` (`#121212`),
-  not the top bar.
+- **Islands (lg+).** `layouts/app.blade.php` and `components/navbar.blade.php`
+  place and round the islands with the tokens `--island-gap` (0.5rem),
+  `--island-radius` (0.75rem), `--island-bg` (light `#ffffff`, dark
+  `--color-app`, custom `--color-app`), and `--island-backdrop` (light
+  `#fafafa`, dark `#0c0c0c`, custom `--color-app` mixed with black: 2% light,
+  40% dark). The header is transparent; the logo cell and the breadcrumb bar
+  are its islands. The window scrolls the content, so a fixed frame
+  (`.app-main::before`, z-30) paints the backdrop around the content island
+  with a `0 0 0 100vmax` shadow; the settings rail (z-35), the sidebar (z-40)
+  and the top bar (z-50) sit above it. With a settings rail
+  (`.app-main:has(...)`, scoped to `<main>`), the content island starts one gap
+  after the rail. The islands are the same in every theme. The mobile layout
+  has none.
+- **Content canvas** is the content island: `--island-bg` on lg+ (`bg-app`
+  `#141414` in dark), `bg-neutral-50` below lg.
+- **Topbar chrome**: the breadcrumb bar island is `--island-bg`. In dark
+  mode, tiles and table rows use `--color-card` (`#121212`), not the top
+  bar.
 - **Desktop sidebar and the topbar brand block** (Coolify name and version)
   use the canvas color in light mode. In the default dark theme they use
-  `--color-sidebar` (`#120e1a`): a vertical brand wash on the nav, a flat 9%
-  wash on the logo cell, and a lavender right edge. Inactive icon tiles,
-  Search, the account button, and section labels (10.5px uppercase mono) are
-  lavender. The Admin icon stays neutral. These purple rules use
-  `html.dark:not([data-theme="custom"])`; a custom theme keeps neutral tiles,
-  Search, and account button. Chevrons are hidden until the row is hovered,
+  `--color-sidebar` (`#141414`, the canvas color), neutral like the rest of the
+  shell: Search, the account button (`rgb(255 255 255 / 0.04)` fill and
+  `0.08` border in every dark theme; a custom theme mixes them from its sidebar
+  text), and section labels (10.5px uppercase mono) use the neutral nav text
+  colors. A custom theme shows the current page
+  in its Selected color. Chevrons are hidden until the row is hovered,
   focused, or current. Do not use `dark:border-white/[0.06]` on these chrome
   edges; a global rule forces that utility to the solid hairline grey.
 
-Dark surface tokens are exact oklch equivalents of chosen sRGB steps. oklch
-lightness compresses toward pure black below ~15%, so check the rendered sRGB
-value. The dark ladder is `--color-app` 10, `--color-panel` 20,
-`--coollabs-elevated` 22, `--coollabs-base` 28,
-`--coollabs-recessed` 34 (sRGB, r=g=b), which reads as distinct surfaces.
+Dark surface tokens are sRGB hex values (r=g=b). oklch lightness compresses
+toward pure black below ~15%, so do not write them as oklch. The dark ladder is
+`--color-app` and `--color-panel` 20, `--coollabs-elevated` 24,
+`--coollabs-base` 26, `--coollabs-recessed` 29, `--color-selected` 36, and
+`--coollabs-fill` 38: small steps on a darker theme.
 
 Temperature: the page canvas, cards, menus, listboxes, modals, and logs stay
-**pure neutral gray** (r=g=b). Do not tint those. The exceptions are the
-default dark sidebar (`--color-sidebar`, `#120e1a`, with a brand-purple wash)
-and the dark command palette (a faint brand-purple wash). A custom theme derives all
+**pure neutral gray** (r=g=b). Do not tint those. The exception is the
+dark command palette (a faint brand-purple wash). The default dark sidebar is
+neutral (`--color-sidebar`, `#141414`). A custom theme derives all
 of these surfaces from its background and sidebar colors (see the token rules in P2). The light page canvas uses `bg-neutral-50` (not
 `bg-gray-50`, which is faintly cool) so it matches the neutral cards and chrome.
 The only intentional color is the purple brand accent. Yellow is for warnings.
-- **Layer cards** use the outer box and inset well from section 5.
+- **Sections** are islands from section 5. There is no card-and-well.
 - **Top-level pages** (Projects, Servers, and the other section roots) do not
   repeat the page title in the breadcrumb when that title is the visible `h1`.
   Nested pages keep the full trail (project, environment, resource).
@@ -723,20 +832,39 @@ The only intentional color is the purple brand accent. Yellow is for warnings.
   `x-shared-variables.view-controls`) shows only the other view, as an icon
   button: the grid icon in table view, the list icon in grid view. The labelled
   `Canvas` link and the `List view` link on canvas pages keep their text.
-- **Tables and collection tiles** outside a layer card use the
-  `rounded-xl border … dark:bg-white/[0.05]` shell plus the crisp
-  `--coollabs-hairline` ring; in light they are `bg-white` with the ring and
-  the restrained card lift. In dark mode these shells are painted like layer
-  cards. A tile, a separate pagination bar, or an empty box is a card without a
-  well, so it is `--color-card` (`#121212`). A table (a shell whose first child is a
-  `border-b` header row) has a header row in the card outer color
-  (`color-mix(in srgb, var(--color-card) 66%, black)`) and `--color-card` rows.
-  These rules match the Tailwind classes in `resources/css/app.css`, because
-  the table shells are copied markup without a shared class.
+- **List tables** (dashboard projects, servers and deployments, the
+  environment resource list, projects, servers, destinations, storages,
+  sources, tags, shared variables, registries, …) use the `table-shell` class
+  on their frame: a `--table-line` border, 10px radius, no fill, the first
+  `border-b` child as the header band (`--table-band`, 13px subtle text), and
+  `--table-line` row lines. The shared grid tables (`.data-table`,
+  `.data-table-header`, `.data-table-row`) use the same tokens. `table-shell`
+  is excluded from the dark opaque-mix block, so its rows keep the band.
+- **Collection cards** (dashboard project and server tiles, starred
+  resources, the project, environment resource, server, destination, storage,
+  source, shared-variable, and tag grids, the server creation and onboarding
+  choices) use the `card-tile` class (rendered by `<x-ui.card>`): `--tile-line` border, 10px radius,
+  `--tile-fill`, and `--tile-line-hover` / `--tile-fill-hover` on hover and
+  focus. They have no shadow and do not move (`hover:-translate-y-px` is
+  gone). `card-tile` is excluded from the dark opaque-mix block, so icon
+  tints inside a card stay translucent. Other boxes that still use the
+  `rounded-xl border … dark:bg-white/[0.025]` classes (empty states, pickers)
+  are `--color-card` in dark mode.
 
 Do not paint the content area with the same `bg-panel` as the topbar, and do
-not drop card fills below `dark:bg-white/[0.05]`; both make surfaces read as one
-color. Row-hover states keep the lighter `dark:hover:bg-white/[0.025]`.
+not drop card fills below `dark:bg-white/[0.025]`; both make surfaces read as one
+color. Row-hover states keep the lighter `dark:hover:bg-white/[0.0125]`.
+
+Dark `dark:bg-white/[x]` fills (and their `hover:`, `!` and other state
+variants) in the views use half the alpha of the old scale: `[0.05]` →
+`[0.025]`, `[0.06]` → `[0.03]`, `/10` → `[0.05]`, and so on. Write new ones the
+same way, as arbitrary values. The exceptions above (selection indicators,
+`h-px`/`w-px` separators, `x-ui.skeleton`, `dark:bg-white/30` data colors) keep
+their values. The rules in `app.css` that match these classes by name (the
+dark opaque-mix block, the collection shell rule, the custom-theme surface
+rule) use the halved class names and mix percentages; update them when you add
+a new fill value. The component utilities in `utilities.css` (`.button`,
+`.menu-item`, …) are not scaled.
 
 ---
 
@@ -744,31 +872,25 @@ color. Row-hover states keep the lighter `dark:hover:bg-white/[0.025]`.
 
 ### Global shell
 
-- Main sidebar groups are compact and use outline Reicons. With Appearance →
-  Navigation items → Flat, rows are 32px high.
-- With the default tile items (not Appearance → Navigation items → Flat), each
-  icon sits in a 30px 3D tile (16px icon, 6px padding, 1px border) in a 36px row.
-- With tile items, the row has no fill: the current item shows through its
-  purple accent tile and its brighter label. The dark active tile has a 2px
-  depth edge and no glow, because the row (`overflow: hidden`) clips a glow
-  into a square.
-- In the collapsed desktop sidebar, Search is a tile like the other items. The
+- Main sidebar groups are compact and use outline Reicons. Rows are plain
+  32px rows with no icon tiles. In the collapsed desktop sidebar each row is a
+  2rem square with the icon centered.
+- In the collapsed desktop sidebar, Search is an icon like the other items. The
   row fill is removed in `@layer utilities` (the button has a layered
-  `!important` fill utility that an unlayered rule cannot beat), and the dark
-  tile uses the same colors as the other tiles.
-- With Flat items, active rows are rounded pills (`rounded-md`) with a solid
+  `!important` fill utility that an unlayered rule cannot beat).
+- Active rows are rounded pills (`rounded-md`) with a solid
   neutral selected fill (`bg-black/5` light, `bg-white/6` dark) and no accent
   rail. Hover rows use the same radius. Do not use accent-tinted gradients on nav
   rows; yellow washes look muddy on dark UI.
 - Nested items sit behind a thin 1px guide line (`.nav-children`) and use the
   same selected pill, not a thick box border.
-- The logo cell (`.app-topbar-brand` in `layouts/app.blade.php`) is `w-56`
-  expanded and `w-16` collapsed. Expanded, it shows the `Coolify` wordmark
+- The logo cell (`.app-topbar-brand` in `layouts/app.blade.php`) is
+  `calc(var(--sidebar-w) - var(--island-gap))` wide, with `pl-[1.375rem]`
+  expanded. Expanded, it shows the `Coolify` wordmark
   (`text-[15px] font-semibold tracking-tight`), `<x-version>`
   (`text-[10.5px]`, `text-fg-faint` in dark), and the update badge
   (`livewire:upgrade`, instance admins on self-hosted only) at `ml-auto`.
-  Collapsed, it shows only `/coolify-logo.svg` at `size-5` and adds
-  `border-b`.
+  Collapsed, it shows only `/coolify-logo.svg` at `size-5`.
 - The update badge sits on the version row: an 18px fully rounded pill with
   9.5px semibold text. It is `bg-coollabs/10 text-coollabs ring-coollabs/25` in
   light mode and the warning pill (`dark:bg-warning/15 dark:text-warning
@@ -781,7 +903,7 @@ color. Row-hover states keep the lighter `dark:hover:bg-white/[0.025]`.
   is `sticky top-0 z-40`, `px-4 py-3 sm:px-6`, `bg-white/95 dark:bg-panel/95
   backdrop-blur-sm` with `border-neutral-200/60 dark:border-white/[0.06]`.
   Left: `/coolify-logo.svg` (18px) in a `size-8 rounded-lg bg-neutral-100
-  dark:bg-white/[0.06]` tile, then `livewire:switch-team`. Right (`gap-1`):
+  dark:bg-white/[0.03]` tile, then `livewire:switch-team`. Right (`gap-1`):
   `#configuration-warning-hud-slot-mobile`, `deployments-indicator
   variant="mobile"`, the update badge (`livewire:upgrade key="mobile-upgrade"`,
   instance admins on self-hosted only), `x-top-user-menu`, and a `size-9`
@@ -847,12 +969,30 @@ muted summary instead of a bar. The environment identity and the way back to
 its resources already live in `x-top-breadcrumb`; do not restate them in a
 sub-header.
 
-The dashboard is a compact overview, not a metrics wall. It has no page header:
-live active deployments come first as a compact table, followed by traffic
-analytics when a server has it enabled, then two full-width sections (Projects,
-then Servers). Each section uses `x-section-heading` with a small "View all"
-link to its full index (next to the switcher) and a table / grid `x-canvas-view-toggle` (no canvas
-link). Table is the default; each section remembers its own choice. A page-level
+The dashboard is a compact overview, not a metrics wall. It has no page header.
+Coolify's notices (pending invitations, the security update callout) come
+first, then **Starred resources** (starred applications, services, and
+databases, drag to reorder). Wide screens then have two columns: the islands
+on the left and **Recent activity** (22rem / 26rem) on the right (hidden on
+the home page for now; only Traffic analytics fills that column); one column
+below xl. The left column has **Favorites** (the starred projects: "Your
+pinned projects, always one click away.") and **Servers** (the starred
+servers with usage rings: "Your pinned servers, all ready." or "…: 1
+unreachable, 2 with issues.", a count per problem badge, from
+`ReadsServerUsage::serverStatusSummary()`). Each uses `x-ui.section.heading` (old `x-section-heading`) with an "All projects" / "All
+servers" link and a table / grid `x-canvas-view-toggle`; the Favorites heading
+also holds the Canvas link. A card's star unstars it at once
+(`Dashboard::toggleStar`). With nothing starred the island shows "No
+favorites yet" / "No favorite servers yet" with a hint and a button to the
+list; with no projects or servers at all, the old empty states (create a
+project, add a private key, new server) stay. Recent activity
+(`Dashboard\ActiveDeployments`, polled every 3 seconds) merges the team's
+active and recent deployments with, for team admins with team-wide access, the
+newest audit events (read at most once a minute), newest first, 8 rows. A
+deployment row reads "**App** deployed / is deploying / is queued to deploy /
+failed to deploy / was blocked by the image scan" and opens the deployment; an
+audit row reads "**Actor** updated Resource" and opens the audit log. Table is
+the default; each section remembers its own choice. A page-level
 List / Canvas switch at the top opens `/dashboard/canvas`: the servers canvas
 with a "Deploying" / "Queued" pill on each application card that has an active
 deployment, and a foldable Recent deployments panel at the bottom left (active, then
@@ -869,8 +1009,9 @@ shell:
 - no legacy `coolbox`, `.navbar-main`, or oversized subtitle block;
 - four-column compact cards for small browsable collections;
 - a dense table instead of cards when the collection is expected to grow;
-- `x-empty` anatomy for empty states;
-- `x-status-badge` for state and `x-reicon` for all interface icons.
+- `x-ui.empty` anatomy for empty states;
+- `x-status-badge` for state, `x-ui.badge` for labels, and `x-reicon`
+  (`x-ui.icon`) for all interface icons.
 
 Collection cards are `min-h-28` or `min-h-32`, use a 32px icon tile, and keep
 secondary metadata at 11px. They must not grow into dashboard-sized summary
@@ -904,7 +1045,7 @@ its index or most visible route:
 Do not leave a sibling route using old tabs, a large in-flow title, a browser
 select, or a different modal anatomy.
 
-The New Resource page keeps its filter controls in the top layer card, then
+The New Resource page keeps its filter controls in the top section island, then
 renders Applications, Databases, and Services as separate layer-card sections.
 Do not leave category headings and resource grids floating as uncontained
 content below the filter card.
@@ -913,8 +1054,9 @@ content below the filter card.
 
 Application, service, database, server, and top-level settings pages use the
 same 210px grouped, icon-led sidebar and a full-width content column. From `xl`
-the sidebar is a fixed full-height rail below the topbar that tracks the main
-sidebar width, with its own fill, right hairline, filter input, and scroll. Below
+the sidebar is a fixed rail island (one gap below the top bar and above the
+bottom edge) that tracks the main sidebar width, with the island fill, a filter
+input, and its own scroll. Below
 `xl` it becomes a wrapped grid of links above the content. Do not use the legacy
 `sub-menu-wrapper`, native mobile page selects, or a row of top-level tabs. Only
 show nested section anchors when a page has at least four useful sections.
@@ -971,81 +1113,86 @@ spacing utilities can silently collapse.
 
 ---
 
-## 5. Layer cards
+## 5. Surfaces: islands and single frames
 
-Use `resources/views/components/application/settings-section.blade.php`.
+Use `<x-ui.section>` (`x-application.settings-section` renders it with the
+same props). There is no card-and-well anywhere: no view shows a box inside a
+box. One rule set in `app.css` ("Surfaces: islands and single frames"):
+
+- **Top-level surface** (`.application-settings-section`, `.empty-state`,
+  `.section-island`, or a `.application-settings-section-body` that is not
+  inside one of them): an island. `--island-bg`, `--island-radius`, no
+  shadow, `1rem 1.25rem 1.25rem` padding (`1rem 1.5rem 1.5rem` on lg+, set
+  through `--surface-pad-x` / `--surface-pad-y`; a standalone body has `1rem`).
+  It has a faint `--tile-line` hairline, because below lg and on canvas pages
+  the page has the island color. On lg+ in a `<main>` that shows the backdrop
+  the hairline is removed: the gap separates the islands.
+- **Header** (`header`, `.application-settings-section-header`, or the
+  `.section-heading` of a `.section-island`): a `--coollabs-divider` bottom
+  border pulled to the island edges, a 16px/600 title (`--card-fg`), and a
+  13px description (`--card-fg-dim`). The description is always visible text
+  under the title (`<p class="settings-section-description">`, from the
+  `description` or the older `helper` prop; both accept HTML), never a tooltip.
+  Header actions sit on the right of the title row.
+- **Body**: no padding, border, or fill. A `flush` body (tables, lists) runs to
+  the island sides and, as the last child, the bottom, with rounded bottom
+  corners. A standalone flush body gives its first row the inner top radius.
+- **Nested surface** (inside a section, a body, an empty state, a
+  `.section-island`, or a dialog): no second box. A nested section is flat: a
+  13px title row with no divider, its body as plain content, and a faint
+  divider between sibling sections. A nested empty state is one faint frame
+  (1px `--tile-line`, `--ui-radius-card`, no fill). In a standalone body (the
+  body is the frame), the empty state has no frame.
+- **Dialogs** (`x-ui.dialog.panel`, old modal shells with
+  `.application-settings-form`): one opaque panel with the island padding and
+  radius, a header with a divider, a plain body that scrolls (the scroll area
+  spans the panel so focus rings are not clipped), and a footer under a faint
+  divider. Also when the modal markup sits inside a section in the DOM.
+
+The backdrop switch (lg+): `.app-main:not(.app-main-full):has(.application-settings-section:not(.application-settings-form), .application-settings-section-body:not(.application-settings-form *), .empty-state:not(.application-settings-form *), .section-island)`.
+There is no server-side signal (sections come from Livewire components in the
+page), and the `:has()` is scoped to `<main>`. On such a page `<main>` pads to
+the island frame (`3rem + --island-gap` top, `--island-gap` sides) and shows
+`--island-backdrop`; the frame (`.app-main::before`) still clips scrolled
+content. Stacks of sections (also through `display: contents` wrappers) use
+`--island-gap`. The switch only decides the backdrop; the island look does not
+depend on it.
+
+Dashboard sections (Starred resources, Recent activity, Traffic analytics,
+Favorites, Servers) carry `.section-island`; their `<x-section-heading>`
+(`.section-heading`, renders `x-ui.section.heading`) is the island header, and
+the title grows from 14px to 16px through `--section-heading-size` /
+`--section-heading-leading` (its `!` size utilities cannot be overridden from
+unlayered CSS). The dashboard stacks use `lg:gap-(--island-gap)`.
+
 Older manual shells may use `.application-settings-section-header` and
-`.application-settings-section-body`; both must retain the same padded,
-action-aligned anatomy as the component. Use the component for new work and
-replace a manual shell when modifying it instead of creating another variant.
+`.application-settings-section-body`; the same rules apply to them. Use the
+component for new work and replace a manual shell when you change it.
 
 ```blade
-<x-application.settings-section
-    id="public-access-section"
-    title="Public access"
-    helper="How this section affects the resource.">
+<x-ui.section id="public-access-section" title="Public access"
+    description="How this section affects the resource.">
     <x-slot:actions>
-        <x-forms.button>Action</x-forms.button>
+        <x-ui.button>Action</x-ui.button>
     </x-slot:actions>
-
     ...
-</x-application.settings-section>
+</x-ui.section>
 ```
 
-Anatomy:
-
-- soft outer box: 12px radius, 1px border, 6px padding, faint fill
-  (`rgb(0 0 0 / 0.75%)` light). In dark mode a top-level card is
-  `color-mix(in srgb, var(--color-card) 66%, black)` and its well is
-  `--color-card` (`#121212`); a nested card keeps
-  `rgb(255 255 255 / 6%)` over its parent;
-- small title row on the outer box (13px semibold title, 11px description and
-  header links), no divider below it;
-- body is an inset well: 8px radius, 1px border, white in light,
-  `--color-card` in a dark top-level card, and `rgb(0 0 0 / 34%)` in a dark
-  nested card;
-- 16px body padding;
-- optional `flush` mode for full-bleed tables;
-- card-level actions belong in the header slot;
-- theme colors are CSS variables on the card (`--card-bg`, `--card-border`,
-  `--well-bg`, `--well-border`, `--well-shadow`, `--card-fg*`), overridden in
-  `.dark .application-settings-section`.
-
-The title row has `4px 8px 10px` padding inside the 6px outer padding, so
-header actions sit 10px from the top and 14px from the right edge.
-
-A card that most users do not need open can be collapsible: pass
+A section that most users do not need open can be collapsible: pass
 `collapsible` (and `:open="true"` to start open). The title becomes a button
-with a chevron (`aria-expanded`, `aria-controls` the well), the well is hidden
-until it is opened, and the closed title row has a 4px bottom padding. Header
-actions stay visible while it is closed. The Security page uses it for "All
-findings ({n})", "Packages and SBOM", and "Settings".
+with a chevron (`aria-expanded`, `aria-controls` the body), the body is hidden
+until it is opened, and the closed title row has no divider. Header actions
+stay visible while it is closed. The Security page uses it for "All findings
+({n})", "Packages and SBOM", and "Settings".
 
-The card keeps `overflow: visible` so listbox panels and tooltips can escape
-it. Do not add `overflow: hidden` to the card or the well.
+Sections keep `overflow: visible` so listbox panels and tooltips can escape
+them. Do not add `overflow: hidden` to a section or its body.
 
-Some pages put a well (`.application-settings-section-body`) directly on the
-page without a card, for example the domains and environment variable tables.
-The well colors are defined on the well itself as well as on the card, so a
-standalone well keeps its background and border. In dark mode a standalone well
-matches a top-level card: its content is `--color-card` (`#121212`), and a
-table header row in it is the darker card outer color
-(`color-mix(in srgb, var(--color-card) 66%, black)`). An `x-empty` inside a
-standalone well shows only its centered text, as it does inside a card.
-
-Inside the dark well, controls use a darker translucent fill and border
-(`--coollabs-recessed: rgb(255 255 255 / 3%)`, `--coollabs-line:
-rgb(255 255 255 / 8%)`), set on `.dark .application-settings-section-body`.
-The global opaque values look too light on the dark well. Floating panels in
-the well (`.listbox-panel`, `.searchable-listbox-panel`, `[role="listbox"]`,
-`[role="menu"]`) set the opaque values again, so they are not see-through. A
-new floating panel that uses `--coollabs-recessed` in a card needs the same
-reset.
-
-Do not split one collection into a summary card followed by a table or log
-card. Keep its status/action in the header, its view switcher or toolbar at the
-top of a flush body, and its data in that same layer card. Repeated file
-editors are the opposite case: each file gets its own titled layer card so its
+Do not split one collection into a summary section followed by a table or log
+section. Keep its status/action in the header, its view switcher or toolbar at
+the top of a flush body, and its data in that same island. Repeated file
+editors are the opposite case: each file gets its own titled island so its
 content and actions remain clearly associated.
 
 ### Nested radii
@@ -1058,33 +1205,30 @@ outer radius = inner radius + visible inset
 
 Examples:
 
-- a 6px tab or listbox option inside 4px padding uses a 10px outer well;
+- a 6px tab or listbox option inside 4px padding uses a 10px outer box;
 - an 8px button inside the unsaved pill's 8px padding uses a 16px outer pill.
 
 Do not give visibly inset parent and child boxes the same radius. Flush or
 edge-to-edge children are exempt because there is no visible inset to add.
-The layer card is an intentional exception: its 12px outer box and 8px well
-with a 6px inset match the reference design.
 
-Use an empty state when the section has no usable controls. On its own,
-`x-empty` is the layer-card outer box and inset well with a centered 14px title
-and a 13px muted description (minimum height 160px; `sm` 128px, `lg` 384px).
-Inside a layer card, the card is the frame, so it shows only the centered text.
-Do not use a dashed border for empty states.
+Use an empty state when the section has no usable controls. `x-ui.empty`
+(old `x-empty`) is one surface with a centered 14px title and a 13px muted
+description (minimum height 160px; `sm` 128px, `lg` 384px). On its own it is
+an island. Inside a section or a dialog it is one faint frame; `dashed` makes
+the frame dashed (drop targets only). Its inner `.empty-state-well` is only
+the centered content block, not a box.
 
 ```blade
-<x-empty size="sm" title="Nothing here" description="Explain what enables it.">
-    <x-slot:icon>
-        <x-reicon name="layers" class="size-8" />
-    </x-slot:icon>
-</x-empty>
+<x-ui.empty size="sm" icon="layers" title="Nothing here" description="Explain what enables it." />
 ```
 
 ---
 
 ## 6. Controls
 
-All normal controls are 32px high with an 8px radius.
+All normal controls are 30px high (`--ui-h-md`) with an 8px radius. Buttons,
+inputs, selects and segmented controls read the token, so a button next to a
+field lines up. Gitbay keeps its fields at 32px; Coolify uses 30px for both.
 
 ### Field grids
 
@@ -1103,11 +1247,30 @@ shows fewer controls.
 
 ### Inputs
 
-Use `x-forms.input` and `x-forms.textarea`. Fields need visible vertical spacing
-between the label and control. Password visibility uses the outline Reicon
+Use `x-forms.input` and `x-forms.textarea` (they render `x-ui.field` with
+`x-ui.input` / `x-ui.textarea`; use those directly in new markup). Fields need visible vertical spacing
+between the label and control. Every field (`input-select` in `utilities.css`,
+`.listbox-trigger`, `.chip-input`, and the settings-form rules) fills from
+`var(--input-bg, var(--coollabs-recessed))` and borders with
+`var(--input-line, var(--coollabs-line))`. The custom theme sets both tokens to
+`initial`, so its fields keep its own recessed fill and line.
+Read-only and disabled fields (`.input[readonly]`, `.input:disabled`,
+`.select:disabled`, `.listbox-trigger:disabled`) use one rule in `app.css`
+with `--input-locked-bg`, `--input-locked-line` (dashed), and
+`--input-locked-text`, also inside settings forms. `x-forms.copy-input` has no
+fill classes of its own, so it uses the same look. Password visibility uses the outline Reicon
 `eye`/`eye-off` treatment from the shared input component.
 
 ### Dropdowns
+
+Components: `x-ui.select` (old `x-forms.listbox`) for a value, `x-ui.menu`
+for actions, `x-ui.popover` for any other anchored panel.
+
+A button with a caret is a dropdown button: `<x-ui.menu hover>`. It opens on
+hover (120ms; closes 250ms after the pointer leaves the button and the menu),
+on click and with Enter / Space / ↓. Touch uses click. The split-action caret,
+"New …" / "Add …" menus, Links, Export and Actions menus all use it. Icon-only
+row menus stay click-only.
 
 Do not use native `<select>` on application routes, including mobile fallbacks.
 Use:
@@ -1124,7 +1287,7 @@ Use `.live` behavior only when the selection needs an immediate server
 rerender.
 
 Keep checkboxes for compact permission matrices and multi-select lists. Those
-controls must use the shared `x-forms.checkbox` anatomy: an 18px rounded custom
+controls must use the shared `x-forms.checkbox` / `x-ui.checkbox` anatomy: an 18px rounded custom
 box, purple checked fill in light mode, yellow checked fill in dark mode, and a
 high-contrast check mark. Never expose the browser or Tailwind Forms default
 checkbox on application pages.
@@ -1132,6 +1295,15 @@ checkbox on application pages.
 The popup panel uses a 10px radius around 6px options with a 4px inset. Keep
 the option content left-aligned and size the panel to its content or trigger;
 do not create an unnecessarily wide menu.
+
+One-choice lists mark the selected option with a check mark at the right end. Multi-select lists (`x-ui.select
+multiple`, filters, column and display menus) put `<x-ui.option-check />` at the right end of every option: a 16px
+box, accent fill when checked. It follows the option's `aria-selected` / `aria-checked`, so set that on the option.
+
+Panels use `--ui-panel-bg`: in light mode the content background (white), so the radius and the shadow set the
+panel apart; in dark mode the recessed fill. A list that scrolls shows a "more items" hint: the list fades at the
+edge where more items are, with a chevron while items are below. It is automatic on `.ui-menu-panel`,
+`.listbox-panel` and `.searchable-listbox-options`; add `ui-scroll-hint` to any other scrolling list in a panel.
 
 Every dropdown, menu, listbox panel, and the command palette uses the shared
 `--shadow-dropdown` token (`0 4px 12px rgb(0 0 0 / 0.12), 0 2px 4px
@@ -1221,7 +1393,8 @@ The reference is `resources/views/livewire/image-scan/partials/scan-rules.blade.
 
 ### Standard table controls
 
-Dense tables use the shared `x-table.*` components so search, filters, sorting,
+Dense tables use `x-ui.table` (its parts in `docs/ui/data.md`) and the shared
+`x-table.*` toolbar components so search, filters, sorting,
 and backend loading states remain visually and behaviorally consistent:
 
 - `<x-table.toolbar>` owns the responsive search-left/actions-right layout;
@@ -1245,8 +1418,8 @@ by an update" (a fixed version exists, or an action of the main card fixes it)
 and "No fix yet". This is a view switch, not a filter, so it is not in the
 `x-table.filter` menu and "Reset filters" keeps its meaning:
 
-- a segmented control in the table toolbar, after the search: a 4px-padded
-  neutral track (`bg-neutral-100`, dark `white/4%`) with 28px, 6px-radius
+- a segmented control (`x-ui.segmented`) in the table toolbar, after the search: a 4px-padded
+  neutral track (`bg-neutral-100`, dark `white/2%`) with 26px, 6px-radius
   buttons; the current one is the raised white pill (dark `white/9%`) with a
   hairline ring;
 - `role="group"` with an `aria-label`, and `aria-pressed` on each button;
@@ -1266,6 +1439,9 @@ The reference is `resources/views/livewire/image-scan/vulnerabilities.blade.php`
 
 ### Buttons
 
+Component: `<x-ui.button>` (`variant` default, `primary`, `danger`, `ghost`;
+`square` with a `label` for icon buttons). It renders the classes below.
+
 - neutral actions use the shared `.button`;
 - primary actions use the theme-aware purple/yellow tint;
 - destructive actions use the existing error treatment;
@@ -1275,7 +1451,8 @@ The reference is `resources/views/livewire/image-scan/vulnerabilities.blade.php`
 ### Unsaved changes
 
 `resources/views/components/unsaved-bar.blade.php` is a compact floating
-bottom-center pill. It contains:
+bottom-center pill. Its Reset and Save changes are `x-ui.button` (default and
+`primary`). It contains:
 
 - “You have changes that haven't been saved yet.”
 - a subtle Reset action;
@@ -1308,7 +1485,7 @@ Collections with many rows should use the Cloudflare-inspired table pattern:
 - subtle row hover;
 - plain text or the shared bare status badge rather than pills or colored chips;
 - compact action at the far right;
-- no separate layer card for each item.
+- no separate section island for each item.
 
 Do not add a summary card above a table when it only repeats the row count,
 current page, or refresh interval. Keep counts and pagination in the footer.
@@ -1325,7 +1502,8 @@ The footer is always inside the table shell:
 Hide the entire pagination footer when there is only one page (`totalPages > 1`).
 A lone “1–2 of 2” bar with disabled controls adds noise and is unnecessary.
 
-Use `x-status-badge` for resource and execution state. It is a small neutral
+Use `x-status-badge` for resource and execution state (`x-ui.badge` and
+`x-ui.badge.dot` for other labels and dots). It is a small neutral
 pill with a semantic dot, not a full colored rectangle.
 
 Relevant classes:
@@ -1456,7 +1634,7 @@ value in `.dark`. They are OKLCH only and never follow the accent or
   where the page can run it and the user has Write access; otherwise "Ask
   someone with write access to deploy anyway."
 - The Security main card (`livewire/image-scan/vulnerabilities.blade.php`, data
-  from `SecurityCard::for()`) is the first layer card of a resource's Security
+  from `SecurityCard::for()`) is the first section island of a resource's Security
   page, for people who are not security experts. It answers "Is this OK, and
   what do I click?" first: status, sentence, and one action, then the why-list
   (spec 15.11). It is one component for every resource: a list of the images
@@ -1535,7 +1713,7 @@ value in `.dark`. They are OKLCH only and never follow the accent or
       neutral button or copy chip, then "and {n} more".
     - Footer, above a divider: "Running {ref} {short digest}" (the first 12
       characters after `sha256:` of the repo digest, else of the image ID, with
-      `x-copy-button` for the full value) · "{n} findings" · "Packages and
+      `x-ui.clipboard` for the full value) · "{n} findings" · "Packages and
       SBOM" · "Settings". The links use the text link style (`underline
       decoration-neutral-400/40 underline-offset-4`, full decoration on
       hover). "{n} findings" opens All findings, "Packages and SBOM" and
@@ -1559,7 +1737,7 @@ value in `.dark`. They are OKLCH only and never follow the accent or
     scanned digest and tags it (`ImageStartPin`). Raw Compose deployments and
     other variable forms keep the "Change the version in the compose file"
     sentence without a button.
-  - Confirmation (`x-modal-confirmation`): one line per image "{ref} {short
+  - Confirmation (`x-modal-confirmation`, on the `x-ui.dialog.panel`): one line per image "{ref} {short
     digest} → {new ref}" (with the name for a service), what restarts (a
     service names every application and database it restarts), and the
     warning: the patch release sentence for a database, the template warning
@@ -1604,6 +1782,202 @@ value in `.dark`. They are OKLCH only and never follow the accent or
 
 ---
 
+### Application Access (traffic path)
+
+On the application General page (not Docker Compose), the Access island opens
+with the traffic path (`livewire/project/application/partials/access-flow.blade.php`):
+three boxes joined by dashed wires that flow toward the middle box. Under
+52rem of island width the boxes stack and the wires run down.
+
+- **The internet**: up to four domains (a green lock for HTTPS, a red open
+  lock for HTTP, an external-link icon on hover), "N more domains", and a
+  "Manage domains →" link in the footer.
+- **This application** (accent border, accent badge): "Listens on port"
+  (`portsExposes`), "Published on the server" (`portsMappings`, not on Swarm),
+  the PORT-variable and no-port notes, and the footer "Wrong port can make app
+  unreachable."
+- **Other containers**: the internal hostname (the `InternalAccess` Livewire
+  component, read-only with copy), "Also known as" (`customNetworkAliases`, not
+  on Swarm), and the shared network as a mono pill with copy.
+
+Boxes: 12px radius, a faint border and fill, a 32px icon badge, a 13.5px
+title, an uppercase 11px key label with the field helper. The fields are the
+General form's own (`wire:model`), so the unsaved bar, validation, and Save
+handle them; there is no separate networking dialog. Authentication follows
+under a divider.
+
+### Flow boxes (shared)
+
+Access, Build & deploy, and Container draw their settings as flows: boxes
+(`.flow-node`, a head with a `.flow-badge` icon, `.flow-title`, `.flow-sub`)
+joined by dashed `.flow-wire` lines (`.is-right` flows right, `.is-left`
+flows left) in a `.flow` grid inside `.flow-wrap` (a size container). Under
+52rem of width the boxes stack and the wires run down. Inside a box: form
+fields, `.flow-kv` key/value rows (`.flow-k` uppercase 11px key, `.flow-value`
+plain value), `.flow-status` lines with a dot (`.is-ok`, `.is-warn`),
+`.flow-chip` mono pills, `.flow-refs` copyable references, `.flow-steps`
+numbered steps, `.flow-empty` notes, and a `.flow-foot` line closed by a faint
+divider. A `.flow-strip` holds top-level choices in columns above a flow,
+closed by the same divider.
+
+### Application Build & deploy
+
+The Build & deploy island on the General page (not for Docker image apps,
+which keep "Nothing to build"):
+
+- a strip with Build strategy, Web server (static), and Site type;
+- the pipeline: **Source** (base directory, Dockerfile or compose location,
+  Preserve repository, Watch paths; "Paths start at the repository root.") →
+  **Build** (stage target, install and build commands, compose build command
+  and its preview, Builder selection; "<strategy> builds it on …") → **Run**
+  (start command, compose start command and its preview, publish directory,
+  or a note such as "It starts with the CMD or ENTRYPOINT of your Dockerfile.");
+- the code editors (Nginx configuration, compose file, Dockerfile) below;
+- **Container image**: a built app shows Build (strategy and site type,
+  read-only, "Edit build options →") → Image (Image and Tag fields) → Pull it
+  anywhere (the registry host and the `image:<commit-sha>` and `image:tag`
+  references, live while you type); a Docker image app shows Registry (host
+  and pull status) → Image → This application ("Runs" chip);
+- **Deployment lifecycle**: Before (pre-deployment command and container) →
+  Deploy (four numbered steps) → After (post-deployment command and
+  container).
+
+All fields are the General form's own, so the unsaved bar and Save handle them.
+
+### Application Container
+
+The Container island on the General page opens with the runtime as two boxes
+and one wire (`.flow.is-two`): **Docker run options** (the
+`customDockerRunOptions` field, mono) → **What the container gets**. The
+second box explains each flag the way Coolify applies it
+(`resources/js/docker-run-flags.js`, `window.explainDockerRunFlags`, live
+while you type): the 15 supported flags get a sentence, capabilities show
+`+` or `−` and the capability in words, `--privileged` and unsupported flags
+are warning-colored, and unsupported flags are struck through. The footer
+counts the skipped options. Labels follow under a divider.
+
+### Projects and Servers lists
+
+`/projects` and `/servers` are islands (`section-island`): a header island
+(title, New button, search, sort menu, grid / list, Canvas), a **Favorites**
+island ("Your pinned projects/servers, always one click away. Star any … to
+add it here."; only when something starred matches the search), then
+**All projects / All servers** ("Other …" when there are favorites) with a
+summary line and the pager (12, 24, 48, 96 per page; the pager is for the
+others, favorites are never paged). Starring moves an item between the islands
+at once. Search, sort, view mode, and paging stay in the page's Alpine data
+(`projectsIndex()`, the servers page `x-data`); the cards and rows of both
+islands come from one partial per page (`project/partials/project-items`,
+`server/partials/server-items`). Server sorts: Name A–Z / Z–A, Most
+resources, Status (problems first: red and grey badges, then Issue, then
+Online). The summary line counts each problem badge ("40 servers with 35
+resources: 6 unreachable, 3 disabled, 27 with issues, 2 unknown."), so
+each number matches the badges; `ReadsServerUsage::serverBadge()` is the one
+status source of the cards, rows, sort, search and summaries.
+
+### Server usage rings
+
+`<x-server-usage-rings uuid="…">` (one inline row of 14px `x-ui.ring`s, `.ui-rings-inline`:
+ring, the value in the text color, the label dim, "◔ 3% CPU", then Net: a 14px two-bar meter
+(left inbound in success green, right outbound in brand light, log scale 1 B/s – 125 MB/s) with
+the total rate as a short value with its unit ("6.3K/s", "120K/s", "1.2M/s") and "Net", so the row keeps
+its width; the title has ↓ in · ↑ out in full. The labels always show: a narrow card wraps the
+row to a second line. Server cards: server icon (28px),
+name, the compact status badge (.server-card-badge, 11px; on a narrow card only its dot, and the
+state word starts the line under the name, see the server table row), star (not on the home page; an unstarred star floats over the top right corner on
+hover and takes no room), then the badge note (`.server-status-note`, 12px, in the badge tone: why the server is not Online, e.g. "Coolify does
+not connect: unreachable 7+ days"; the same text on the table row), then the
+description (two lines). A name that is still cut has its full text as the title of the card or row
+link (hover), and it wraps to show in full while that link has keyboard focus, four cards per row (like projects); Alpine `serverUsageRings`,
+`resources/js/server-usage.js`) loads a server's usage through the page's
+Livewire `serverUsage(uuid)` method (`ReadsServerUsage`: team scope, `view`
+policy, then `ServerCanvas::usage()`, which Sentinel feeds and caches for 30
+seconds). It loads when the card scrolls into view and then at most every 30
+seconds while it stays visible and the tab is shown, so one request per
+visible server. The method is `#[Renderless]`: it returns data and does not
+render the page again. States: `loading` (the values are faint pulsing bars,
+`data-usage="loading"`, and screen readers get "Loading usage"; never "—"), `ok`, and the
+states without values, which show one note instead of the rings (on a table row one cell
+over the five usage columns): `off` "Metrics off" (Sentinel is not asked), `empty` "No data
+yet", `unreachable` "No usage: server unreachable", `unusable` "No usage: server not
+validated", `disabled` "No usage: Coolify does not connect" (force-disabled or transferred),
+`error` "Usage could not load". A card passes `target="server"` (the page's server item):
+it keeps the last values and state, so the table row of the same server starts with them
+after a view switch instead of loading again (and the other way round).
+
+### Stars (favorites)
+
+Stars are stored per user in the `stars` table (`App\Models\Star`,
+`STARRABLE_TYPES`, the `HasStars` trait, which deletes a model's stars with
+it). Servers, projects, applications, services, and databases can be starred.
+`App\Actions\Star\ToggleStar` stars or unstars after a `view` policy check;
+the `StarToggle` Livewire button (headers, top bar) and the `toggleStar(uuid)`
+method of the projects and servers lists use it. In the lists the
+`<x-star-button item="…">` component (`.list-star`, `.is-on`, `.is-row` for
+table rows) calls `$wire.toggleStar` and updates the Alpine item. Starred
+items are never kept in the browser.
+
+### Server General page
+
+`/server/{uuid}` (`Server\Show`; localhost uses `partials/localhost-general`)
+is a stack of islands:
+
+1. **Server details** ("The name and description Coolify shows for this
+   server."): the Ready / Validation required badge, Link provider and Enable
+   management, the transfer, Lima, and disabled notices, then Name and
+   Description.
+2. **System** (`server-overview-section`, "Operating system, hardware, and
+   software versions of this server."): the provider badge, Power on, and
+   Refresh details; a tile per detail (`partials/server-details`,
+   `x-ui.stat variant="info"`, old `.system-tiles`): Operating system, Architecture, Kernel, CPU cores
+   ("2 cores"), Memory, Docker version, Compose version, Uptime (title: "Up
+   since …"). Without fetched details a short line says so.
+3. **Resources** ("Live CPU, memory, disk, and network usage of this
+   server."): `<x-server-resource-gauges :server>` (`x-ui.gauge`),
+   loaded like the card rings (`serverUsageRings(uuid, 'serverResources')`,
+   at most every 30 seconds while visible). Network is the larger of receive
+   and transmit (`ServerCanvas::network()`, cached 30 seconds) against a 1
+   Gbit/s full scale: Coolify has no link speed field, and 1 Gbit/s is the
+   common server port.
+4. **Connection** ("How Coolify reaches this server over SSH."): Validate /
+   Revalidate in the header; IP, SSH user, SSH port, and **SSH key** (a
+   listbox of the team's SSH keys; a change connects with the new key at
+   once through `App\Actions\Server\UsePrivateKey`, the action of the
+   Private Key page too, and keeps the old key when the check fails); then
+   timeout, timezone, and wildcard domain; the server role.
+
+The Private Key page stays for key management (generate, add, copy the public
+key). The CA certificate has no rail item: its two islands
+(`ca-certificate/sections`) are on the Advanced page, below the Advanced form,
+from the same `CaCertificate\Show` component with `embedded`; the old
+`/ca-certificate` URL still works and marks Advanced in the rail.
+
+### Application Domains page
+
+The page is a stack of islands (`livewire/project/application/domains.blade.php`):
+
+1. a header island: "Domains", the description "Every address this app answers
+   to, checked against DNS and routed to the right port.", and the search, DNS
+   menu (with Check all DNS), and Add domain controls; page notices (labels,
+   no services, permissions) sit under it;
+2. one flush domains island ("All domains", or one per Compose service), with
+   a summary line such as "2 domains, all with DNS pointing here." and a
+   table: Protocol (HTTP/HTTPS text), Domain (favicon and link without the
+   scheme), DNS (status badge; a mismatch opens the DNS records), Redirects
+   (chips such as `HTTP → HTTPS`, `→ www`; a www chip only on the host it
+   moves; else a muted "None"), Port (mono; an accent dot when set for this
+   domain; an error "Missing" chip), Indexing (a muted "Indexable" or a warning
+   "Noindex" chip), and Actions (icon buttons: Check DNS, Settings, Delete);
+3. a Suggestions island for addresses Coolify found but that are not added:
+   Protocol, Domain (with the DNS message), Why (chip), DNS, and Actions (Check
+   DNS and Add domain / Continue);
+4. the Redirects island (redirect type, and HTTP to HTTPS when there are HTTPS
+   domains).
+
+The search hides rows and whole islands without a match. The grids are
+`.application-domains-grid` and `.application-domain-suggestions-grid` on top
+of `.service-domains-overview-grid`, so the small-screen layout below is shared.
+
 ### Domain rows on mobile
 
 Domain tables become compact summary cards below 600px. Keep the public URL on
@@ -1617,11 +1991,14 @@ targets.
 
 ### Modals
 
-`x-modal-input` and confirmation dialogs reuse the layer-card shell:
+Components: `x-ui.dialog` (and `x-ui.dialog.panel`), `x-ui.confirm` for a
+simple "Are you sure?". `x-modal-input` and `x-modal-confirmation` render the
+panel. It is one panel (see section 5, "Dialogs"):
 
-- the same outer box, title row, and inset well as layer cards;
+- the island padding and radius, a title row with a faint divider, and a plain
+  body: no inset box;
 - content-width desktop sizing;
-- shared 32px controls;
+- shared 30px controls;
 - no redundant description below a self-explanatory title;
 - custom listboxes instead of native browser selects;
 - listbox and dropdown panels must render above the modal body and escape its
@@ -1666,14 +2043,15 @@ server → destination → project → environment create flow.
 
 ### Toasts
 
-`resources/views/components/toast.blade.php` provides the global
+`resources/views/components/toast.blade.php` (`.ui-toast` markup, see
+`docs/ui/foundations.md#toast`) provides the global
 `window.toast(message, options)` API and Livewire event handling.
 
 Current toast behavior:
 
 - compact layered card, maximum width 26rem;
 - Reicon status tile for success, info, warning, danger, or default. The tile
-  (`.toast-icon`) is 3D: a border and a 2px bottom edge in the status color;
+  (`.toast-icon`) is flat: a 1px border in the status color;
 - a faint edge (`.toast-card`, dark `rgb(255 255 255 / 0.05)`) that blends into
   the toast background;
 - title plus optional description;
@@ -1697,7 +2075,7 @@ Reicon. Hide a container switcher when only one container exists.
 
 The themed console shell belongs to an open session. Before a target is
 selected, the global Terminal page stays a normal top-level destination: a
-full-width layer card titled `Start a terminal session`, its filter input in
+full-width section island titled `Start a terminal session`, its filter input in
 the card header actions, and grouped `Servers` / `Containers` rows reusing the
 command-palette row classes. Do not render an empty full-height console canvas
 just to host the target picker, and do not offer the console theme selector
@@ -1707,9 +2085,11 @@ chevron. Group headers stick to the top of the scrolling list and carry a count.
 
 ### Logs
 
+Component: `x-ui.logs` (the `.logs-viewer*` frame); code: `x-ui.code.block`.
+
 Runtime and deployment logs should feel like a clean terminal surface:
 
-- keep a single log stream inside one layer card instead of adding an
+- keep a single log stream inside one section island instead of adding an
   introductory card above it;
 - one compact toolbar;
 - a recessed monospace log viewport;
@@ -1720,7 +2100,10 @@ Runtime and deployment logs should feel like a clean terminal surface:
 
 ### Metrics
 
-Metrics pages use separate layer cards for range selection, CPU, and memory.
+Components: `x-ui.chart` for ApexCharts frames, `x-ui.gauge`, `x-ui.ring`,
+`x-ui.stat`.
+
+Metrics pages use separate section islands for range selection, CPU, and memory.
 Charts follow the application metrics implementation:
 
 - 240px area chart;
@@ -1762,7 +2145,7 @@ Use these as implementation references:
 | Application metrics charts | `resources/views/livewire/project/shared/metrics.blade.php` |
 | Fleet metrics page | `resources/views/livewire/fleet/metrics.blade.php` |
 | Browser terminal workspace | `resources/views/livewire/terminal/index.blade.php` |
-| Layer card | `resources/views/components/application/settings-section.blade.php` |
+| Section island | `resources/views/components/ui/section.blade.php` (`x-application.settings-section` renders it) |
 | Custom dropdown | `resources/views/components/forms/listbox.blade.php` |
 | Empty state | `resources/views/components/empty.blade.php` |
 | Status pill | `resources/views/components/status-badge.blade.php` |
@@ -1791,14 +2174,15 @@ oversized 200px status numbers.
 3. Preserve every existing action, authorization check, loading state, and
    confirmation.
 4. Add the grouped settings sidebar and scoped workspace/form class.
-5. Convert meaningful groups to layer cards and use `gap-6`.
+5. Convert meaningful groups to section islands (`x-ui.section`).
 6. Make the responsive column count match the controls visible in every state.
 7. Replace native selects and checkbox-style configuration with listboxes.
 8. Use one save model per component: instant-save or one floating dirty bar.
 9. Check nested radii using `outer = inner + inset`.
 10. Keep modal descriptions purposeful and footer actions compact/right-aligned.
 11. Use tables for dense collections and cards for forms or summaries.
-12. Use `x-status-badge`, `x-empty`, and `x-reicon`.
+12. Use `x-ui.*` components (`docs/ui/README.md`), `x-status-badge`, and
+    `x-reicon`.
 13. Confirm light and dark accent behavior.
 14. Check fixed-nav anchor offsets and responsive stacking.
 15. Sweep every sibling route for legacy controls and shells.
@@ -1806,3 +2190,8 @@ oversized 200px status numbers.
 17. Compile Blade views with `./scripts/dev exec php artisan view:cache`.
 18. Build assets with `npm run build`.
 19. Hard-refresh and inspect the family routes in both themes.
+
+## Component system
+
+The `<x-ui.*>` components and their rules are in `docs/ui/README.md`, with a
+table of every component and the old component it replaces.

@@ -418,13 +418,7 @@
                                 d="M16.489 17.5497C14.8753 18.922 12.7843 19.75 10.5 19.75C5.39137 19.75 1.25 15.6086 1.25 10.5C1.25 5.39137 5.39137 1.25 10.5 1.25C15.6086 1.25 19.75 5.39137 19.75 10.5C19.75 12.7843 18.922 14.8753 17.5497 16.489L22.5303 21.4697C22.8232 21.7626 22.8232 22.2374 22.5303 22.5303C22.2374 22.8232 21.7626 22.8232 21.4697 22.5303L16.489 17.5497ZM2.75 10.5C2.75 6.21979 6.21979 2.75 10.5 2.75C14.7802 2.75 18.25 6.21979 18.25 10.5C18.25 12.589 17.4235 14.485 16.0796 15.8788C16.0408 15.905 16.004 15.9353 15.9697 15.9697C15.9353 16.004 15.905 16.0408 15.8788 16.0796C14.485 17.4235 12.589 18.25 10.5 18.25C6.21979 18.25 2.75 14.7802 2.75 10.5Z"
                                 fill="currentColor" />
                         </svg>
-                        <svg x-show="showLoadingSpinner" x-cloak class="size-4 animate-spin" viewBox="0 0 24 24" fill="none"
-                            aria-hidden="true">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                            <path class="opacity-75" fill="currentColor"
-                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                            </path>
-                        </svg>
+                        <x-ui.progress variant="spinner" inline x-show="showLoadingSpinner" x-cloak />
                     </span>
                     <input type="text" x-model="searchQuery"
                         :placeholder="scope === 'page' ? 'Search this page…' : 'Search resources, paths, everything (type new for create)...'"
@@ -462,7 +456,7 @@
                     @endif
                     <div x-show="isPaletteTransitioning" x-cloak
                         class="absolute inset-0 z-30 flex items-center justify-center bg-white/50 backdrop-blur-[2px] dark:bg-black/40">
-                        <x-loading text="Loading…" />
+                        <x-ui.progress variant="spinner" text="Loading…" />
                     </div>
                     @if ($isSelectingResource)
                         <!-- Resource selection flow -->
@@ -488,14 +482,7 @@
                                     </div>
                                     @if ($loadingServers)
                                         <div class="command-palette-status">
-                                            <svg class="size-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"
-                                                aria-hidden="true">
-                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
-                                                    stroke-width="3"></circle>
-                                                <path class="opacity-75" fill="currentColor"
-                                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                                                </path>
-                                            </svg>
+                                            <x-ui.progress variant="spinner" size="sm" inline />
                                             <span>Loading servers…</span>
                                         </div>
                                     @elseif (count($availableServers) > 0)
@@ -535,14 +522,7 @@
                                     </div>
                                     @if ($loadingDestinations)
                                         <div class="command-palette-status">
-                                            <svg class="size-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"
-                                                aria-hidden="true">
-                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
-                                                    stroke-width="3"></circle>
-                                                <path class="opacity-75" fill="currentColor"
-                                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                                                </path>
-                                            </svg>
+                                            <x-ui.progress variant="spinner" size="sm" inline />
                                             <span>Loading destinations…</span>
                                         </div>
                                     @elseif (count($availableDestinations) > 0)
@@ -583,14 +563,7 @@
                                     </div>
                                     @if ($loadingProjects)
                                         <div class="command-palette-status">
-                                            <svg class="size-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"
-                                                aria-hidden="true">
-                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
-                                                    stroke-width="3"></circle>
-                                                <path class="opacity-75" fill="currentColor"
-                                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                                                </path>
-                                            </svg>
+                                            <x-ui.progress variant="spinner" size="sm" inline />
                                             <span>Loading projects…</span>
                                         </div>
                                     @elseif (count($availableProjects) > 0)
@@ -631,14 +604,7 @@
                                     </div>
                                     @if ($loadingEnvironments)
                                         <div class="command-palette-status">
-                                            <svg class="size-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"
-                                                aria-hidden="true">
-                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
-                                                    stroke-width="3"></circle>
-                                                <path class="opacity-75" fill="currentColor"
-                                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                                                </path>
-                                            </svg>
+                                            <x-ui.progress variant="spinner" size="sm" inline />
                                             <span>Loading environments…</span>
                                         </div>
                                     @elseif (count($availableEnvironments) > 0)
@@ -666,7 +632,7 @@
                             <div wire:loading.flex
                                 wire:target="selectServer,selectDestination,selectProject,selectEnvironment"
                                 class="absolute inset-0 z-10 hidden items-center justify-center bg-white/40 backdrop-blur-[1px] dark:bg-black/30">
-                                <x-loading text="Loading selection…" />
+                                <x-ui.progress variant="spinner" text="Loading selection…" />
                             </div>
                         </div>
                     @endif
@@ -821,219 +787,39 @@
     {{-- Create resource modals: always mounted with stable Livewire keys so
          Alpine teleport can open them. Do not loop @livewire() — Livewire
          ignores a third positional key arg and collides component ids. --}}
-    @php
-        $createModalShell = 'application-settings-form application-settings-section relative max-h-[calc(100dvh-2rem)] w-full lg:w-auto lg:min-w-2xl lg:max-w-4xl';
-        $createModalClose = 'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-500 outline-0 transition-colors hover:bg-neutral-100 hover:text-black focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg';
-    @endphp
-
-    <div x-data="{ modalOpen: false }" @open-create-modal-project.window="modalOpen = true"
-        @keydown.window.escape="modalOpen=false" class="relative w-auto h-auto">
-        <template x-teleport="body">
-            <div x-show="modalOpen" x-init="$watch('modalOpen', value => {
-                if (value) {
-                    setTimeout(() => {
-                        const firstInput = $el.querySelector('input, textarea, select');
-                        if (firstInput) firstInput.focus();
-                    }, 200);
-                }
-            })" class="fixed inset-0 z-99 overflow-y-auto" x-cloak>
-                <div x-show="modalOpen" x-transition:enter="ease-out duration-100"
-                    x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                    x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100"
-                    x-transition:leave-end="opacity-0" @click="modalOpen=false"
-                    class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-[2px]"></div>
-                <div @click.self="modalOpen=false"
-                    class="relative flex min-h-full items-start justify-center p-4 sm:items-center">
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                        x-transition:enter="ease-out duration-100"
-                        x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave="ease-in duration-100"
-                        x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                        class="{{ $createModalShell }}"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-dropdown)">
-                        <header class="flex-nowrap!">
-                            <h3 class="min-w-0 flex-1 truncate">New project</h3>
-                            <button type="button" @click="modalOpen=false" class="{{ $createModalClose }}">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-                        <div class="application-settings-section-body min-h-0 flex-1 overflow-y-auto">
-                            <livewire:project.add-empty key="create-modal-project" />
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </template>
+    <div x-data="{ modalOpen: false }" x-on:open-create-modal-project.window="modalOpen = true" class="relative w-auto h-auto">
+        <x-ui.dialog.panel show="modalOpen" title="New project" size="auto"
+            panel-class="w-full lg:w-auto lg:min-w-2xl lg:max-w-4xl">
+            <livewire:project.add-empty key="create-modal-project" />
+        </x-ui.dialog.panel>
     </div>
 
-    <div x-data="{ modalOpen: false }" @open-create-modal-team.window="modalOpen = true"
-        @keydown.window.escape="modalOpen=false" class="relative w-auto h-auto">
-        <template x-teleport="body">
-            <div x-show="modalOpen" x-init="$watch('modalOpen', value => {
-                if (value) {
-                    setTimeout(() => {
-                        const firstInput = $el.querySelector('input, textarea, select');
-                        if (firstInput) firstInput.focus();
-                    }, 200);
-                }
-            })" class="fixed inset-0 z-99 overflow-y-auto" x-cloak>
-                <div x-show="modalOpen" x-transition:enter="ease-out duration-100"
-                    x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                    x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100"
-                    x-transition:leave-end="opacity-0" @click="modalOpen=false"
-                    class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-[2px]"></div>
-                <div @click.self="modalOpen=false"
-                    class="relative flex min-h-full items-start justify-center p-4 sm:items-center">
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                        x-transition:enter="ease-out duration-100"
-                        x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave="ease-in duration-100"
-                        x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                        class="{{ $createModalShell }}"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-dropdown)">
-                        <header class="flex-nowrap!">
-                            <h3 class="min-w-0 flex-1 truncate">New team</h3>
-                            <button type="button" @click="modalOpen=false" class="{{ $createModalClose }}">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-                        <div class="application-settings-section-body min-h-0 flex-1 overflow-y-auto">
-                            <livewire:team.create key="create-modal-team" />
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </template>
+    <div x-data="{ modalOpen: false }" x-on:open-create-modal-team.window="modalOpen = true" class="relative w-auto h-auto">
+        <x-ui.dialog.panel show="modalOpen" title="New team" size="auto"
+            panel-class="w-full lg:w-auto lg:min-w-2xl lg:max-w-4xl">
+            <livewire:team.create key="create-modal-team" />
+        </x-ui.dialog.panel>
     </div>
 
-    <div x-data="{ modalOpen: false }" @open-create-modal-storage.window="modalOpen = true"
-        @keydown.window.escape="modalOpen=false" class="relative w-auto h-auto">
-        <template x-teleport="body">
-            <div x-show="modalOpen" x-init="$watch('modalOpen', value => {
-                if (value) {
-                    setTimeout(() => {
-                        const firstInput = $el.querySelector('input, textarea, select');
-                        if (firstInput) firstInput.focus();
-                    }, 200);
-                }
-            })" class="fixed inset-0 z-99 overflow-y-auto" x-cloak>
-                <div x-show="modalOpen" x-transition:enter="ease-out duration-100"
-                    x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                    x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100"
-                    x-transition:leave-end="opacity-0" @click="modalOpen=false"
-                    class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-[2px]"></div>
-                <div @click.self="modalOpen=false"
-                    class="relative flex min-h-full items-start justify-center p-4 sm:items-center">
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                        x-transition:enter="ease-out duration-100"
-                        x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave="ease-in duration-100"
-                        x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                        class="{{ $createModalShell }}"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-dropdown)">
-                        <header class="flex-nowrap!">
-                            <h3 class="min-w-0 flex-1 truncate">New S3 storage</h3>
-                            <button type="button" @click="modalOpen=false" class="{{ $createModalClose }}">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-                        <div class="application-settings-section-body min-h-0 flex-1 overflow-y-auto">
-                            <livewire:storage.create key="create-modal-storage" />
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </template>
+    <div x-data="{ modalOpen: false }" x-on:open-create-modal-storage.window="modalOpen = true" class="relative w-auto h-auto">
+        <x-ui.dialog.panel show="modalOpen" title="New S3 storage" size="auto"
+            panel-class="w-full lg:w-auto lg:min-w-2xl lg:max-w-4xl">
+            <livewire:storage.create key="create-modal-storage" />
+        </x-ui.dialog.panel>
     </div>
 
-    <div x-data="{ modalOpen: false }" @open-create-modal-private-key.window="modalOpen = true"
-        @keydown.window.escape="modalOpen=false" class="relative w-auto h-auto">
-        <template x-teleport="body">
-            <div x-show="modalOpen" x-init="$watch('modalOpen', value => {
-                if (value) {
-                    setTimeout(() => {
-                        const firstInput = $el.querySelector('input, textarea, select');
-                        if (firstInput) firstInput.focus();
-                    }, 200);
-                }
-            })" class="fixed inset-0 z-99 overflow-y-auto" x-cloak>
-                <div x-show="modalOpen" x-transition:enter="ease-out duration-100"
-                    x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                    x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100"
-                    x-transition:leave-end="opacity-0" @click="modalOpen=false"
-                    class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-[2px]"></div>
-                <div @click.self="modalOpen=false"
-                    class="relative flex min-h-full items-start justify-center p-4 sm:items-center">
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                        x-transition:enter="ease-out duration-100"
-                        x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave="ease-in duration-100"
-                        x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                        class="{{ $createModalShell }}"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-dropdown)">
-                        <header class="flex-nowrap!">
-                            <h3 class="min-w-0 flex-1 truncate">New private key</h3>
-                            <button type="button" @click="modalOpen=false" class="{{ $createModalClose }}">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-                        <div class="application-settings-section-body min-h-0 flex-1 overflow-y-auto">
-                            <livewire:security.private-key.create key="create-modal-private-key" />
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </template>
+    <div x-data="{ modalOpen: false }" x-on:open-create-modal-private-key.window="modalOpen = true" class="relative w-auto h-auto">
+        <x-ui.dialog.panel show="modalOpen" title="New private key" size="auto"
+            panel-class="w-full lg:w-auto lg:min-w-2xl lg:max-w-4xl">
+            <livewire:security.private-key.create key="create-modal-private-key" />
+        </x-ui.dialog.panel>
     </div>
 
-    <div x-data="{ modalOpen: false }" @open-create-modal-source.window="modalOpen = true"
-        @keydown.window.escape="modalOpen=false" class="relative w-auto h-auto">
-        <template x-teleport="body">
-            <div x-show="modalOpen" x-init="$watch('modalOpen', value => {
-                if (value) {
-                    setTimeout(() => {
-                        const firstInput = $el.querySelector('input, textarea, select');
-                        if (firstInput) firstInput.focus();
-                    }, 200);
-                }
-            })" class="fixed inset-0 z-99 overflow-y-auto" x-cloak>
-                <div x-show="modalOpen" x-transition:enter="ease-out duration-100"
-                    x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                    x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100"
-                    x-transition:leave-end="opacity-0" @click="modalOpen=false"
-                    class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-[2px]"></div>
-                <div @click.self="modalOpen=false"
-                    class="relative flex min-h-full items-start justify-center p-4 sm:items-center">
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                        x-transition:enter="ease-out duration-100"
-                        x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave="ease-in duration-100"
-                        x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                        class="{{ $createModalShell }}"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-dropdown)">
-                        <header class="flex-nowrap!">
-                            <h3 class="min-w-0 flex-1 truncate">New GitHub app</h3>
-                            <button type="button" @click="modalOpen=false" class="{{ $createModalClose }}">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-                        <div class="application-settings-section-body min-h-0 flex-1 overflow-y-auto">
-                            <livewire:source.github.create key="create-modal-source" />
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </template>
+    <div x-data="{ modalOpen: false }" x-on:open-create-modal-source.window="modalOpen = true" class="relative w-auto h-auto">
+        <x-ui.dialog.panel show="modalOpen" title="New GitHub app" size="auto"
+            panel-class="w-full lg:w-auto lg:min-w-2xl lg:max-w-4xl">
+            <livewire:source.github.create key="create-modal-source" />
+        </x-ui.dialog.panel>
     </div>
 
 </div>

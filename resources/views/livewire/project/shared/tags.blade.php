@@ -1,3 +1,17 @@
+{{-- One root element outside the @if: Livewire takes the first tag as the root, and an @if adds a comment first. --}}
+<div @class(['sm:col-span-2 lg:col-span-2' => $field])>
+@if ($field)
+    {{-- The Tags field of the application General page. --}}
+    <x-ui.field label="Tags" for="resource-tags" error-key="names"
+        helper="Group resources with team tags, for example production or customer-a. Enter adds a tag; a new name makes a team tag.">
+        <x-ui.tag-input id="resource-tags" wire:model.live="names" :value="$names" aria-label="Tags" placeholder="Add a tag"
+            :suggest="collect($tags)->map(fn ($tag) => ['value' => $tag->name])->values()->all()"
+            :invalid="$errors->has('names') || $errors->has('names.*')" :disabled="! auth()->user()?->can('update', $resource)" />
+        @foreach ($errors->get('names.*') as $messages)
+            <p class="text-[12px] text-error">{{ $messages[0] }}</p>
+        @endforeach
+    </x-ui.field>
+@else
 <div class="flex flex-col gap-6">
     <x-application.settings-section id="tag-assignment-section" title="Tags"
         helper="Organize this resource with reusable team tags. Separate multiple tag names with spaces.">
@@ -26,7 +40,7 @@
             <div wire:key="assigned-tag-{{ $tag->id }}"
                 class="flex min-h-12 items-center gap-3 border-b border-neutral-200 px-4 py-2.5 last:border-b-0 dark:border-white/[0.07]">
                 <div
-                    class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 ring-1 ring-neutral-200 dark:bg-white/[0.05] dark:text-fg-dim dark:ring-white/[0.07]">
+                    class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 ring-1 ring-neutral-200 dark:bg-white/[0.025] dark:text-fg-dim dark:ring-white/[0.07]">
                     <x-reicon name="tags" class="size-4" />
                 </div>
                 <span class="min-w-0 flex-1 truncate text-sm font-medium text-black dark:text-fg">
@@ -61,4 +75,6 @@
             </x-application.settings-section>
         @endif
     @endcan
+</div>
+@endif
 </div>

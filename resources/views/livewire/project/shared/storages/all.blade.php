@@ -1,39 +1,37 @@
 @php
     $hasSourcePaths = $resource->persistentStorages->contains(fn ($storage) => filled($storage->host_path));
-    $gridClass = match (true) {
-        $supportsPreviewSuffix => 'volumes-table-grid-with-pr',
-        $showActionsColumn => 'volumes-table-grid',
-        default => 'volumes-table-grid-readonly',
-    };
+    $storageColumns = implode(' ', array_filter([
+        'minmax(11rem,1fr)', $hasSourcePaths ? 'minmax(11rem,1fr)' : null, 'minmax(11rem,1fr)',
+        $supportsPreviewSuffix ? '9rem' : null, '5rem', $showActionsColumn ? '5.5rem' : null,
+    ]));
 @endphp
 
 <div class="flex w-full flex-col">
     @if (data_get($resource, 'build_pack') === 'dockercompose')
-        <div
-            class="border-b border-neutral-200 px-4 py-3 text-[13px] leading-5 text-amber-800 dark:border-white/[0.08] dark:text-amber-300/90">
+        <x-ui.notice tone="warning" class="mb-4">
             Docker Compose volume mounts are read-only here. Edit the compose file and reload it to change volumes.
-        </div>
+        </x-ui.notice>
     @endif
 
     @if ($resource->persistentStorages->isNotEmpty())
-        <div class="data-table w-full">
-            <div class="data-table-header {{ $gridClass }} {{ $hasSourcePaths ? 'has-source' : '' }}">
-                <span>Storage Name</span>
+        <x-ui.table label="Storages" min-width="44rem" :columns="$storageColumns">
+<x-slot:head>
+                <x-ui.table.th>Storage name</x-ui.table.th>
                 @if ($hasSourcePaths)
-                    <span>Source Path</span>
+                    <x-ui.table.th>Source path</x-ui.table.th>
                 @endif
-                <span>Destination Path</span>
+                <x-ui.table.th>Destination path</x-ui.table.th>
                 @if ($supportsPreviewSuffix)
-                    <div class="volumes-col-pr flex items-center gap-1.5">
+                    <x-ui.table.th><span class="flex items-center gap-1.5">
                         <span>PR suffix</span>
                         <x-helper helper="Adds -pr-N to the storage name or path so each preview uses isolated data. Disabling it shares production data with previews." />
-                    </div>
+                    </span></x-ui.table.th>
                 @endif
-                <span class="volumes-col-backup text-center">Backup</span>
+                <x-ui.table.th align="center">Backup</x-ui.table.th>
                 @if ($showActionsColumn)
-                    <span class="volumes-col-actions text-right">Actions</span>
+                    <x-ui.table.th align="right">Actions</x-ui.table.th>
                 @endif
-            </div>
+            </x-slot:head>
 
             @foreach ($this->storages as $storage)
                 @php
@@ -50,10 +48,8 @@
                 @endphp
 
                 @if ($inputsReadonly)
-                    <div class="env-table-item" wire:key="storage-row-{{ $id }}">
-                        <div class="data-table-row {{ $gridClass }} {{ $hasSourcePaths ? 'has-source' : '' }} text-[13px] text-neutral-700 dark:text-fg-dim">
-                            <div class="volumes-cell-name min-w-0">
-                                <span class="volumes-mobile-label volumes-field-label">Storage Name</span>
+                    <x-ui.table.row wire:key="storage-row-{{ $id }}">
+                            <x-ui.table.cell label="Storage name"  class="min-w-0">
                                 <div class="flex min-w-0 items-center gap-2">
                                     <span
                                         class="min-w-0 truncate text-[13px] font-medium text-neutral-950 dark:text-fg"
@@ -69,70 +65,59 @@
                                         Coolify does not apply the driver options of this volume because it was created before they were supported. To apply them: stop the resource, back up any data you need, delete this entry together with the Docker volume, then redeploy.
                                     </span>
                                 @endif
-                            </div>
+                            </x-ui.table.cell>
 
                             @if ($hasSourcePaths)
-                                <div class="volumes-cell-source min-w-0">
-                                    <span class="volumes-mobile-label volumes-field-label">Source Path</span>
+                                <x-ui.table.cell label="Source path"  class="min-w-0">
                                     @if (filled($storage->host_path))
                                         <x-forms.input aria-label="Source Path" :value="$storage->host_path" readonly />
                                     @else
                                         <span class="data-table-cell-dash">-</span>
                                     @endif
-                                </div>
+                                </x-ui.table.cell>
                             @endif
 
-                            <div class="volumes-cell-dest min-w-0">
-                                <span class="volumes-mobile-label volumes-field-label">Destination Path</span>
+                            <x-ui.table.cell label="Destination path"  class="min-w-0">
                                 <span
                                     class="block min-w-0 truncate text-[13px] text-neutral-950 dark:text-fg"
                                     title="{{ $form['mountPath'] }}">{{ $form['mountPath'] }}</span>
-                            </div>
+                            </x-ui.table.cell>
 
                             @if ($supportsPreviewSuffix)
-                                <div class="volumes-col-pr min-w-0">
-                                    <div class="volumes-mobile-label volumes-field-label flex items-center gap-1.5">
-                                        <span>PR suffix</span>
-                                        <x-helper helper="Adds -pr-N to the storage name or path so each preview uses isolated data. Disabling it shares production data with previews." />
-                                    </div>
+                                <x-ui.table.cell label="PR suffix"  class="min-w-0">
                                     <span>{{ $form['isPreviewSuffixEnabled'] ? 'Add suffix' : 'Share volume' }}</span>
-                                </div>
+                                </x-ui.table.cell>
                             @endif
 
-                            <div class="volumes-col-backup flex items-center justify-center gap-1.5">
-                                <span class="volumes-mobile-label volumes-field-label">Backup</span>
+                            <x-ui.table.cell label="Backup" align="center"  class="flex items-center justify-center gap-1.5">
                                 @if ($hasEnabledBackup)
                                     @if ($backupUrl)
-                                        <a href="{{ $backupUrl }}" @class([
-                                            'table-badge underline-offset-2 hover:underline',
-                                            'table-badge-success' => $hasS3Backup,
-                                        ])
+                                        <a href="{{ $backupUrl }}" class="underline-offset-2 hover:underline"
                                             title="Volume backup is enabled"
                                             aria-label="{{ $hasS3Backup ? 'Backups are saved to S3' : 'Backups are stored locally only' }}">
-                                            {{ $hasS3Backup ? 'S3' : 'Local' }}
+                                            <x-ui.badge variant="tag" :tone="$hasS3Backup ? 'success' : 'neutral'">{{ $hasS3Backup ? 'S3' : 'Local' }}</x-ui.badge>
                                         </a>
                                     @else
-                                        <span @class(['table-badge', 'table-badge-success' => $hasS3Backup])
+                                        <x-ui.badge variant="tag" :tone="$hasS3Backup ? 'success' : 'neutral'"
                                             title="Volume backup is enabled"
                                             aria-label="{{ $hasS3Backup ? 'Backups are saved to S3' : 'Backups are stored locally only' }}">
                                             {{ $hasS3Backup ? 'S3' : 'Local' }}
-                                        </span>
+                                        </x-ui.badge>
                                     @endif
                                 @else
                                     <span class="data-table-cell-dash">-</span>
                                 @endif
-                            </div>
+                            </x-ui.table.cell>
 
                             @if ($showBackupAction)
-                                <div
-                                    class="volumes-col-actions volumes-cell-actions flex flex-nowrap items-center justify-end gap-1.5">
+                                <x-ui.table.actions>
                                     @if ($canUpdate && ! $form['canDeleteStale'] && ! $form['canDeleteToApplyDriverOptions'])
                                         <x-modal-input title="Configure Volume Backup" :wireIgnore="false">
                                             <x-slot:content>
-                                                <button type="button" class="icon-button shrink-0" title="Configure volume backup"
-                                                    aria-label="Configure backup for {{ $form['name'] }}">
+                                                <x-ui.button variant="ghost" size="sm" square class="shrink-0"
+                                                    label="Configure backup for {{ $form['name'] }}">
                                                     <x-reicon name="database" class="size-3.5" />
-                                                </button>
+                                                </x-ui.button>
                                             </x-slot:content>
                                             @if ($resource instanceof \App\Models\Application)
                                                 <livewire:project.application.backup.create :application="$resource"
@@ -213,15 +198,13 @@
                                     @else
                                         <span class="text-neutral-400 dark:text-fg-faint">—</span>
                                     @endif
-                                </div>
+                                </x-ui.table.actions>
                             @endif
-                        </div>
-                    </div>
+                        </x-ui.table.row>
                 @else
                     <form wire:submit="submit({{ $id }})" class="env-table-item" wire:key="storage-row-{{ $id }}">
-                        <div class="data-table-row {{ $gridClass }} {{ $hasSourcePaths ? 'has-source' : '' }}">
-                            <div class="volumes-cell-name min-w-0">
-                                <span class="volumes-mobile-label volumes-field-label">Storage Name</span>
+                        <x-ui.table.row>
+                            <x-ui.table.cell label="Storage name"  class="min-w-0">
                                 <div class="flex min-w-0 items-center gap-2">
                                     <div class="min-w-0 flex-1">
                                         <x-forms.input id="forms.{{ $id }}.name" required :readonly="$form['isShared']" />
@@ -232,64 +215,53 @@
                                         class="block text-xs text-neutral-500 underline underline-offset-2 hover:text-black dark:text-fg-dim dark:hover:text-fg">SQLite
                                         database {{ $storage->standaloneSqlite->name }}</a>
                                 @endif
-                            </div>
+                            </x-ui.table.cell>
 
                             @if ($hasSourcePaths)
-                                <div class="volumes-cell-source min-w-0">
-                                    <span class="volumes-mobile-label volumes-field-label">Source Path</span>
+                                <x-ui.table.cell label="Source path"  class="min-w-0">
                                     @if (filled($storage->host_path))
                                         <x-forms.input aria-label="Source Path" :value="$storage->host_path" readonly />
                                     @else
                                         <span class="data-table-cell-dash">-</span>
                                     @endif
-                                </div>
+                                </x-ui.table.cell>
                             @endif
 
-                            <div class="volumes-cell-dest min-w-0">
-                                <span class="volumes-mobile-label volumes-field-label">Destination Path</span>
+                            <x-ui.table.cell label="Destination path"  class="min-w-0">
                                 <x-forms.input id="forms.{{ $id }}.mountPath" required
                                     placeholder="/path/in/container" />
-                            </div>
+                            </x-ui.table.cell>
 
                             @if ($supportsPreviewSuffix)
-                                <div class="volumes-col-pr min-w-0">
-                                    <div class="volumes-mobile-label volumes-field-label flex items-center gap-1.5">
-                                        <span>PR suffix</span>
-                                        <x-helper helper="Adds -pr-N to the storage name or path so each preview uses isolated data. Disabling it shares production data with previews." />
-                                    </div>
+                                <x-ui.table.cell label="PR suffix"  class="min-w-0">
                                     <x-forms.listbox id="forms.{{ $id }}.isPreviewSuffixEnabled" portal :options="[
                                         ['value' => true, 'label' => 'Add suffix'],
                                         ['value' => false, 'label' => 'Share volume'],
                                     ]" canGate="update" :canResource="$resource" />
-                                </div>
+                                </x-ui.table.cell>
                             @endif
 
-                            <div class="volumes-col-backup flex items-center justify-center gap-1.5">
-                                <span class="volumes-mobile-label volumes-field-label">Backup</span>
+                            <x-ui.table.cell label="Backup" align="center"  class="flex items-center justify-center gap-1.5">
                                 @if ($hasEnabledBackup)
                                     @if ($backupUrl)
-                                        <a href="{{ $backupUrl }}" @class([
-                                            'table-badge underline-offset-2 hover:underline',
-                                            'table-badge-success' => $hasS3Backup,
-                                        ])
+                                        <a href="{{ $backupUrl }}" class="underline-offset-2 hover:underline"
                                             title="Volume backup is enabled"
                                             aria-label="{{ $hasS3Backup ? 'Backups are saved to S3' : 'Backups are stored locally only' }}">
-                                            {{ $hasS3Backup ? 'S3' : 'Local' }}
+                                            <x-ui.badge variant="tag" :tone="$hasS3Backup ? 'success' : 'neutral'">{{ $hasS3Backup ? 'S3' : 'Local' }}</x-ui.badge>
                                         </a>
                                     @else
-                                        <span @class(['table-badge', 'table-badge-success' => $hasS3Backup])
+                                        <x-ui.badge variant="tag" :tone="$hasS3Backup ? 'success' : 'neutral'"
                                             title="Volume backup is enabled"
                                             aria-label="{{ $hasS3Backup ? 'Backups are saved to S3' : 'Backups are stored locally only' }}">
                                             {{ $hasS3Backup ? 'S3' : 'Local' }}
-                                        </span>
+                                        </x-ui.badge>
                                     @endif
                                 @else
                                     <span class="data-table-cell-dash">-</span>
                                 @endif
-                            </div>
+                            </x-ui.table.cell>
 
-                            <div
-                                class="volumes-col-actions volumes-cell-actions flex flex-nowrap items-center justify-end gap-1.5">
+                            <x-ui.table.actions>
                                 <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Update</button>
                                 @php
                                     $hasBackupAction = auth()->user()?->can('update', $resource)
@@ -297,10 +269,10 @@
                                             || (method_exists($resource, 'isBackupSolutionAvailable') && $resource->isBackupSolutionAvailable()));
                                 @endphp
                                 @if ($form['isShared'] && ! $hasBackupAction)
-                                    <button type="button" wire:click="submit({{ $id }})" class="icon-button shrink-0"
-                                        title="Update storage" aria-label="Update {{ $form['name'] }}">
+                                    <x-ui.button variant="ghost" size="sm" square wire:click="submit({{ $id }})" class="shrink-0"
+                                        label="Update {{ $form['name'] }}">
                                         <x-reicon name="check" class="size-3.5" />
-                                    </button>
+                                    </x-ui.button>
                                 @else
                                     <x-table.row-actions label="Storage actions">
                                         <x-table.row-action wire:click="submit({{ $id }})">Update</x-table.row-action>
@@ -347,60 +319,37 @@
                                         @endunless
                                     </x-table.row-actions>
                                 @endif
-                            </div>
-                        </div>
+                            </x-ui.table.actions>
+                        </x-ui.table.row>
                     </form>
                 @endif
             @endforeach
-        </div>
+        </x-ui.table>
     @endif
 
     @if ($pendingRename)
-        <div x-data="{ modalOpen: true }" wire:key="rename-volume-modal-{{ md5(json_encode($pendingRename)) }}"
-            @keydown.escape.window="if (modalOpen) { modalOpen = false; $wire.cancelRename({{ $pendingRename['storageId'] }}) }"
-            :class="{ 'z-40': modalOpen }" class="relative h-auto w-auto">
-            <template x-teleport="body">
-                <div x-show="modalOpen"
-                    class="fixed inset-0 z-99 flex min-h-full items-center justify-center overflow-y-auto p-4" x-cloak>
-                    <div x-show="modalOpen" class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"></div>
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen" role="dialog" aria-modal="true"
-                        x-transition:enter="ease-out duration-100"
-                        x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                        class="application-settings-form application-settings-section relative w-full lg:min-w-[36rem] lg:max-w-2xl"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-modal)">
-                        <header>
-                            <h3>Change the volume name?</h3>
-                            <button type="button" aria-label="Close"
-                                @click="modalOpen = false; $wire.cancelRename({{ $pendingRename['storageId'] }})"
-                                class="flex size-7 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-                        <div class="application-settings-section-body">
-                            <x-callout type="warning" title="The data does not move to the new volume" class="mb-4">
-                                <ul class="mt-2 ml-4 list-disc">
-                                    <li>Changing the name does not rename or move the Docker volume.</li>
-                                    <li>After the next restart or deployment, the resource uses the Docker volume <strong>{{ $pendingRename['to'] }}</strong>. If that volume does not exist, Docker creates it empty.</li>
-                                    <li>Your data stays in <strong>{{ $pendingRename['from'] }}</strong>. Coolify does not copy it, and does not delete it when you delete this resource.</li>
-                                    <li>To keep your data, stop the resource and copy the data into the new volume before you start it again.</li>
-                                </ul>
-                            </x-callout>
-
-                            <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                <x-forms.button
-                                    @click="modalOpen = false; $wire.cancelRename({{ $pendingRename['storageId'] }})">
-                                    Cancel
-                                </x-forms.button>
-                                <x-forms.button wire:click="submit({{ $pendingRename['storageId'] }}, true)"
-                                    @click="modalOpen = false" isError>
-                                    Change Volume Name
-                                </x-forms.button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </template>
+        <div x-data="{ modalOpen: true }" wire:key="rename-volume-modal-{{ md5(json_encode($pendingRename)) }}">
+            <x-ui.dialog.panel show="modalOpen" title="Change the volume name?" size="lg"
+                close="modalOpen = false; $wire.cancelRename({{ $pendingRename['storageId'] }})" :close-on-backdrop="false">
+                <x-callout type="warning" title="The data does not move to the new volume">
+                    <ul class="mt-2 ml-4 list-disc">
+                        <li>Changing the name does not rename or move the Docker volume.</li>
+                        <li>After the next restart or deployment, the resource uses the Docker volume <strong>{{ $pendingRename['to'] }}</strong>. If that volume does not exist, Docker creates it empty.</li>
+                        <li>Your data stays in <strong>{{ $pendingRename['from'] }}</strong>. Coolify does not copy it, and does not delete it when you delete this resource.</li>
+                        <li>To keep your data, stop the resource and copy the data into the new volume before you start it again.</li>
+                    </ul>
+                </x-callout>
+                <x-slot:footer>
+                    <x-forms.button
+                        @click="modalOpen = false; $wire.cancelRename({{ $pendingRename['storageId'] }})">
+                        Cancel
+                    </x-forms.button>
+                    <x-forms.button wire:click="submit({{ $pendingRename['storageId'] }}, true)"
+                        @click="modalOpen = false" isError>
+                        Change Volume Name
+                    </x-forms.button>
+                </x-slot:footer>
+            </x-ui.dialog.panel>
         </div>
     @endif
 

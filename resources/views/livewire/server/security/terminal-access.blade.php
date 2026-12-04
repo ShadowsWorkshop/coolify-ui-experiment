@@ -1,42 +1,42 @@
-<div class="application-settings-form w-full">
-    <x-application.settings-section id="server-terminal-access-section" title="Terminal access"
-        helper="Control dashboard terminal access for this server and its containers.">
-        <x-slot:badges>
-            <x-status-badge :status="$isTerminalEnabled ? 'Enabled' : 'Disabled'" :type="$isTerminalEnabled ? 'success' : 'neutral'" />
-        </x-slot:badges>
-        <x-slot:actions>
-            @can('update', $server)
-                <div wire:key="terminal-access-change-{{ $isTerminalEnabled }}">
-                    <x-modal-confirmation title="Confirm Terminal Access Change?"
-                        temporaryDisableTwoStepConfirmation
-                        buttonTitle="{{ $isTerminalEnabled ? 'Disable terminal' : 'Enable terminal' }}"
-                        submitAction="toggleTerminal" :actions="[
-                            $isTerminalEnabled
-                                ? 'Disable terminal access for this server and all of its containers.'
-                                : 'Enable terminal access for this server and all of its containers.',
-                            'The change takes effect immediately for every user.',
-                        ]" confirmationText="{{ $server->name }}"
-                        shortConfirmationLabel="Server Name"
-                        step3ButtonText="{{ $isTerminalEnabled ? 'Disable Terminal' : 'Enable Terminal' }}"
-                        :isHighlightedButton="!$isTerminalEnabled" />
-                </div>
-            @endcan
-        </x-slot:actions>
+{{--
+    Terminal access of a server: a field in the Configuration section of its General page, a select like Server role.
+    A change asks first (the server name and the password), then applies at once for every user.
+--}}
+@php
+    $terminalOptions = [
+        ['value' => 'on', 'label' => 'On', 'tone' => 'success', 'description' => 'Team admins can open a terminal on this server and its containers.'],
+        ['value' => 'off', 'label' => 'Off', 'tone' => 'neutral', 'description' => 'No one can open a terminal from the dashboard, administrators included.'],
+    ];
+@endphp
+<div data-terminal-access="{{ $isTerminalEnabled ? 'on' : 'off' }}">
+    <x-ui.field label="Terminal access">
+        <x-slot:labelSuffix><x-ui.tooltip label="About Terminal access" align="start"><x-slot:content>The terminal of the dashboard, for this server and its containers. Off blocks it for every user, administrators included. Only administrators and owners can change it.</x-slot:content></x-ui.tooltip></x-slot:labelSuffix>
+        <x-ui.select canGate="update" :canResource="$server" id="terminalAccess" onChange="requestTerminalChange" :options="$terminalOptions" />
+    </x-ui.field>
 
-        <div class="flex items-start gap-3">
-            <div
-                class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-fg-dim">
-                <x-reicon name="browser-terminal" class="size-4" />
-            </div>
-            <div>
-                <p class="text-sm font-medium text-neutral-950 dark:text-fg">
-                    {{ $isTerminalEnabled ? 'Dashboard terminal is available' : 'Dashboard terminal is blocked' }}
-                </p>
-                <p class="mt-1 max-w-xl text-xs leading-5 text-neutral-500 dark:text-fg-dim">
-                    This setting applies to every user, including administrators and the team owner.
-                    Only administrators and owners can change it.
-                </p>
-            </div>
-        </div>
-    </x-application.settings-section>
+    {{-- On the body: this field is inside the form of the General page, and the dialog has its own fields. --}}
+    @teleport('body')
+    <div wire:key="terminal-access-change-{{ $isTerminalEnabled ? 'on' : 'off' }}">
+        <x-modal-confirmation title="{{ $isTerminalEnabled ? 'Turn off terminal access?' : 'Turn on terminal access?' }}"
+            temporaryDisableTwoStepConfirmation submitAction="toggleTerminal" :actions="[
+                $isTerminalEnabled
+                    ? 'No one can open a terminal on this server or its containers from the dashboard, administrators included.'
+                    : 'Team admins can open a terminal on this server and its containers from the dashboard.',
+                'The change applies at once, for every user.',
+            ]" confirmationText="{{ $server->name }}" shortConfirmationLabel="Server Name"
+            step3ButtonText="{{ $isTerminalEnabled ? 'Turn off terminal access' : 'Turn on terminal access' }}">
+            <x-slot:trigger>
+                <x-ui.button id="terminal-access-confirmation-trigger" class="hidden" aria-hidden="true" />
+            </x-slot:trigger>
+        </x-modal-confirmation>
+    </div>
+    @endteleport
+
+    @script
+        <script>
+            $wire.on('open-terminal-access-confirmation', () => {
+                document.getElementById('terminal-access-confirmation-trigger')?.click();
+            });
+        </script>
+    @endscript
 </div>

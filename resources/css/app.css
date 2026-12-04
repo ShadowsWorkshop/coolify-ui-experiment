@@ -5,10 +5,24 @@
 
 @import "./utilities.css";
 
+/* Component system (docs/ui/README.md). */
+@import "./ui/foundations.css";
+@import "./ui/forms.css";
+@import "./ui/overlays.css";
+@import "./ui/data.css";
+@import "./ui/connection.css";
+@import "./ui/traefik-features.css";
+@import "./ui/nav-active.css";
+@import "./ui/top-bar.css";
+@import "./ui/deployment.css";
+@import "./ui/webhooks.css";
+@import "./ui/scaling.css";
+@import "./ui/previews.css";
+@import "./ui/rollback.css";
+
 @plugin 'tailwind-scrollbar';
 @plugin '@tailwindcss/typography';
 @plugin '@tailwindcss/forms';
-
 
 @source '../../storage/framework/views/*.php';
 
@@ -53,7 +67,6 @@
     --color-brand: #6b16ed;
     --color-brand-hover: #7317ff;
     --color-brand-press: #5a12c7;
-    --color-brand-depth: #4a0fa3;
     --color-brand-light: #a391ff;
     --color-coolgray-100: oklch(20.9% 0 0);
     --color-coolgray-200: oklch(24.35% 0 0);
@@ -102,98 +115,36 @@
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Standard buttons have a compact physical edge. Hover lifts the face by 1px;
-   pressing nudges it down while the depth disappears. */
-.button:not(:disabled) {
-    --button-depth-color: rgb(0 0 0 / 0.22);
-    --button-depth: 0 2px 0 var(--button-depth-color);
-    --button-depth-hover: 0 3px 0 var(--button-depth-color);
-
-    box-shadow: var(--button-depth);
+/* Buttons follow Gitbay (utilities.css .button). Every variant has the same focus ring: 2px of
+   the accent at 60%, no offset (the danger button too). It is unlayered so it wins over the
+   global button:focus-visible ring below. */
+.button:focus-visible,
+.split-action-main:focus-visible,
+.split-action-caret:focus-visible {
+    outline: none;
+    box-shadow: var(--btn-drop, 0 0 #0000), 0 0 0 2px var(--ui-focus-color);
 }
 
-.button.button-highlighted:not(:disabled),
-.button[isHighlighted]:not(:disabled) {
-    --button-depth-color: var(--color-coollabs-300);
-}
-
-.dark .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled) {
-    --button-depth-color: color-mix(in srgb, var(--color-brand) 35%, transparent);
-    background-color: color-mix(in srgb, var(--color-brand) 14%, transparent);
-    border-color: color-mix(in srgb, var(--color-brand-light) 24%, transparent);
-    color: oklch(from var(--color-brand-light) 93.5% 0.03 h);
-}
-
-.dark .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled):hover {
-    background-color: color-mix(in srgb, var(--color-brand) 18%, transparent);
-    border-color: color-mix(in srgb, var(--color-brand-light) 34%, transparent);
-}
-
-.dark .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled) svg {
-    color: var(--color-brand-light);
-    opacity: 1;
-}
-
-.dark .button.button-highlighted:not(:disabled),
-.dark .button[isHighlighted]:not(:disabled) {
-    background: var(--color-brand);
-    border-color: transparent;
-    color: var(--color-brand-foreground);
-    --button-depth-color: var(--color-brand-depth);
-}
-
-.dark .button.button-highlighted:not(:disabled):hover,
-.dark .button[isHighlighted]:not(:disabled):hover {
-    background: var(--color-brand-hover);
-}
-
-.button.button-error:not(:disabled) {
-    --button-depth-color: var(--color-red-300);
-}
-
-.dark .button.button-error:not(:disabled) {
-    --button-depth-color: var(--color-red-800);
-}
-
-/* Keep the shared focus indicator when the depth shadow owns box-shadow. */
-.button:not(:disabled):focus-visible {
-    box-shadow: var(--button-depth), 0 0 0 1px var(--color-accent);
-}
-
-.button:not(:disabled):hover {
-    transform: translateY(-1px);
-    box-shadow: var(--button-depth-hover);
-}
-
-.button:not(:disabled):hover:focus-visible {
-    box-shadow: var(--button-depth-hover), 0 0 0 1px var(--color-accent);
-}
-
-/* Destructive buttons keep a focus indicator in their own red instead of the accent. */
-.button.button-error:not(:disabled):focus-visible {
-    box-shadow: var(--button-depth), 0 0 0 1px var(--color-red-500);
-}
-
-.button.button-error:not(:disabled):hover:focus-visible {
-    box-shadow: var(--button-depth-hover), 0 0 0 1px var(--color-red-500);
-}
-
-/* Highlighted buttons share the accent hue, so a flush ring reads as a stray
-   border. Offset the indicator with an outline to leave a clear gap. */
-.button.button-highlighted:not(:disabled):focus-visible,
-.button[isHighlighted]:not(:disabled):focus-visible {
-    box-shadow: var(--button-depth);
-    outline: 1px solid var(--color-accent);
-    outline-offset: 2px;
-}
-
-.button.button-highlighted:not(:disabled):hover:focus-visible,
-.button[isHighlighted]:not(:disabled):hover:focus-visible {
-    box-shadow: var(--button-depth-hover);
-}
-
-/* Other button-like controls retain the lighter scale feedback. */
+/* Press: the Gitbay squish (scale 0.96, in 100ms, back in 280ms). Hover changes only the fill. */
 .button,
+.split-action-main,
+.split-action-caret {
+    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, scale 280ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :is(.button, .split-action-main, .split-action-caret):active:not(:disabled, [aria-disabled="true"]) {
+        scale: 0.96;
+        transition-duration: 150ms, 150ms, 150ms, 150ms, 100ms;
+    }
+}
+
+/* A link button keeps its text color on hover (the global a:hover sets black / white). */
+a.button:hover {
+    color: var(--btn-variant-fg, var(--btn-fg));
+}
+
+/* Icon buttons and tabs keep a small scale feedback on click. */
 .icon-button,
 .app-tab,
 .split-action-main,
@@ -205,35 +156,6 @@
 
 .icon-button:not(:disabled):active,
 .app-tab:active {
-    transform: scale(0.97);
-}
-
-.button,
-.split-action-main,
-.split-action-caret {
-    transition-duration: 120ms, 120ms, 120ms, 80ms, 80ms;
-}
-
-.button:not(:disabled):active,
-.split-action-main:not(:disabled):active,
-.split-action-caret:not(:disabled):active {
-    transform: translateY(2px);
-    box-shadow: none;
-}
-
-/* Appearance → Style → Flat (data-nav-items="flat") removes the raised edge
-   everywhere, not only in the sidebar: the depth color goes transparent (the
-   !important beats the theme overrides of the variable) and the press uses
-   the scale feedback of .icon-button instead of the lift and sink. */
-html[data-nav-items="flat"] :is(.button, .split-action-main, .split-action-caret, .toast-icon) {
-    --button-depth-color: transparent !important;
-}
-
-html[data-nav-items="flat"] :is(.button, .split-action-main, .split-action-caret):not(:disabled):hover {
-    transform: none;
-}
-
-html[data-nav-items="flat"] :is(.button, .split-action-main, .split-action-caret):not(:disabled):active {
     transform: scale(0.97);
 }
 
@@ -253,7 +175,7 @@ select,
 
 /*
   Traffic-analytics chart tokens (light defaults; dark overrides below).
-  One source of truth shared by ApexCharts donuts, the geo choropleth SVG,
+  One source of truth shared by the charts, the geo choropleth SVG,
   and proportional bars — JS reads them at runtime via getComputedStyle.
   Palette validated with the dataviz skill; contrast ratios are recorded in
   the PR description. See resources/views/livewire/traffic/_geo.blade.php.
@@ -529,19 +451,23 @@ option {
     @apply dark:text-white dark:bg-coolgray-100;
 }
 
+/* Danger: the primary's gradient in red, from Gitbay's danger tokens (dashboard.css
+   --color-error-hi / -lo): #ef4444 + 8% white to #ef4444 + 16% black, a darker red edge
+   (--btn-danger-edge: light #dc2626, dark #b91c1c), white text. Hover: both stops 8% lighter.
+   Disabled: the same look at 50%. */
 .button.button-error {
-    @apply text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-900/30 border-red-300 dark:border-red-800;
+    --btn-hi: color-mix(in oklab, #ef4444, white 8%);
+    --btn-lo: color-mix(in oklab, #ef4444, black 16%);
+    --btn-variant-bg: var(--btn-lo);
+    --btn-variant-bg-hover: var(--btn-lo);
+    --btn-variant-edge: var(--btn-danger-edge);
+    --btn-variant-fg: #ffffff;
+    --btn-variant-image: linear-gradient(to bottom, var(--btn-hi), var(--btn-lo));
+    --btn-variant-image-hover: linear-gradient(to bottom, color-mix(in oklab, var(--btn-hi), white 8%), color-mix(in oklab, var(--btn-lo), white 8%));
+    color: #ffffff;
 }
 
-.button.button-error:disabled {
-    @apply text-neutral-300 dark:text-fg-faint bg-transparent dark:bg-transparent border-neutral-200 dark:border-white/[0.06];
-}
-
-.button-error:not(:disabled) {
-    @apply hover:bg-red-100 hover:text-red-900 dark:hover:bg-red-700 dark:hover:text-white;
-}
-
-button[isHighlighted]:not(:disabled) {
+button[isHighlighted] {
     @apply button-highlighted;
 }
 
@@ -655,11 +581,6 @@ tr td:first-child {
 .input.input-with-copy-and-peek {
     padding-right: 4.25rem;
 }
-
-.lds-heart {
-    animation: lds-heart 1.2s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
-}
-
 /* Loading feedback uses the brand-light accent in dark mode. */
 .dark .animate-spin {
     color: var(--color-brand-light) !important;
@@ -685,12 +606,8 @@ html[data-theme="custom"] .animate-spin {
     color: var(--theme-bright-color) !important;
 }
 
-/* Opt out of the brand spinner when the surrounding surface is a selected/neutral control
-   or a highlighted button, whose accent surface would camouflage a brand-colored spinner. */
-.dark .animate-spin.spinner-current,
-html[data-theme="custom"] .animate-spin.spinner-current,
-html[data-theme="custom"] .button-highlighted .animate-spin,
-html[data-theme="custom"] button[isHighlighted] .animate-spin {
+/* Inside a button the spinner takes the button text color (Gitbay), not the brand color. */
+html :is(.button, .ui-button, .split-action-main, .split-action-caret, button[isHighlighted]) .animate-spin {
     color: inherit !important;
 }
 
@@ -1111,15 +1028,6 @@ html:not(.dark) .application-console-shell[data-console-theme="system"] .termina
     overflow: hidden;
 }
 
-/* The header inset is tuned for 32px buttons. A full-width filter needs the
-   same gutter on both sides once the actions row wraps below the title.
-   Matches the base header selector's specificity so the shorthand cannot win. */
-@media (max-width: 640px) {
-    .application-settings-section.terminal-target-card > :is(header, .application-settings-section-header) {
-        padding-right: 1rem;
-    }
-}
-
 .terminal-target-card-list {
     max-height: min(70vh, 34rem);
     overflow-y: auto;
@@ -1361,6 +1269,27 @@ html:not(.dark) .application-console-shell[data-console-theme="system"] .termina
     --coollabs-canvas: oklch(97% 0 0);
     --coollabs-elevated: oklch(98% 0 0);
     --coollabs-recessed: oklch(96% 0 0);
+    /* Input fields (.input, .select, .listbox-trigger, .chip-input): a lighter
+       fill than the recessed surface and a soft border. A custom theme unsets
+       both, so its fields fall back to its own recessed fill and line. */
+    --input-bg: #f8f8f8;
+    --input-line: rgb(0 0 0 / 0.07);
+    /* Read-only and disabled fields: a see-through grey tint (a little darker
+       than the card under it), a dashed border and readable text, so they read
+       as "set elsewhere". */
+    --input-locked-bg: rgb(0 0 0 / 0.035);
+    --input-locked-line: rgb(0 0 0 / 0.13);
+    --input-locked-text: #525252;
+    /* Tables: one faint line for the frame, the header, rows and columns, and
+       a faint band for the header row and hovered rows. */
+    --table-line: rgb(0 0 0 / 0.035);
+    --table-band: rgb(0 0 0 / 0.02);
+    /* Cards in a collection (project, server, resource, …): a faint frame and
+       fill, a little stronger on hover. */
+    --tile-line: rgb(0 0 0 / 0.045);
+    --tile-fill: rgb(0 0 0 / 0.008);
+    --tile-line-hover: rgb(0 0 0 / 0.1);
+    --tile-fill-hover: rgb(0 0 0 / 0.015);
     --coollabs-base: oklch(100.0% 0 0);
     --coollabs-fill: oklch(92.2% 0 0);
     --coollabs-line: oklch(14.5% 0 0 / 0.1);
@@ -1383,31 +1312,48 @@ html:not(.dark) .application-console-shell[data-console-theme="system"] .termina
     /* Purple is the accent in dark mode too. Warning yellow stays on
        --color-warning for real warnings only (update available, attention). */
     --color-accent: var(--color-brand);
-    /* Cards sit one step above the #0a0a0a canvas. The top bar uses the canvas,
-       not this color. The sidebar uses --color-sidebar. */
+    /* Tiles and table rows (#121212) on the #141414 content canvas. The top
+       bar uses the canvas, not this color. The sidebar island shares the
+       canvas color. */
     --color-card: #121212;
-    --color-sidebar: #120e1a;
-    /* Dark surface ladder in hex (sRGB), not oklch: oklch lightness compresses
-       to near-black below ~15%, so oklch(15%) rendered as sRGB 11 and cards
-       could not lift off the content canvas (sRGB 10). These give clear,
-       visible steps: content 10 -> elevated 22 -> base 28 -> recessed 34.
-       Pure neutral (r=g=b), matching the neutral borders/text and the light
-       ladder, so every panel shares one temperature (no blue cast). */
-    --color-app: oklch(14.48% 0 0);
-    --color-panel: oklch(19.13% 0 0);
+    --color-sidebar: #141414;
+    /* Dark surface ladder in hex (sRGB), pure neutral (r=g=b). The content
+       canvas, the top bar and the panel share one color (#141414); cards,
+       tables, inputs, menus and modals step up from it: elevated 24 ->
+       base 26 -> recessed (inputs) 29 -> selected 36 -> fill 38. */
+    --color-app: #141414;
+    --color-panel: #141414;
+    --color-base: #141414;
     --coollabs-canvas: var(--color-app);
-    --coollabs-elevated: oklch(20.02% 0 0);
-    --coollabs-recessed: oklch(25.2% 0 0);
-    --coollabs-base: oklch(22.64% 0 0);
-    --coollabs-fill: oklch(29.31% 0 0);
-    --color-surface: oklch(20.02% 0 0);
-    --color-raised: oklch(22.64% 0 0);
-    --color-selected: oklch(26.86% 0 0);
-    --color-log: oklch(15.91% 0 0);
-    --coollabs-line: oklch(36% 0 0);
-    /* Kept about 1.6:1 on the canvas so dark cards
-       and tables show a visible edge instead of blending into the canvas. */
-    --coollabs-hairline: oklch(36% 0 0);
+    --coollabs-elevated: #181818;
+    --coollabs-recessed: #1d1d1d;
+    --input-bg: #191919;
+    --input-line: rgb(255 255 255 / 0.055);
+    --input-locked-bg: rgb(0 0 0 / 0.22);
+    --input-locked-line: rgb(255 255 255 / 0.1);
+    --input-locked-text: #a3a3a3;
+    --table-line: rgb(255 255 255 / 0.035);
+    --table-band: rgb(255 255 255 / 0.02);
+    --tile-line: rgb(255 255 255 / 0.045);
+    --tile-fill: rgb(255 255 255 / 0.012);
+    --tile-line-hover: rgb(255 255 255 / 0.1);
+    --tile-fill-hover: rgb(255 255 255 / 0.025);
+    --coollabs-base: #1a1a1a;
+    --coollabs-fill: #262626;
+    --color-surface: #181818;
+    --color-raised: #1a1a1a;
+    --color-selected: #242424;
+    /* Legacy grey ladder (dark:bg-coolgray-*). */
+    --color-coolgray-100: #181818;
+    --color-coolgray-200: #1a1a1a;
+    --color-coolgray-300: #1d1d1d;
+    --color-coolgray-400: #212121;
+    --color-coolgray-500: #2a2a2a;
+    /* Log viewers sit a little deeper than the canvas. */
+    --color-log: #0e0e0e;
+    /* Card and table edges and dividers. */
+    --coollabs-line: #1f1f1f;
+    --coollabs-hairline: #1f1f1f;
     --coollabs-divider: oklch(100% 0 0 / 0.045);
     --coollabs-subtle: oklch(70.8% 0 0);
     /* Neutral (was #a8a8b0 / #7a7a84, both cool-tinted). Sidebar text now shares
@@ -1417,7 +1363,13 @@ html:not(.dark) .application-console-shell[data-console-theme="system"] .termina
     /* Raised from 58.97% (4.47:1 on panel, just under AA) to 61% (4.86:1) so the
        11px sidebar section labels clear 4.5:1. */
     --color-nav-muted: oklch(61% 0 0);
-    --color-nav-active: oklch(96.12% 0 0);
+    /* Softer white for the brightest text: main text (--color-fg), titles and
+       box titles (text-white reads --color-white) and the active sidebar item.
+       --color-white also feeds the translucent dark:bg-white/[x] fills and
+       the white text on brand buttons, which get a touch dimmer. */
+    --color-fg: #d9d9d9;
+    --color-white: #d9d9d9;
+    --color-nav-active: #d9d9d9;
     /* Tertiary text. Base token (59.31%) only clears 4.5:1 on app/panel; it
        failed on surface/raised/selected (4.46/4.20/3.73). Raised to 64% so the
        313 dark:text-fg-faint usages clear AA across the whole surface ladder,
@@ -1479,7 +1431,6 @@ html[data-theme="custom"] {
     --color-brand: var(--theme-bright-color);
     --color-brand-hover: color-mix(in oklab, var(--theme-bright-color) 92%, var(--theme-accent-away));
     --color-brand-press: color-mix(in oklab, var(--theme-bright-color) 85%, var(--theme-accent-away));
-    --color-brand-depth: color-mix(in oklab, var(--theme-bright-color) 65%, oklch(0% 0 0));
     --color-brand-ring: color-mix(in oklab, var(--theme-bright-color) 75%, oklch(100% 0 0));
     --color-brand-foreground: var(--theme-accent-foreground);
     --color-brand-light: var(--theme-fg-on-surface);
@@ -1517,6 +1468,8 @@ html[data-theme="custom"] :is(.app-sidebar, .app-topbar-brand, .mobile-sidebar-s
     --coollabs-canvas: var(--color-app);
     --coollabs-elevated: var(--color-surface);
     --coollabs-recessed: var(--color-raised);
+    --input-bg: initial;
+    --input-line: initial;
     --coollabs-base: color-mix(in oklab, var(--t-text) calc((1 - var(--t-light)) * 5%), var(--t-bg));
     --color-content-surface: var(--coollabs-base);
     --coollabs-fill: color-mix(in oklab, var(--t-text) calc(8% + (1 - var(--t-light)) * 4%), var(--t-bg));
@@ -1537,8 +1490,6 @@ html[data-theme="custom"] :is(.app-sidebar, .app-topbar-brand, .mobile-sidebar-s
     --color-log-toolbar: var(--color-surface);
 }
 
-
-html[data-theme="custom"] .control-selected,
 html[data-theme="custom"] .logs-viewer-btn-active {
     color: var(--color-accent-foreground);
 }
@@ -1574,11 +1525,9 @@ html[data-theme="custom"] .application-settings-navigation::-webkit-scrollbar {
    translucent cards and tables across the application. */
 html[data-theme="custom"] .data-table,
 html[data-theme="custom"] .box,
-html[data-theme="custom"] .coolbox,
-html[data-theme="custom"] .resource-view,
 html[data-theme="custom"] [class~="bg-surface"],
 html[data-theme="custom"] [class~="dark:bg-surface"],
-html[data-theme="custom"] [class*="dark:bg-white/[0.025]"] {
+html[data-theme="custom"] [class*="dark:bg-white/[0.0125]"] {
     background-color: var(--color-content-surface) !important;
 }
 
@@ -1936,96 +1885,98 @@ html[data-theme="custom"] textarea:disabled {
     margin-top: 1.75rem;
 }
 
-/* Layer card root: soft outer box around a darker inset well (the body).
-   overflow stays visible so floating panels (listbox, tooltips) can escape
-   the card. */
+/* Surfaces: islands and single frames. There is no card-and-well (no box in
+   a box) anywhere.
+   - A top-level surface (a section, a standalone empty state or section body,
+     a .section-island) is an island: --island-bg, --island-radius, no
+     shadow. On lg+ pages whose <main> shows the backdrop ("Section islands"
+     below) it has no border. Elsewhere (below lg, canvas pages) the island
+     color is the page color, so a faint hairline marks its edge.
+   - A surface inside a surface or a dialog is not a second box: a section is
+     flat content, a body is plain, an empty state is one faint frame.
+   overflow stays visible so floating panels (listbox, tooltips) can escape. */
 .application-settings-section,
 .application-settings-section-body,
-.empty-state {
-    --card-bg: rgb(0 0 0 / 0.75%);
-    /* The page color under a card. The card tints are translucent, so
-       top-level cards paint them over this color (see below). */
-    --card-underlay: var(--color-neutral-50);
-    --card-border: rgb(0 0 0 / 9%);
-    --well-bg: #ffffff;
-    --well-border: rgb(0 0 0 / 8%);
-    --well-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+.empty-state,
+.section-island {
     /* Light mode has no dim/faint fg tokens; these keep WCAG AA on the card. */
     --card-fg: oklch(14.5% 0 0);
     --card-fg-dim: oklch(40% 0 0);
     --card-fg-faint: var(--coollabs-subtle);
 }
 
-/* Layout only for cards: wells set their own display (often a Tailwind grid). */
+.dark .application-settings-section,
+.dark .application-settings-section-body,
+.dark .empty-state,
+.dark .section-island {
+    --card-fg: var(--color-fg);
+    --card-fg-dim: var(--color-fg-dim);
+    --card-fg-faint: var(--color-fg-faint);
+}
+
+/* Island padding. Flush bodies and header dividers use it to reach the edges. */
+.application-settings-section,
+.empty-state,
+.section-island {
+    --surface-pad-x: 1.25rem;
+    --surface-pad-y: 1.25rem;
+}
+
+@media (min-width: 1024px) {
+    .application-settings-section,
+    .empty-state,
+    .section-island {
+        --surface-pad-x: 1.5rem;
+        --surface-pad-y: 1.5rem;
+    }
+}
+
 .application-settings-section,
 .empty-state {
     margin: 0;
     display: flex;
     width: 100%;
     flex-direction: column;
-    border: 1px solid var(--card-border);
-    border-radius: 0.75rem;
-    padding: 0.375rem;
-    background: var(--card-bg);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
     /* keep anchored scrolls (scrollIntoView) clear of the fixed topbar and page padding */
     scroll-margin-top: 7rem;
 }
 
-.dark .application-settings-section,
-.dark .application-settings-section-body,
-.dark .empty-state {
-    --card-bg: rgb(255 255 255 / 6%);
-    --card-underlay: var(--color-app);
-    --card-border: rgb(255 255 255 / 8%);
-    --well-bg: rgb(0 0 0 / 34%);
-    --well-border: rgb(255 255 255 / 7%);
-    --well-shadow: 0 1px 2px rgb(0 0 0 / 25%);
-    --card-fg: var(--color-fg);
-    --card-fg-dim: var(--color-fg-dim);
-    --card-fg-faint: var(--color-fg-faint);
-}
-
-/* The light well uses the theme surface, like the bg-white remap, instead of white. */
-html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .application-settings-section-body, .empty-state) {
-    --card-underlay: var(--coollabs-canvas);
-    --well-bg: var(--coollabs-elevated);
-}
-
-/* Top-level cards and wells sit on the page: paint the translucent tint over
-   the page color, so a page backdrop (the floating navigation dots) does not
-   show through. Nested ones keep the tint on top of their parent. */
-:is(.application-settings-section, .empty-state):not(:is(.application-settings-section, .application-settings-section-body) *) {
-    background: linear-gradient(var(--card-bg), var(--card-bg)), var(--card-underlay);
-}
-
-.application-settings-section-body:not(.application-settings-section *) {
-    background: linear-gradient(var(--well-bg), var(--well-bg)), var(--card-underlay);
-}
-
-/* Dark mode: top-level cards are a near-canvas shade (#121212 under 34% black),
-   and their well is #121212, a step above it. The top bar matches the canvas
-   (see the brand shell below). */
-.dark :is(.application-settings-section, .empty-state):not(:is(.application-settings-section, .application-settings-section-body) *) {
-    background: color-mix(in srgb, var(--color-card) 66%, black);
+/* Top-level surface: the island. */
+:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) {
+    border: 1px solid var(--tile-line);
+    border-radius: var(--island-radius);
+    background: var(--island-bg);
     box-shadow: none;
 }
 
-.dark :is(.application-settings-section, .empty-state):not(:is(.application-settings-section, .application-settings-section-body) *) > :is(.application-settings-section-body, .empty-state-well) {
-    --well-bg: var(--color-card);
-    --well-shadow: none;
+:is(.application-settings-section, .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) {
+    padding: 1rem var(--surface-pad-x) var(--surface-pad-y);
 }
 
-/* Dark mode: collection tiles, pagination bars, and tables match the cards.
-   A tile is #121212, like a card well. A table (a shell with a header row) has
-   #121212 rows and a header row in the darker card outer color. */
-.dark [class~="rounded-xl"][class~="dark:bg-white/[0.05]"] {
+/* Nested section (in a section, a body or a dialog): flat content, no box. */
+:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) .application-settings-section:not(.application-settings-form) {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+}
+
+:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) .application-settings-section:not(.application-settings-form) ~ .application-settings-section:not(.application-settings-form) {
+    border-top: 1px solid var(--coollabs-divider);
+    padding-top: 1.25rem;
+}
+
+/* Dark mode: collection tiles, pagination bars, and tables are #121212, a
+   step below the island. A table (a shell with a header row) has #121212 rows
+   and a darker header row. */
+.dark [class~="rounded-xl"][class~="dark:bg-white/[0.025]"] {
     background-color: var(--color-card) !important;
     border-color: rgb(255 255 255 / 0.08) !important;
     box-shadow: none;
 }
 
-.dark [class~="rounded-xl"][class~="dark:bg-white/[0.05]"] > [class~="border-b"]:first-child {
+.dark [class~="rounded-xl"][class~="dark:bg-white/[0.025]"] > [class~="border-b"]:first-child {
     background: color-mix(in srgb, var(--color-card) 66%, black) !important;
 }
 
@@ -2063,14 +2014,18 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
     animation: application-settings-section-highlight 500ms ease-out forwards;
 }
 
-/* Modals reuse the layer-card shell. The card tint is translucent, so paint it
-   over the page canvas to keep the page behind the modal hidden. */
+/* Modal shells (old modals and x-ui.dialog.panel): one opaque panel, the
+   same island padding, a plain body. Also when the modal markup sits inside a
+   section in the DOM. */
 .application-settings-section.application-settings-form {
-    background: linear-gradient(var(--card-bg), var(--card-bg)), var(--coollabs-canvas);
+    border: 0;
+    border-radius: var(--island-radius);
+    padding: 1rem var(--surface-pad-x) var(--surface-pad-y);
+    background: var(--island-bg);
 }
 
-/* Dark mode: the modal markup adds an inline hairline ring outside the card
-   border, which reads as a light double edge. Keep only the card border. */
+/* Dark mode: the modal markup adds an inline hairline ring, which reads as a
+   light edge on the dark scrim. Keep only the modal shadow. */
 .dark .application-settings-section.application-settings-form {
     box-shadow: var(--shadow-modal) !important;
 }
@@ -2082,33 +2037,66 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
     }
 }
 
-/* Layer card header: small title row on the outer box */
-.application-settings-section > :is(header, .application-settings-section-header) {
+/* Section header: bold title, the description under it, and a faint
+   full-width divider. */
+.application-settings-section > :is(header, .application-settings-section-header),
+.section-island > .section-heading {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.25rem 0.5rem 0.625rem;
+    margin: 0 calc(-1 * var(--surface-pad-x)) 1rem;
+    padding: 0 var(--surface-pad-x) 0.75rem;
+    border-bottom: 1px solid var(--coollabs-divider);
     font-weight: 500;
     color: var(--card-fg-faint);
 }
 
-.application-settings-section > :is(header, .application-settings-section-header) :is(h2, h3) {
-    font-size: 13px;
+.section-island > .section-heading {
+    display: block;
+    --section-heading-size: 1rem;
+    --section-heading-leading: 1.375rem;
+}
+
+.application-settings-section > :is(header, .application-settings-section-header) :is(h2, h3),
+.section-island > .section-heading :is(h2, h3) {
+    font-size: 1rem;
     font-weight: 600;
-    line-height: 1.25rem;
-    letter-spacing: 0;
-    color: var(--card-fg-dim);
+    line-height: 1.375rem;
+    letter-spacing: -0.01em;
+    color: var(--card-fg);
 }
 
 .application-settings-section > :is(header, .application-settings-section-header) :is(h2, h3) .info-helper {
     color: inherit;
 }
 
-/* Collapsible layer card: the title is the toggle; closed, only the title row shows. */
+/* The title block takes the free width (at least 18rem) and its description wraps inside it, so the actions stay on the
+   title row; they go under it only when 18rem and the actions do not fit. A dialog panel uses the section class too:
+   its header keeps its own layout. */
+.application-settings-section:not(.ui-dialog-panel) > header > :first-child:not(:only-child) {
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+/* A flush body (a full-width table) starts right at the header divider: no gap between them. Not for a flush body that
+   holds only an empty state: it has no space above of its own. */
+.application-settings-section > header:has(+ .application-settings-section-body.is-flush) {
+    margin-bottom: 0;
+}
+/* (:has cannot hold :has, so the empty state gets its space back in a rule of its own.) */
+.application-settings-section > header:has(+ .application-settings-section-body.is-flush > .empty-state:only-child),
+.application-settings-section > header:has(+ .application-settings-section-body.is-flush > div > .empty-state:only-child) {
+    margin-bottom: 1rem;
+}
+
+/* Collapsible section: the title is the toggle; closed, only the title row
+   shows, with the same space above and below it. */
 .application-settings-section > header.is-collapsed {
-    padding-bottom: 0.25rem;
+    margin-bottom: calc(1rem - var(--surface-pad-y));
+    padding-bottom: 0;
+    border-bottom: 0;
 }
 
 .application-settings-section .settings-section-toggle {
@@ -2130,11 +2118,17 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
     outline-offset: 2px;
 }
 
-.application-settings-section > .application-settings-section-header p {
-    margin-top: 0.125rem;
-    font-size: 11px;
-    line-height: 1rem;
-    color: var(--card-fg-faint);
+/* Description under the title: a <p> in the title column (hand-written headers
+   and the settings-section component). It takes its own line when the title
+   column wraps badges. */
+.application-settings-section > :is(header, .application-settings-section-header) > div:first-child > p,
+.section-island > .section-heading > p {
+    flex-basis: 100%;
+    margin-top: 0.0625rem;
+    font-size: 13px;
+    font-weight: 450;
+    line-height: 1.125rem;
+    color: var(--card-fg-dim);
 }
 
 .application-settings-section > :is(header, .application-settings-section-header) > div:nth-child(2) > a:not(.button) {
@@ -2147,60 +2141,79 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
     color: var(--card-fg);
 }
 
-/* Layer card body: the inset well */
+/* Nested section header: a small title row, no divider. */
+:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) .application-settings-section:not(.application-settings-form) > :is(header, .application-settings-section-header) {
+    margin: 0 0 0.75rem;
+    padding: 0;
+    border-bottom: 0;
+}
+
+:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) .application-settings-section:not(.application-settings-form) > :is(header, .application-settings-section-header) :is(h2, h3) {
+    font-size: 13px;
+    line-height: 1.25rem;
+    letter-spacing: 0;
+}
+
+:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) .application-settings-section:not(.application-settings-form) > :is(header, .application-settings-section-header) > div:first-child > p {
+    font-size: 12px;
+    line-height: 1rem;
+    color: var(--card-fg-faint);
+}
+
+:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) .application-settings-section:not(.application-settings-form) > header.is-collapsed {
+    margin-bottom: 0;
+}
+
+/* Section body: plain content in the island. A flush body (tables, lists)
+   runs to the island's sides and, as the last child, its bottom. */
 .application-settings-section-body {
     position: relative;
-    border: 1px solid var(--well-border);
-    border-radius: 0.5rem;
-    background: var(--well-bg);
-    box-shadow: var(--well-shadow);
+}
+
+:is(.application-settings-section, .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) > .application-settings-section-body.is-flush {
+    margin-inline: calc(-1 * var(--surface-pad-x));
+}
+
+:is(.application-settings-section, .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) > .application-settings-section-body.is-flush:last-child {
+    margin-bottom: calc(-1 * var(--surface-pad-y));
+    border-radius: 0 0 var(--island-radius) var(--island-radius);
+}
+
+/* A body without a section around it is its own island (see above), with
+   its own padding. */
+.application-settings-section-body:not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) {
     padding: 1rem;
 }
 
-/* Sections inside a modal well: the modal is already the card, so show each
-   section flat (title row and fields) with a divider between sections. */
-.modal-flat-sections .application-settings-section,
-.modal-flat-sections .application-settings-section-body {
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    padding: 0;
-}
+/* Section islands (desktop, lg+). On a page whose <main> holds a surface, the
+   content island dissolves: <main> shows the backdrop, and each top-level
+   surface is its own island, --island-gap apart, flush with the top bar and
+   the sidebar, without the hairline it needs on a page-colored background.
+   The island frame (.app-main::before) still clips scrolled content at the
+   content column's edges. Not affected: modal shells, canvas pages
+   (.app-main-full), and pages without surfaces, which keep the content
+   island. The switch is a :has() on <main> (no server-side signal: sections
+   come from Livewire components inside the page), scoped to <main> so DOM
+   changes elsewhere do not restyle the page. */
+@media (min-width: 1024px) {
+    .app-main:not(.app-main-full):has(.application-settings-section:not(.application-settings-form), .application-settings-section-body:not(.application-settings-form *), .empty-state:not(.application-settings-form *), .section-island) {
+        padding: calc(3rem + var(--island-gap)) var(--island-gap) var(--island-gap);
+        background: var(--island-backdrop);
+    }
 
-.modal-flat-sections .application-settings-section > :is(header, .application-settings-section-header) {
-    padding-inline: 0;
-}
+    /* Section stacks use the island gap, also through display: contents wrappers. */
+    .app-main :is(
+        :has(> .application-settings-section:not(.application-settings-form)),
+        :has(> .contents > .application-settings-section:not(.application-settings-form)),
+        :has(> .contents > .contents > .application-settings-section:not(.application-settings-form))
+    ) {
+        gap: var(--section-gap, var(--island-gap));
+    }
 
-.modal-flat-sections .application-settings-section ~ .application-settings-section {
-    border-top: 1px solid var(--well-border);
-    padding-top: 1.5rem;
-}
-
-/* The dark well is darker than the canvas, so controls inside it use a darker,
-   translucent fill and border (like haruvo) instead of the global opaque ones. */
-.dark .application-settings-section-body {
-    --coollabs-recessed: rgb(255 255 255 / 3%);
-    --coollabs-line: rgb(255 255 255 / 8%);
-}
-
-/* A well without a card around it sits straight on the canvas. In dark mode it
-   matches a top-level card: #121212 content, and a table header row in the
-   darker card outer color. */
-.dark .application-settings-section-body:not(.application-settings-section *) {
-    --well-bg: var(--color-card);
-    --well-border: var(--card-border);
-    --well-shadow: none;
-}
-
-.dark .application-settings-section-body:not(.application-settings-section *) .data-table-header {
-    background: color-mix(in srgb, var(--color-card) 66%, black);
-}
-
-/* Floating panels in the well must stay opaque: restore the global dark values. */
-.dark .application-settings-section-body :is(.listbox-panel, .searchable-listbox-panel, [role="listbox"], [role="menu"]) {
-    --coollabs-recessed: oklch(25.2% 0 0);
-    --coollabs-line: oklch(36% 0 0);
+    .app-main:not(.app-main-full) :is(.application-settings-section:not(.application-settings-form), .application-settings-section-body, .empty-state:not([data-dashed]), .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) {
+        border: 0;
+        scroll-margin-top: 4.5rem;
+    }
 }
 
 .settings-mobile-header {
@@ -2216,7 +2229,7 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
 }
 
 .dark .settings-mobile-title {
-    color: #ffffff;
+    color: var(--color-fg);
 }
 
 .settings-mobile-description {
@@ -2255,33 +2268,30 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
 }
 
 @media (min-width: 1280px) {
-    /* Fixed like the main sidebar (3rem → bottom); left tracks its width (--sidebar-w).
-       Fixed leaves the grid, so the content sibling is pinned to column 2 below. */
+    /* An island like the main sidebar, one gap below the top bar; left tracks
+       the sidebar width (--sidebar-w). Fixed leaves the grid, so the content
+       sibling is pinned to column 2 below. Above the island frame (z-30). */
     .application-settings-navigation {
         position: fixed;
-        top: 3rem;
-        left: var(--sidebar-w, 14rem);
-        width: calc(210px + 2.5rem);
-        height: calc(100dvh - 3rem);
+        z-index: 35;
+        top: calc(3rem + var(--island-gap));
+        left: calc(var(--sidebar-w, 14rem) + var(--island-gap));
+        width: var(--rail-w);
+        height: calc(100dvh - 3rem - 2 * var(--island-gap));
+        border-radius: var(--island-radius);
         overflow-x: hidden;
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-width: thin;
         scrollbar-color: var(--coollabs-fill) transparent;
         scrollbar-gutter: stable;
-        --rail-fill: var(--coollabs-elevated);
         padding: 0.5rem;
-        background: var(--rail-fill);
-        border-right: 1px solid var(--coollabs-hairline);
+        background: var(--island-bg);
         transition: left 200ms ease;
     }
 
     .application-settings-navigation ~ * {
         grid-column: 2;
-    }
-
-    html:not(.dark) .application-settings-navigation {
-        --rail-fill: var(--coollabs-base);
     }
 
     .application-settings-navigation::-webkit-scrollbar {
@@ -2301,22 +2311,19 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
         background: var(--coollabs-line);
     }
 
-    /* Canvas pages with a rail (server canvas): the rail stays above the canvas,
-       and the canvas starts after the rail. */
-    .app-main-full .application-settings-navigation {
-        z-index: 20;
-    }
-
+    /* Canvas pages with a rail (server canvas): the canvas starts after the rail. */
     .app-main-full .application-settings-navigation:not(.in-main-nav) ~ [data-environment-canvas] {
-        margin-left: calc(210px + 2.5rem);
+        margin-left: var(--rail-w);
     }
 
     /* Embeds: keep the surface, drop the fixed positioning. */
     .application-settings-navigation.is-flush {
         position: static;
+        z-index: auto;
         inset: auto;
         width: auto;
         height: auto;
+        border-radius: 0;
         overflow: visible;
         transition: none;
     }
@@ -2342,6 +2349,14 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
     color: var(--coollabs-subtle);
 }
 
+/* The label of a group of controls is a <span> (x-ui.field group), not a <label>: the same look. */
+.application-settings-workspace span.ui-field-label,
+.application-settings-form span.ui-field-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--coollabs-subtle);
+}
+
 /*
  * Labels that sit in a fixed-height control row (with optional helper icon) must not
  * add their own bottom margin — the row wrapper owns spacing so side-by-side inputs align.
@@ -2353,6 +2368,12 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
     margin-bottom: 0 !important;
 }
 
+/* A switch is a control, not a field label: no bottom margin, so it stays centered in its row. */
+.application-settings-workspace label.ui-switch,
+.application-settings-form label.ui-switch {
+    margin-bottom: 0;
+}
+
 /* Inputs & selects: recessed fill + line border (surface hierarchy) */
 .application-settings-workspace .input,
 .application-settings-workspace .select,
@@ -2360,14 +2381,31 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
 .application-settings-form .input,
 .application-settings-form .select,
 .application-settings-form .listbox-trigger {
-    height: 2rem;
+    height: var(--ui-h-md);
     border-radius: 8px;
-    border-color: var(--coollabs-line);
-    background-color: var(--coollabs-recessed);
+    border-color: var(--input-line, var(--coollabs-line));
+    background-color: var(--input-bg, var(--coollabs-recessed));
     padding-left: 0.75rem;
     padding-right: 0.75rem;
     font-size: 0.875rem;
     box-shadow: none !important;
+}
+
+/* Read-only and disabled fields read as "set elsewhere": tinted fill, dashed
+   border, readable text. Also inside settings forms (the rule above). Copy and
+   reveal buttons inside the field keep working; buttons are not affected. */
+:is(.input:is([readonly], :disabled), .select:disabled, .listbox-trigger:disabled),
+:is(.application-settings-workspace, .application-settings-form) :is(.input:is([readonly], :disabled), .select:disabled, .listbox-trigger:disabled) {
+    border-style: dashed;
+    border-color: var(--input-locked-line);
+    background-color: var(--input-locked-bg);
+    color: var(--input-locked-text);
+    box-shadow: none;
+}
+
+.input:is([readonly], :disabled)::placeholder {
+    color: var(--input-locked-text);
+    opacity: 0.8;
 }
 
 /* Reserve the trailing area used by the native select chevron. */
@@ -2472,7 +2510,7 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
 }
 
 .dark .resource-heading-tabs-scroller {
-    /* Matches dark:bg-white/[0.035] pill track + panel so fade blends */
+    /* Matches dark:bg-white/[0.0175] pill track + panel so fade blends */
     --resource-heading-tabs-fade: color-mix(in srgb, var(--color-panel, #0a0a0a) 96.5%, white);
 }
 
@@ -2576,7 +2614,7 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
 .application-heading-actions .button,
 .application-heading-actions .app-tab,
 .application-heading-actions .relative > button[x-ref='trigger'] {
-    height: 2rem;
+    height: var(--ui-h-md);
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
@@ -2694,7 +2732,9 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
     align-items: center;
     justify-content: center;
     gap: 0.375rem;
-    height: 2rem;
+    height: var(--ui-h-md);
+    border: 1px solid var(--btn-variant-edge);
+    background-origin: border-box;
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
@@ -2704,49 +2744,30 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
 .split-action-main {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 0 0.625rem;
-    border-radius: 6px 0 0 6px;
+    padding: 0 0.75rem;
+    border-radius: 8px 0 0 8px;
 }
 
 .split-action-caret {
     flex-shrink: 0;
     width: 1.75rem;
     border-left: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 0 6px 6px 0;
+    border-radius: 0 8px 8px 0;
 }
 
-.split-action > .split-action-main:only-of-type {
-    border-radius: 6px;
+.split-action > .split-action-main:only-child {
+    border-radius: 8px;
 }
 
 .split-action-main:disabled,
 .split-action-caret:disabled {
     cursor: not-allowed;
-    opacity: 0.45;
+    opacity: 0.5;
 }
 
-/* Same physical edge as highlighted .button: hover lifts, press sinks. */
-.split-action-main:not(:disabled),
-.split-action-caret:not(:disabled) {
-    --button-depth-color: var(--color-coollabs-300);
-    box-shadow: 0 2px 0 var(--button-depth-color);
-}
-
-.dark .split-action-main:not(:disabled),
-.dark .split-action-caret:not(:disabled) {
-    --button-depth-color: var(--color-brand-depth);
-}
-
-.split-action-main:not(:disabled):hover,
-.split-action-caret:not(:disabled):hover {
-    transform: translateY(-1px);
-    box-shadow: 0 3px 0 var(--button-depth-color);
-}
-
+/* The focus ring is the button ring (top of this file); lift it over the other half. */
 .split-action-main:focus-visible,
 .split-action-caret:focus-visible {
-    outline: 1px solid var(--color-accent);
-    outline-offset: 2px;
     position: relative;
     z-index: 1;
 }
@@ -2759,12 +2780,12 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
     gap: 0.5rem;
     width: 100%;
     min-width: 0;
-    height: 2rem;
+    height: var(--ui-h-md);
     padding: 0 0.625rem 0 0.75rem;
     overflow: hidden;
     border-radius: 8px;
-    border: 1px solid var(--coollabs-line);
-    background: var(--coollabs-recessed);
+    border: 1px solid var(--input-line, var(--coollabs-line));
+    background: var(--input-bg, var(--coollabs-recessed));
     font-size: 0.875rem;
     color: #000000;
     text-align: left;
@@ -2788,13 +2809,6 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
 
 .listbox-trigger:disabled {
     cursor: not-allowed;
-    background-color: var(--color-neutral-100);
-    color: var(--color-neutral-400);
-}
-
-.dark .listbox-trigger:disabled {
-    background-color: color-mix(in oklab, var(--color-white) 3%, transparent);
-    color: var(--color-fg-faint);
 }
 
 .listbox-trigger:focus-visible {
@@ -2824,7 +2838,7 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
     padding: 0.25rem;
     border-radius: 10px;
     border: 1px solid var(--coollabs-line);
-    background: var(--coollabs-recessed);
+    background: var(--ui-panel-bg);
     box-shadow: var(--shadow-dropdown);
 }
 
@@ -2911,7 +2925,7 @@ html[data-theme="custom"]:not(.dark) :is(.application-settings-section, .applica
 
 .searchable-listbox-search-input {
     width: 100%;
-    height: 2rem;
+    height: var(--ui-h-md);
     border-radius: 6px;
     border: 1px solid var(--coollabs-line);
     background: var(--coollabs-recessed);
@@ -2954,52 +2968,34 @@ input[type="search"]::-webkit-search-results-decoration {
     overflow-y: auto;
     padding: 0.25rem;
 }
-
-.searchable-listbox-empty {
-    padding: 0.75rem 0.5rem;
-    text-align: center;
-    font-size: 0.75rem;
-    color: var(--color-fg-dim, #737373);
-}
-
 /* Flush layer-card body (tables and other full-bleed content) */
 .application-settings-section-body.is-flush {
     padding: 0;
 }
 
-/* The well does not clip (floating panels must escape it), so a filled table
-   header row needs the well's inner top radius, or its corners poke out. */
-.application-settings-section-body.is-flush > :first-child,
-.application-settings-section-body.is-flush > :first-child > :first-child {
-    border-top-left-radius: calc(0.5rem - 1px);
-    border-top-right-radius: calc(0.5rem - 1px);
+/* A standalone flush body does not clip (floating panels must escape it), so
+   a filled table header row needs the island's inner top radius, or its
+   corners poke out. */
+.application-settings-section-body.is-flush:not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) > :first-child,
+.application-settings-section-body.is-flush:not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) > :first-child > :first-child {
+    border-top-left-radius: calc(var(--island-radius) - 1px);
+    border-top-right-radius: calc(var(--island-radius) - 1px);
 }
 
-/* Empty states inside cards keep the same inset as other card content. */
-.application-settings-section-body:has(> .empty-state:only-child),
-.application-settings-section-body.is-flush:has(> .empty-state:only-child),
-.application-settings-section-body.is-flush > div:has(> .empty-state:only-child) {
-    padding: 1rem;
+/* An empty state that is the only content of a flush body keeps the same
+   inset as other island content. */
+:is(.application-settings-section, .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) > .application-settings-section-body.is-flush:has(> .empty-state:only-child),
+:is(.application-settings-section, .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) > .application-settings-section-body.is-flush > div:has(> .empty-state:only-child) {
+    padding: 0 var(--surface-pad-x) var(--surface-pad-y);
 }
 
-/* Standalone empty state: the same outer box and inset well as a layer card */
-.empty-state {
-    border: 1px solid var(--card-border);
-    border-radius: 0.75rem;
-    padding: 0.375rem;
-    background: var(--card-bg);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
-}
-
+/* Empty state: one surface only. Standalone it is an island (the surface
+   rules above); the content block has no box of its own. */
 .empty-state-well {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--well-border);
-    border-radius: 0.5rem;
-    background: var(--well-bg);
-    box-shadow: var(--well-shadow);
     padding: 2rem 1.5rem;
     text-align: center;
 }
@@ -3018,24 +3014,27 @@ input[type="search"]::-webkit-search-results-decoration {
     color: var(--coollabs-subtle);
 }
 
-/* Inside a layer card or a well, that box is the frame: show only the centered text. */
-:is(.application-settings-section, .application-settings-section-body) .empty-state,
-:is(.application-settings-section, .application-settings-section-body) .empty-state-well {
-    border: 0;
-    border-radius: 0;
-    padding-inline: 0;
+/* Inside a section, a body or a dialog: one faint frame. */
+:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) .empty-state {
+    border: 1px solid var(--tile-line);
+    border-radius: var(--ui-radius-card);
+    padding: 0;
     background: none;
     box-shadow: none;
 }
 
-:is(.application-settings-section, .application-settings-section-body) .empty-state {
+/* A standalone body is already the frame: its empty state has none. */
+.application-settings-section-body:not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *):has(> .empty-state:only-child) {
     padding: 0;
 }
 
-.loading-state-card {
-    border: 1px dashed var(--coollabs-line);
-    border-radius: 12px;
-    background: var(--coollabs-base);
+.application-settings-section-body:not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) > .empty-state:not([data-dashed]) {
+    border: 0;
+}
+
+/* Dashed (a drop target): the frame is dashed, top-level or nested. */
+.empty-state[data-dashed] {
+    border: 1px dashed var(--ui-line-strong);
 }
 
 .application-settings-section-body.is-flush .empty-state,
@@ -3067,8 +3066,7 @@ input[type="search"]::-webkit-search-results-decoration {
     width: 100%;
 }
 
-/* The dialog body is already the well: the log sits in it directly, without
-   its own box. */
+/* The log sits in the dialog body directly, without its own box. */
 .process-dialog-body .activity-monitor-log {
     padding: 0;
     border: 0;
@@ -3122,13 +3120,12 @@ input[type="search"]::-webkit-search-results-decoration {
     font-size: 13px;
     font-weight: 500;
     color: var(--coollabs-subtle);
-    background: rgba(0, 0, 0, 0.02);
-    border-bottom: 1px solid var(--coollabs-fill);
+    background: var(--table-band);
+    border-bottom: 1px solid var(--table-line);
     border-radius: 8px 8px 0 0;
 }
 
 .dark .data-table-header {
-    background: rgba(255, 255, 255, 0.02);
     color: var(--color-fg-faint);
 }
 
@@ -3180,7 +3177,7 @@ input[type="search"]::-webkit-search-results-decoration {
 }
 
 .data-table > .env-table-item {
-    border-bottom: 1px solid var(--coollabs-fill);
+    border-bottom: 1px solid var(--table-line);
 }
 
 .data-table > .env-table-item:last-child {
@@ -3197,11 +3194,137 @@ input[type="search"]::-webkit-search-results-decoration {
 }
 
 .data-table-row:hover {
-    background: rgba(0, 0, 0, 0.02);
+    background: var(--table-band);
 }
 
-.dark .data-table-row:hover {
-    background: rgba(255, 255, 255, 0.02);
+/* Hand-built list tables (projects, servers, deployments, …): one rounded
+   frame, a header band, and faint row lines. The header row is the shell's
+   first child with a bottom border. */
+.table-shell {
+    border: 1px solid var(--table-line);
+    border-radius: 10px;
+    background: transparent;
+}
+
+.table-shell :is([class~="border-b"], [class~="border-t"]) {
+    border-color: var(--table-line) !important;
+}
+
+.table-shell > [class~="border-b"]:first-child {
+    min-height: 2.5rem;
+    background: var(--table-band) !important;
+    color: var(--coollabs-subtle);
+    font-size: 13px;
+}
+
+.table-shell [class*="hover:bg-"]:hover {
+    background-color: var(--table-band);
+}
+
+/* Server tables (/servers list, dashboard Servers; components/server-table): the server, three
+   usage meters, inbound, outbound, updates and the actions. Narrower than 932px: it scrolls sideways
+   (/servers fits a 1280px window). The Server column takes the free width first (name and badge).
+   Columns hidden with the Columns menu leave the template and their minimum leaves 932px (uiTable). */
+.server-table {
+    --server-table-cols: minmax(12rem, 3fr) repeat(3, minmax(7.75rem, 1fr)) 7rem 7rem 5.75rem 5.25rem;
+    --ui-table-min: 932px;
+}
+
+/* Compact rows like Gitbay (py-2): two text lines are a 52px row. 12px sides, so that eight columns fit. */
+@media (min-width: 640px) {
+    .ui-table.server-table[data-lines] .ui-table-body > .ui-table-row > .ui-table-cell {
+        padding: 0.5rem 0.75rem;
+    }
+
+    .ui-table.server-table[data-lines] .ui-table-head > .ui-table-th {
+        padding-inline: 0.75rem;
+    }
+
+    /* A row without usage values: its last cell says why over the five usage columns (the usage cells
+       hide). It is last in the DOM, so a DOM sort still finds each column's cell. */
+    .ui-table.server-table .ui-table-row > .server-table-usage-note {
+        grid-row: 1;
+        grid-column: 2 / span 5;
+    }
+}
+
+/* Star toggle on list cards and rows (server-side stars). On a grid card it shows
+   on hover or focus; a starred item always shows it, filled in amber. */
+.list-star {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 7px;
+    color: var(--coollabs-subtle);
+    cursor: pointer;
+    transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.list-star:hover {
+    background: color-mix(in oklab, var(--card-fg, currentColor) 7%, transparent);
+    color: var(--card-fg, inherit);
+}
+
+.list-star svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+}
+
+.list-star.is-on {
+    color: #f5a524;
+}
+
+.list-star.is-on svg {
+    fill: currentColor;
+}
+
+.list-star.is-on:hover {
+    color: #e29112;
+}
+
+.card-tile .list-star:not(.is-on, .is-row) {
+    opacity: 0;
+}
+
+.card-tile:is(:hover, :focus-within) .list-star {
+    opacity: 1;
+}
+
+/* Server cards: an unstarred star takes no room in the header row (it floats over the card's top
+   right corner on hover or focus), so the server name keeps that room. */
+.card-tile .list-star.server-card-star:not(.is-on) {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+}
+
+/* The floating star appears on hover / focus over the end of the name line: a solid background makes it a
+   clear button there, not a see-through icon over the status badge (issue #11). */
+.card-tile:is(:hover, :focus-within) .list-star.server-card-star:not(.is-on) {
+    border: 1px solid var(--tile-line-hover, var(--coollabs-line));
+    background: var(--coollabs-base, #ffffff);
+    /* No box-shadow here: the focus ring is a box-shadow (button:focus-visible) and must stay. */
+}
+
+html.dark .card-tile:is(:hover, :focus-within) .list-star.server-card-star:not(.is-on) {
+    background: var(--coollabs-base, #1a1a1a);
+}
+
+/* Collection cards: no shadow and no lift; hover only strengthens the frame
+   and the fill. */
+.card-tile {
+    border: 1px solid var(--tile-line);
+    border-radius: 10px;
+    background: var(--tile-fill);
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.card-tile:hover,
+.card-tile:focus-visible {
+    border-color: var(--tile-line-hover);
+    background: var(--tile-fill-hover);
 }
 
 /* A table cell value that filters the table by that value on click. */
@@ -3392,188 +3515,7 @@ input[type="search"]::-webkit-search-results-decoration {
 .env-managed-desktop {
     display: flex;
 }
-
-.domains-table-grid {
-    grid-template-columns: minmax(0, 1.8fr) 8.5rem 10rem 11rem 6.5rem;
-}
-
-.domains-table-grid-service {
-    grid-template-columns: minmax(0, 1.8fr) 8.5rem 10rem 6.5rem;
-}
-
-.domains-table-grid-compose {
-    grid-template-columns: minmax(0, 1.6fr) minmax(6rem, 0.8fr) 8.5rem 10rem 11rem 6.5rem;
-}
-
-.domains-mobile-label {
-    display: none;
-}
-
 /* Domains table: collapse secondary columns on tablet/phone */
-@media (max-width: 900px) {
-    .domains-table-grid {
-        grid-template-columns: minmax(0, 1fr) 8.25rem 9rem 10rem 5.5rem;
-        gap: 0.75rem;
-    }
-
-    .domains-table-grid-service {
-        grid-template-columns: minmax(0, 1fr) 8.25rem 9rem 5.5rem;
-        gap: 0.75rem;
-    }
-
-    .domains-table-grid-compose {
-        grid-template-columns: minmax(0, 1fr) 8.25rem 9rem 10rem 5.5rem;
-        gap: 0.75rem;
-    }
-
-    /* Hide "Service" */
-    .domains-table-grid-compose > :nth-child(2) {
-        display: none;
-    }
-}
-
-@media (max-width: 768px) {
-    .data-table-header.domains-table-grid,
-    .data-table-header.domains-table-grid-service,
-    .data-table-header.domains-table-grid-compose {
-        display: none;
-    }
-
-    .data-table-row.domains-table-grid,
-    .data-table-row.domains-table-grid-service,
-    .data-table-row.domains-table-grid-compose {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            'domain domain'
-            'meta actions'
-            'indexing indexing'
-            'direction direction';
-        gap: 0.5rem 0.75rem;
-        align-items: start;
-        padding: 0.75rem;
-        min-height: 0;
-    }
-
-    .data-table-row.domains-row-without-direction {
-        grid-template-areas:
-            'domain domain'
-            'meta actions'
-            'indexing indexing';
-    }
-
-    .data-table-row.domains-table-grid.domains-row-without-direction > :nth-child(4),
-    .data-table-row.domains-table-grid-compose.domains-row-without-direction > :nth-child(5) {
-        display: none;
-    }
-
-    /* Domain cell */
-    .data-table-row.domains-table-grid > :nth-child(1),
-    .data-table-row.domains-table-grid-service > :nth-child(1),
-    .data-table-row.domains-table-grid-compose > :nth-child(1) {
-        grid-area: domain;
-        min-width: 0;
-    }
-
-    .data-table-row.domains-table-grid > :nth-child(1) a,
-    .data-table-row.domains-table-grid-service > :nth-child(1) a,
-    .data-table-row.domains-table-grid-compose > :nth-child(1) a {
-        white-space: normal;
-        overflow-wrap: anywhere;
-        word-break: break-word;
-    }
-
-    /* Non-compose: 1 Domain, 2 DNS, 3 Indexing, 4 Direction, 5 Actions */
-    .data-table-row.domains-table-grid > :nth-child(2) {
-        grid-area: meta;
-        display: flex !important;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.375rem;
-    }
-
-    .data-table-row.domains-table-grid > :nth-child(3) {
-        grid-area: indexing;
-    }
-
-    .data-table-row.domains-table-grid > :nth-child(4) {
-        grid-area: direction;
-    }
-
-    .data-table-row.domains-table-grid > :nth-child(5) {
-        grid-area: actions;
-        align-self: center;
-    }
-
-    /* Compose service group: 1 Domain, 2 DNS, 3 Indexing, 4 Actions */
-    .data-table-row.domains-table-grid-service > :nth-child(2) {
-        grid-area: meta;
-        display: flex !important;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.375rem;
-    }
-
-    .data-table-row.domains-table-grid-service > :nth-child(3) {
-        grid-area: indexing;
-    }
-
-    .data-table-row.domains-table-grid-service > :nth-child(4) {
-        grid-area: actions;
-        align-self: center;
-    }
-
-    /* Compose: 1 Domain, 2 Service, 3 DNS, 4 Indexing, 5 Direction, 6 Actions */
-    .data-table-row.domains-table-grid-compose > :nth-child(2) {
-        display: none !important;
-    }
-
-    .data-table-row.domains-table-grid-compose > :nth-child(3) {
-        grid-area: meta;
-        display: flex !important;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.375rem;
-    }
-
-    .data-table-row.domains-table-grid-compose > :nth-child(4) {
-        grid-area: indexing;
-    }
-
-    .data-table-row.domains-table-grid-compose > :nth-child(5) {
-        grid-area: direction;
-    }
-
-    .data-table-row.domains-table-grid-compose > :nth-child(6) {
-        grid-area: actions;
-        align-self: center;
-    }
-
-    .domains-mobile-label {
-        display: block;
-        margin-bottom: 0.25rem;
-        font-size: 0.6875rem;
-        font-weight: 500;
-        line-height: 1rem;
-        color: var(--coollabs-subtle);
-    }
-
-    .data-table-row.domains-table-grid .listbox-trigger,
-    .data-table-row.domains-table-grid-compose .listbox-trigger {
-        height: 2rem;
-        font-size: 0.8125rem;
-    }
-
-    /* Service name as badge under domain on mobile (compose only) */
-    .data-table-row.domains-table-grid-compose .domains-service-mobile {
-        display: inline-flex !important;
-    }
-}
-
-.domains-service-mobile {
-    display: none;
-}
-
 @media (max-width: 768px) {
     .domains-service-desktop {
         display: none !important;
@@ -3651,8 +3593,8 @@ input[type="search"]::-webkit-search-results-decoration {
 .data-table-row.volumes-table-grid-with-pr .input,
 .data-table-row.volumes-table-grid .listbox-trigger,
 .data-table-row.volumes-table-grid-with-pr .listbox-trigger {
-    min-height: 2rem;
-    height: 2rem;
+    min-height: var(--ui-h-md);
+    height: var(--ui-h-md);
     font-size: 12px;
 }
 
@@ -3745,84 +3687,122 @@ input[type="search"]::-webkit-search-results-decoration {
     }
 }
 
-.deployment-table-scroll {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
+/* Recent activity on the dashboard: simple rows (initials; "<name> <what>";
+   a status dot and a short time). The whole row is the link. */
+.activity-feed {
+    display: grid;
+    gap: 2px;
+    margin: -0.25rem -0.75rem 0;
+    padding: 0;
+    list-style: none;
 }
 
-.deployment-table-grid {
-    min-width: 59rem;
-    grid-template-columns: 7.5rem minmax(7rem, 0.8fr) minmax(12rem, 1.7fr) minmax(8rem, 0.9fr) 6.5rem minmax(7rem, 0.8fr);
-}
-
-@media (min-width: 1024px) {
-    .deployment-table-scroll {
-        overflow-x: visible;
-    }
-
-    .deployment-table-grid {
-        min-width: 0;
-    }
-}
-
-/* A full-row link sits behind the cells, so gaps open the deployment too; the cells stay on top for their own links and tooltips. */
-.deployment-table-row > :not(.deployment-row-link) {
+.activity-entry {
     position: relative;
-    z-index: 1;
-    pointer-events: none;
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 10px;
+    transition: background-color 150ms ease;
 }
 
-.deployment-table-row a:not(.deployment-row-link) {
-    pointer-events: auto;
+.activity-entry:hover {
+    background: rgb(0 0 0 / 0.035);
 }
 
-/* The embedded history shows the start time and a status dot in the last column. */
-.deployment-table-embedded .deployment-table-grid {
-    grid-template-columns: minmax(7rem, 0.8fr) minmax(12rem, 1.7fr) 6.5rem minmax(7rem, 0.8fr) 5rem;
+.dark .activity-entry:hover {
+    background: rgb(255 255 255 / 0.04);
 }
 
-@media (min-width: 1536px) {
-    .deployment-table-embedded .deployment-table-grid {
-        grid-template-columns: minmax(0, 1fr) 5rem;
-    }
-
-    .deployment-table-embedded .deployment-table-grid > :nth-child(1),
-    .deployment-table-embedded .deployment-table-grid > :nth-child(3),
-    .deployment-table-embedded .deployment-table-grid > :nth-child(4) {
-        display: none;
-    }
+.activity-open {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
 }
 
-/* On the deployment page the history matches the logs height; the page size is fitted to it in JS. */
-@media (min-width: 1536px) {
-    .deployment-history-fit {
-        position: sticky;
-        top: 1rem;
-        display: flex;
-        flex-direction: column;
-        height: calc(100dvh - 10rem);
-        min-height: 32rem;
-    }
-
-    .deployment-history-fit > .application-settings-section,
-    .deployment-history-fit .application-settings-section-body,
-    .deployment-history-fit .data-table {
-        display: flex;
-        flex: 1;
-        flex-direction: column;
-        min-height: 0;
-    }
-
-    .deployment-history-fit .deployment-table-scroll {
-        flex: 1;
-        min-height: 0;
-        overflow: hidden;
-    }
+.activity-open:focus-visible {
+    outline: 2px solid var(--color-coollabs);
+    outline-offset: -2px;
 }
 
-/* Status and Started only fit a badge and a short "3 hours ago"; the names get the rest. */
-.dashboard-deployment-table-grid {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.7fr) 6.5rem 6rem;
+.dark .activity-open:focus-visible {
+    outline-color: var(--color-brand-light);
+}
+
+.activity-avatar {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-brand) 12%, white);
+    color: var(--color-coollabs-200);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.dark .activity-avatar {
+    background: color-mix(in srgb, var(--color-brand) 24%, transparent);
+    color: var(--color-brand-light);
+}
+
+.activity-text {
+    min-width: 0;
+    color: #404040;
+    font-size: 13px;
+    line-height: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+.dark .activity-text {
+    color: var(--color-fg-dim);
+}
+
+.activity-text b {
+    color: #171717;
+    font-weight: 600;
+}
+
+.dark .activity-text b {
+    color: var(--color-fg);
+}
+
+.activity-time {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.125rem;
+    color: #8a8a8a;
+    font-size: 12px;
+}
+
+.dark .activity-time {
+    color: var(--color-fg-faint);
+}
+
+.activity-tone {
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.6;
+}
+
+.activity-tone.is-success {
+    background: #10b981;
+    opacity: 1;
+}
+
+.activity-tone.is-warning {
+    background: #f59e0b;
+    opacity: 1;
+}
+
+.activity-tone.is-error {
+    background: #ef4444;
+    opacity: 1;
 }
 
 .team-members-table-grid {
@@ -3948,19 +3928,6 @@ input[type="search"]::-webkit-search-results-decoration {
     grid-template-columns: 2.25rem minmax(9rem, 1.7fr) minmax(6rem, 0.9fr) repeat(4, minmax(7rem, 1fr));
     min-width: 54rem;
 }
-
-.scheduled-executions-table-grid {
-    grid-template-columns: 5.5rem minmax(9rem, 1fr) minmax(7rem, 0.7fr) 8.5rem 5rem minmax(12rem, 1.5fr);
-}
-
-.scheduler-runs-table-grid {
-    grid-template-columns: 9rem minmax(12rem, 1.5fr) 6rem 6rem 6rem;
-}
-
-.skipped-jobs-table-grid {
-    grid-template-columns: 9rem 7rem minmax(10rem, 1fr) minmax(12rem, 1.4fr);
-}
-
 .server-resources-managed-table-grid {
     grid-template-columns: minmax(10rem, 1.3fr) minmax(8rem, 1fr) minmax(8rem, 1fr) 8rem 9.5rem;
 }
@@ -4229,7 +4196,7 @@ input[type="search"]::-webkit-search-results-decoration {
 
 /* Shared logs viewer (deployment + runtime) — mobile-first toolbar
    Mobile stacks: search → meta → full-width actions (no side-by-side overlap). */
-/* Same border as the application settings cards (--card-border). */
+/* A faint border, like other framed content. */
 .logs-viewer {
     border-color: rgb(0 0 0 / 9%);
     background: var(--coollabs-base);
@@ -4304,123 +4271,8 @@ html[data-theme="custom"] .logs-viewer-timestamp {
     gap: 0.5rem;
 }
 
-/* Compact lines control (runtime/proxy/sentinel logs) */
-.logs-viewer-lines {
-    display: inline-flex;
-    min-width: 0;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 0.375rem;
-}
-
-.logs-viewer-lines-label {
-    font-size: 0.6875rem;
-    font-weight: 500;
-    color: #737373;
-    white-space: nowrap;
-}
-
-.dark .logs-viewer-lines-label {
-    color: var(--color-fg-faint, #6e6e74);
-}
-
-.logs-viewer-lines-input {
-    width: 4.5rem !important;
-    min-width: 4.5rem !important;
-    max-width: 5rem !important;
-    height: 2rem !important;
-    padding-left: 0.5rem !important;
-    padding-right: 0.375rem !important;
-    font-size: 0.75rem !important;
-    text-align: center;
-    appearance: textfield;
-    -moz-appearance: textfield;
-}
-
-.logs-viewer-lines-input::-webkit-outer-spin-button,
-.logs-viewer-lines-input::-webkit-inner-spin-button {
-    margin: 0;
-    -webkit-appearance: none;
-}
-
-/* Runtime logs: "Lines", the number field and "All" as one control, styled like the search field. */
-.runtime-log-lines-group {
-    height: 2rem;
-    gap: 0;
-    overflow: hidden;
-    border: 1px solid var(--color-neutral-200);
-    border-radius: 0.5rem;
-    background: #fff;
-}
-
-.dark .runtime-log-lines-group {
-    border-color: rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.035);
-}
-
-.runtime-log-lines-group:has(.logs-viewer-lines-input:focus) {
-    border-color: var(--color-coollabs);
-}
-
-.runtime-log-lines-group .logs-viewer-lines-label {
-    padding: 0 0.5rem 0 0.625rem;
-}
-
-.runtime-log-lines-group .logs-viewer-lines-input {
-    width: 3.75rem !important;
-    min-width: 3.75rem !important;
-    height: 100% !important;
-    border: 0 !important;
-    border-left: 1px solid var(--color-neutral-200) !important;
-    border-right: 1px solid var(--color-neutral-200) !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-.dark .runtime-log-lines-group .logs-viewer-lines-input {
-    border-left-color: rgba(255, 255, 255, 0.08) !important;
-    border-right-color: rgba(255, 255, 255, 0.08) !important;
-}
-
-.runtime-log-lines-all {
-    height: 100%;
-    padding: 0 0.625rem;
-    font-size: 0.6875rem;
-    font-weight: 500;
-    color: #737373;
-    transition: color 0.15s, background-color 0.15s;
-}
-
-.runtime-log-lines-all:hover:not(:disabled, .runtime-log-lines-all-active) {
-    background: rgba(0, 0, 0, 0.05);
-    color: #171717;
-}
-
-.dark .runtime-log-lines-all {
-    color: var(--color-fg-faint);
-}
-
-.dark .runtime-log-lines-all:hover:not(:disabled, .runtime-log-lines-all-active) {
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--color-fg);
-}
-
-.runtime-log-lines-all.runtime-log-lines-all-active,
-.dark .runtime-log-lines-all.runtime-log-lines-all-active {
-    background: var(--color-coollabs);
-    color: #fff;
-}
-
-.runtime-log-lines-all:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-}
-
 /* Section header status (proxy/sentinel) stays inline with title on mobile */
 .logs-settings-section > :is(header, .application-settings-section-header) {
-    flex-wrap: nowrap;
     gap: 0.5rem;
 }
 
@@ -4431,7 +4283,6 @@ html[data-theme="custom"] .logs-viewer-timestamp {
 
 .logs-settings-section > :is(header, .application-settings-section-header) > div:nth-child(2) {
     width: auto !important;
-    flex-shrink: 0;
     margin-left: auto;
 }
 
@@ -4479,19 +4330,14 @@ html[data-theme="custom"] .logs-viewer-timestamp {
 
 /* Mobile: search on its own row, cancel/force-start + menus below it */
 @media (max-width: 639.98px) {
-    .logs-viewer-end:not(.runtime-logs-viewer-end) {
+    .logs-viewer-end {
         flex-wrap: wrap;
     }
 
-    .logs-viewer-end:not(.runtime-logs-viewer-end) > .logs-viewer-search {
+    .logs-viewer-end > .logs-viewer-search {
         order: -1;
         flex: 1 1 100%;
     }
-}
-
-.runtime-logs-viewer-end {
-    align-items: stretch;
-    flex-direction: column;
 }
 
 .logs-viewer-deployment-actions {
@@ -4507,8 +4353,8 @@ html[data-theme="custom"] .logs-viewer-timestamp {
 }
 
 .logs-viewer-deployment-btn {
-    height: 2rem !important;
-    min-height: 2rem !important;
+    height: var(--ui-h-md) !important;
+    min-height: var(--ui-h-md) !important;
     padding-inline: 0.75rem !important;
     font-size: 0.75rem !important;
     line-height: 1rem !important;
@@ -4526,8 +4372,7 @@ html[data-theme="custom"] .logs-viewer-timestamp {
     background: color-mix(in oklab, var(--color-error, #ef4444) 18%, transparent) !important;
 }
 
-.logs-viewer-btn,
-.runtime-log-icon-button {
+.logs-viewer-btn {
     position: relative;
     z-index: 0;
 }
@@ -4653,11 +4498,6 @@ html[data-theme="custom"] .logs-viewer-timestamp {
         order: 2;
     }
 
-    .runtime-logs-viewer-end {
-        align-items: center;
-        flex-direction: row;
-    }
-
     .logs-viewer-deployment-actions {
         width: auto;
         flex: 0 0 auto;
@@ -4728,86 +4568,15 @@ html[data-theme="custom"] .logs-viewer-timestamp {
     font-weight: 500;
 }
 
-.runtime-log-panel {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    overflow: visible;
-    border-radius: 8px;
-    background: var(--coollabs-base);
-    box-shadow: 0 0 0 1px var(--coollabs-fill);
-}
-
-.settings-log-panel .runtime-log-panel {
-    box-shadow: none;
-}
-
 .runtime-log-toolbar {
     position: relative;
     z-index: 20;
     border-bottom-color: var(--coollabs-fill);
     background: transparent;
 }
-
-/* Dark mode: the panel matches the cards. Rows are the card well color, and the
-   toolbar and column header are the darker card outer color. */
-html.dark:not([data-theme="custom"]) .runtime-log-panel {
-    background: var(--color-card);
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 8%);
-}
-
-html.dark:not([data-theme="custom"]) .runtime-log-panel :is(.runtime-log-toolbar, .runtime-log-columns),
 html.dark:not([data-theme="custom"]) .logs-viewer > .runtime-log-toolbar {
     border-bottom-color: rgb(255 255 255 / 8%);
     background: color-mix(in srgb, var(--color-card) 66%, black);
-}
-
-html.dark:not([data-theme="custom"]) .runtime-log-panel .runtime-log-toolbar {
-    border-radius: 8px 8px 0 0;
-}
-
-.runtime-log-icon-button {
-    display: inline-flex;
-    flex-shrink: 0;
-    width: 2.25rem;
-    height: 2.25rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0.5rem;
-    color: #737373;
-    transition: color 0.15s, background-color 0.15s;
-}
-
-@media (min-width: 640px) {
-    .runtime-log-icon-button {
-        width: 1.75rem;
-        height: 1.75rem;
-        border-radius: 6px;
-    }
-}
-
-.runtime-log-icon-button:hover {
-    background: rgba(0, 0, 0, 0.05);
-    color: #171717;
-}
-
-.dark .runtime-log-icon-button {
-    color: var(--color-fg-faint);
-}
-
-.dark .runtime-log-icon-button:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--color-fg);
-}
-
-.runtime-log-icon-button-active {
-    background: var(--color-coollabs);
-    color: #fff;
-}
-
-.dark .runtime-log-icon-button-active {
-    background: var(--color-coollabs);
-    color: #fff;
 }
 
 .runtime-log-menu {
@@ -4834,340 +4603,10 @@ html.dark:not([data-theme="custom"]) .runtime-log-panel .runtime-log-toolbar {
     color: var(--color-fg-faint);
 }
 
-.runtime-log-viewport {
-    min-height: 12rem;
-    border-radius: 0 0 8px 8px;
-    background: var(--coollabs-elevated);
-    color: #262626;
-}
-
-@media (min-width: 640px) {
-    .runtime-log-viewport {
-        min-height: 18rem;
-    }
-}
-
-.dark .runtime-log-viewport {
-    background: var(--color-log);
-    color: var(--color-fg-dim);
-}
-
-.runtime-log-panel {
-    --runtime-log-line: rgba(0, 0, 0, 0.08);
-    --runtime-log-muted: #66666f;
-    --runtime-log-hover: rgba(0, 0, 0, 0.04);
-    --runtime-log-detail: rgba(0, 0, 0, 0.03);
-    --runtime-log-columns: 12.75rem 5.5rem minmax(0, 1fr);
-}
-
-.dark .runtime-log-panel {
-    --runtime-log-line: var(--glass-line, rgba(255, 255, 255, 0.065));
-    --runtime-log-muted: #a09da5;
-    --runtime-log-hover: rgba(255, 255, 255, 0.035);
-    --runtime-log-detail: rgba(0, 0, 0, 0.24);
-}
-
-.runtime-log-viewport.logs-viewer-viewport {
-    container: runtime-log-explorer / inline-size;
-    padding: 0;
-}
-
-.runtime-log-viewport.logs-viewer-viewport::after {
-    display: none;
-}
-
-.runtime-log-columns,
-.runtime-log-viewport [data-log-line]:not(.hidden) {
-    display: grid;
-    grid-template-columns: var(--runtime-log-columns);
-    gap: 0.625rem;
-    box-sizing: border-box;
-    width: 100%;
-    align-items: baseline;
-    padding: 0.125rem 1.875rem 0.125rem 1rem;
-}
-
-.runtime-log-columns {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    border-bottom: 1px solid var(--runtime-log-line);
-    background: #f0eff2;
-    color: var(--runtime-log-muted);
-    font-family: ui-sans-serif, system-ui, sans-serif;
-    font-size: 0.75rem;
-    font-weight: 500;
-}
-
-.dark .runtime-log-columns {
-    background: var(--coollabs-elevated);
-}
-
-html[data-theme="custom"] .runtime-log-columns {
-    background: var(--color-log-toolbar);
-}
-
-.runtime-log-viewport [data-log-line] {
-    position: relative;
-    border-bottom: 1px solid var(--runtime-log-line);
-    border-radius: 0;
-    cursor: default;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    font-size: 0.8125rem;
-    line-height: 1.6;
-}
-
-.runtime-log-viewport [data-log-line][data-expandable] {
-    cursor: pointer;
-}
-
-.runtime-log-viewport [data-log-line]:hover,
-.runtime-log-viewport [data-log-line][aria-expanded="true"] {
-    background: var(--runtime-log-hover);
-}
-
-.runtime-log-viewport [data-log-line]:focus-visible {
-    outline: 2px solid var(--color-accent, #b93642);
-    outline-offset: -2px;
-}
-
-.runtime-log-viewport [data-log-line]::before {
-    content: "[" attr(data-log-level) "]";
-    grid-column: 2;
-    grid-row: 1;
-    color: var(--runtime-log-muted);
-    text-transform: uppercase;
-}
-
-.runtime-log-viewport [data-log-line]:not([data-expandable], [aria-expanded="true"])::after {
-    display: none;
-}
-
-.runtime-log-viewport [data-log-line]::after {
-    content: "";
-    position: absolute;
-    top: 0.5rem;
-    right: 0.75rem;
-    width: 0.375rem;
-    height: 0.375rem;
-    border-right: 1.5px solid var(--runtime-log-muted);
-    border-bottom: 1.5px solid var(--runtime-log-muted);
-    transform: rotate(45deg);
-}
-
-.runtime-log-viewport [data-log-line][aria-expanded="true"]::after {
-    top: 0.6875rem;
-    transform: rotate(225deg);
-}
-
-.runtime-log-viewport .log-error::before { color: #e55e73; }
-.runtime-log-viewport .log-warning::before { color: #d79945; }
-.runtime-log-viewport .log-debug::before { color: #929099; }
-.runtime-log-viewport .log-info::before { color: #8891f0; }
-
-.runtime-log-viewport .logs-viewer-timestamp {
-    grid-column: 1;
-    grid-row: 1;
-    color: var(--runtime-log-muted);
-    font-size: 0.8125rem;
-    line-height: 1.6;
-    white-space: nowrap;
-}
-
-.runtime-log-viewport [data-line-text] {
-    display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
-    grid-column: 3;
-    grid-row: 1;
-    min-width: 0;
-    overflow: hidden;
-}
-
-.runtime-log-message {
-    min-width: 0;
-    flex: 1 1 auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: pre;
-}
-
-.runtime-log-source {
-    flex: 0 0 8rem;
-    width: 8rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.runtime-log-detail {
-    margin: 0;
-    padding: 0.5rem 1rem;
-    border-bottom: 1px solid var(--runtime-log-line);
-    background: var(--runtime-log-detail);
-    color: inherit;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    font-size: 0.8125rem;
-    line-height: 1.6;
-}
-
-.dark .runtime-log-detail {
-    color: #adbdc9;
-}
-
-.runtime-log-virtual-list {
-    position: relative;
-    width: 100%;
-}
-
-.runtime-log-virtual-row {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-}
-
-.runtime-log-without-time {
-    --runtime-log-columns: 5.5rem minmax(0, 1fr);
-}
-
-.runtime-log-without-time [data-log-line]::before {
-    grid-column: 1;
-}
-
-.runtime-log-without-time [data-line-text] {
-    grid-column: 2;
-}
-
-/* Text view: one compact, wrapped text line per log entry, like the old viewer. */
-.runtime-log-text-view {
-    padding-block: 0;
-}
-
-.runtime-log-viewport .runtime-log-text-view [data-log-line]:not(.hidden) {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.125rem;
-    min-height: 0;
-    padding: 0 0.75rem;
-    border-bottom: 0;
-    cursor: text;
-    font-size: 0.75rem;
-    line-height: 1.45;
-    text-align: left;
-}
-
-.runtime-log-viewport .runtime-log-text-view [data-log-line]::before,
-.runtime-log-viewport .runtime-log-text-view [data-log-line]::after {
-    display: none;
-}
-
-.runtime-log-viewport .runtime-log-text-view .logs-viewer-timestamp {
-    font-size: inherit;
-    line-height: inherit;
-}
-
-.runtime-log-viewport .runtime-log-text-view [data-line-text] {
-    align-items: flex-start;
-    flex: 1 1 auto;
-    overflow: visible;
-    overflow-wrap: anywhere;
-    white-space: normal;
-}
-
-.runtime-log-viewport .runtime-log-text-view .runtime-log-message {
-    overflow: visible;
-    overflow-wrap: anywhere;
-    text-overflow: unset;
-    white-space: pre-wrap;
-}
-
-@media (min-width: 640px) {
-    .runtime-log-viewport .runtime-log-text-view [data-log-line]:not(.hidden) {
-        flex-direction: row;
-        gap: 0.5rem;
-    }
-}
-
 .runtime-logs-workspace {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-}
-
-.runtime-logs-fill,
-.runtime-logs-fill > #screen,
-.runtime-logs-fill .runtime-logs-stream,
-.runtime-logs-fill .runtime-log-panel {
-    display: flex;
-    min-width: 0;
-    min-height: 0;
-    flex: 1 1 auto;
-    flex-direction: column;
-}
-
-/* Comes after the shared min-height: 0 so a phone still gets a tall stream. */
-.runtime-logs-fill {
-    min-height: 70dvh;
-}
-
-/* The page fills the area inside <main>. Those paddings live in layouts/app.blade.php:
-   lg:pt-[calc(3rem+1.75rem)] and lg:pb-10. Width stays on that layout's pageWidth wrapper. */
-.runtime-logs-page {
-    display: flex;
-    flex-direction: column;
-}
-
-.runtime-logs-fill .runtime-log-loading,
-.runtime-logs-fill .runtime-log-empty {
-    position: absolute;
-    inset: 0;
-    min-height: 0;
-}
-
-@media (min-width: 1280px) {
-    .runtime-logs-page {
-        height: calc(100dvh - 4.75rem - 2.5rem);
-    }
-
-    .runtime-logs-page > .application-settings-workspace {
-        display: flex;
-        min-height: 0;
-        flex: 1 1 auto;
-        flex-direction: column;
-    }
-
-    .runtime-logs-page > .application-settings-workspace > .grid {
-        flex: 1 1 auto;
-        min-height: 0;
-        grid-template-rows: minmax(0, 1fr);
-    }
-
-    .runtime-logs-column {
-        display: flex;
-        min-height: 0;
-        flex-direction: column;
-    }
-
-    .runtime-logs-column > .w-full {
-        display: flex;
-        min-height: 0;
-        flex: 1 1 auto;
-        flex-direction: column;
-    }
-
-    .runtime-logs-workspace {
-        height: auto;
-        min-height: 0;
-        flex: 1 1 auto;
-    }
-
-    .runtime-logs-fill {
-        min-height: 0;
-    }
 }
 
 .deployment-badge {
@@ -5180,72 +4619,6 @@ html[data-theme="custom"] .runtime-log-columns {
 
 .deployment-badge-preview {
     @apply bg-coollabs/10 text-coollabs ring-1 ring-coollabs/20 dark:bg-brand/15 dark:text-brand-light dark:ring-brand-light/25;
-}
-
-.runtime-logs-fill .runtime-log-viewport {
-    min-height: 0;
-    flex: 1 1 auto;
-    max-height: none;
-}
-
-.runtime-log-viewport .runtime-log-text-view .log-error [data-line-text] { color: #e55e73; }
-.runtime-log-viewport .runtime-log-text-view .log-warning [data-line-text] { color: #d79945; }
-.runtime-log-viewport .runtime-log-text-view .log-debug [data-line-text] { color: #929099; }
-
-@container runtime-log-explorer (max-width: 650px) {
-    .runtime-log-columns,
-    .runtime-log-viewport [data-log-line]:not(.hidden) {
-        grid-template-columns: minmax(0, 1fr) 5.5rem;
-        gap: 0.1875rem 0.5rem;
-    }
-
-    .runtime-log-columns > :last-child,
-    .runtime-log-viewport [data-line-text] {
-        grid-column: 1 / -1;
-        grid-row: 2;
-    }
-
-    .runtime-log-without-time [data-line-text] {
-        grid-column: 1 / -1;
-    }
-}
-
-.runtime-log-empty {
-    display: flex;
-    min-height: 18rem;
-    align-items: center;
-    justify-content: center;
-    padding: 2rem;
-    color: var(--runtime-log-muted);
-    text-align: center;
-}
-
-.runtime-log-loading {
-    min-height: 18rem;
-    align-items: center;
-    justify-content: center;
-    gap: 0.625rem;
-    padding: 2rem;
-    color: var(--runtime-log-muted);
-    font-size: 0.8125rem;
-    font-weight: 500;
-}
-
-.runtime-log-empty p {
-    color: inherit;
-    font-size: 0.8125rem;
-    font-weight: 500;
-}
-
-.runtime-log-empty div > span {
-    display: block;
-    margin-top: 0.125rem;
-    font-size: 0.75rem;
-    line-height: 1.25rem;
-}
-
-.env-table-detail {
-    padding: 0.25rem 1rem 1.25rem;
 }
 
 /* Small pill badges for table cells */
@@ -5313,13 +4686,13 @@ html[data-theme="custom"] .runtime-log-columns {
     flex-wrap: wrap;
     align-items: center;
     gap: 0.375rem;
-    min-height: 2rem;
+    min-height: var(--ui-h-md);
     width: 100%;
-    /* 3px block padding: 24px chip row + 6px + 2px border = 32px, matching .input/.button */
-    padding: 0.1875rem 0.375rem;
+    /* 2px block padding: 24px chip row + 4px + 2px border = 30px, matching .input/.button */
+    padding: 0.125rem 0.375rem;
     border-radius: 8px;
-    border: 1px solid var(--coollabs-line);
-    background: var(--coollabs-recessed);
+    border: 1px solid var(--input-line, var(--coollabs-line));
+    background: var(--input-bg, var(--coollabs-recessed));
     cursor: text;
 }
 
@@ -6065,6 +5438,594 @@ a.command-palette-item:focus-visible {
     min-width: 7rem;
 }
 
+/* Application → General → Access: the traffic path as three boxes joined by
+   dashed wires (internet → application ← other containers). Below 52rem of
+   section width the boxes stack and the wires run down. */
+.flow-wrap {
+    container-type: inline-size;
+    font-size: 13px;
+}
+
+.flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4.5rem minmax(0, 1fr) 4.5rem minmax(0, 1fr);
+}
+
+.flow-node {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    min-width: 0;
+    padding: 1rem 1.125rem 0.875rem;
+    border: 1px solid light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.06));
+    border-radius: 12px;
+    background: light-dark(rgb(0 0 0 / 0.008), rgb(255 255 255 / 0.012));
+}
+
+.flow-node.is-app {
+    border-color: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.flow-node-head {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+}
+
+.flow-badge {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9px;
+    background: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.06));
+    color: var(--card-fg-dim);
+}
+
+.flow-node.is-app .flow-badge {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    color: var(--color-coollabs);
+}
+
+.dark .flow-node.is-app .flow-badge {
+    color: var(--color-brand-light);
+}
+
+.flow-titles {
+    display: grid;
+    min-width: 0;
+}
+
+.flow-title {
+    color: var(--card-fg);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.125rem;
+}
+
+.flow-sub {
+    overflow: hidden;
+    color: var(--coollabs-subtle);
+    font-size: 12px;
+    line-height: 1rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.flow-kv {
+    display: grid;
+    gap: 0.3125rem;
+    min-width: 0;
+}
+
+.flow-k {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--coollabs-subtle);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.access-domains {
+    display: grid;
+    min-width: 0;
+}
+
+.access-domain {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    min-width: 0;
+    height: 1.5rem;
+    margin: 0 -0.375rem;
+    padding: 0 0.375rem;
+    border-radius: 6px;
+    color: var(--card-fg);
+}
+
+.access-domain > svg:first-child {
+    color: #10b981;
+}
+
+.access-domain > svg.is-http {
+    color: var(--color-error);
+}
+
+.access-domain .access-out {
+    margin-left: auto;
+    color: var(--coollabs-subtle);
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.access-domain:hover {
+    background: light-dark(rgb(0 0 0 / 0.035), rgb(255 255 255 / 0.05));
+}
+
+.access-domain:hover .access-out,
+.access-domain:focus-visible .access-out {
+    opacity: 1;
+}
+
+.access-more {
+    padding-left: 1.3125rem;
+    color: var(--coollabs-subtle);
+    font-size: 12.5px;
+}
+
+.access-more:hover {
+    color: var(--card-fg);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.access-none {
+    color: var(--coollabs-subtle);
+}
+
+.flow-foot {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.05));
+    color: var(--coollabs-subtle);
+    font-size: 12px;
+}
+
+.flow-go {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    color: var(--color-coollabs);
+    font-size: 12.5px;
+    font-weight: 550;
+}
+
+.dark .flow-go {
+    color: var(--color-brand-light);
+}
+
+.flow-go svg {
+    transition: transform 150ms ease;
+}
+
+.flow-go:hover svg {
+    transform: translateX(2px);
+}
+
+/* The shared network: a pill with the name and a copy button. */
+.access-net {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    height: 1.75rem;
+    margin-left: auto;
+    padding: 0 0.125rem 0 0.6875rem;
+    border: 1px solid var(--input-line, var(--coollabs-line));
+    border-radius: 999px;
+    background: var(--input-bg, var(--coollabs-recessed));
+    color: var(--card-fg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.access-net .icon-button {
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 999px;
+}
+
+.flow-notes {
+    display: grid;
+    gap: 0.375rem;
+}
+
+.flow-note {
+    display: flex;
+    gap: 0.4375rem;
+    color: var(--coollabs-subtle);
+    font-size: 12px;
+    line-height: 1.0625rem;
+}
+
+.flow-note svg {
+    margin-top: 0.0625rem;
+}
+
+.flow-note.is-warn {
+    color: var(--color-warning-700);
+}
+
+.dark .flow-note.is-warn {
+    color: var(--color-warning);
+}
+
+/* Flow boxes shared by Access, Build & deploy and Container: a strategy row
+   above a flow, plain values, status lines, chips, references, steps. */
+.flow-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--coollabs-divider);
+}
+
+.flow-empty {
+    color: var(--coollabs-subtle);
+    font-size: 12.5px;
+    line-height: 1.125rem;
+}
+
+.flow-value {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--card-fg);
+    font-size: 13px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.flow-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--card-fg);
+    font-size: 13px;
+    line-height: 1.25rem;
+}
+
+.flow-status::before {
+    content: '';
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: #a3a3a3;
+}
+
+.flow-status.is-ok::before {
+    background: #10b981;
+}
+
+.flow-status.is-warn {
+    color: var(--color-warning-700);
+}
+
+.dark .flow-status.is-warn {
+    color: var(--color-warning);
+}
+
+.flow-status.is-warn::before {
+    background: #f59e0b;
+}
+
+.flow-chip {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    height: 1.5rem;
+    padding: 0 0.5625rem;
+    overflow: hidden;
+    border: 1px solid var(--input-line, var(--coollabs-line));
+    border-radius: 999px;
+    background: var(--input-bg, var(--coollabs-recessed));
+    color: var(--card-fg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.flow-chip.is-muted {
+    color: var(--coollabs-subtle);
+}
+
+.flow-refs {
+    display: grid;
+    gap: 0.375rem;
+}
+
+.flow-steps {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: flow-step;
+}
+
+.flow-steps li {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    color: var(--card-fg);
+    font-size: 12.5px;
+    counter-increment: flow-step;
+}
+
+.flow-steps li::before {
+    content: counter(flow-step);
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1px solid var(--input-line, var(--coollabs-line));
+    border-radius: 50%;
+    background: var(--input-bg, var(--coollabs-recessed));
+    color: var(--coollabs-subtle);
+    font-size: 10.5px;
+    font-weight: 600;
+}
+
+/* Two boxes and one wire (Container → Runtime). */
+.flow.is-two {
+    grid-template-columns: minmax(0, 1.15fr) 4.5rem minmax(0, 1fr);
+}
+
+.flow-flags {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.flow-flag {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.625rem;
+    font-size: 12.5px;
+    line-height: 1.125rem;
+}
+
+.flow-flag-start {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.flow-flag code {
+    padding: 0.0625rem 0.4375rem;
+    border: 1px solid var(--input-line, var(--coollabs-line));
+    border-radius: 6px;
+    background: var(--input-bg, var(--coollabs-recessed));
+    color: var(--card-fg);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+
+.flow-flag code.is-sign {
+    min-width: 1.375rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.flow-flag > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--card-fg);
+}
+
+.flow-flag.is-warn code,
+.flow-flag.is-warn > span {
+    color: var(--color-warning-700);
+}
+
+.dark .flow-flag.is-warn code,
+.dark .flow-flag.is-warn > span {
+    color: var(--color-warning);
+}
+
+.flow-flag.is-warn code {
+    border-color: color-mix(in oklab, currentColor 40%, transparent);
+}
+
+.flow-flag.is-ignored code {
+    text-decoration: line-through;
+    opacity: 0.75;
+}
+
+/* Wires: a dashed line that flows toward the application. */
+.flow-wire {
+    position: relative;
+    min-width: 0;
+}
+
+.flow-wire::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 0.25rem;
+    left: 0;
+    height: 1.5px;
+    background: repeating-linear-gradient(90deg, light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)) 0 5px, transparent 5px 10px);
+    animation: flow-dash 1.2s linear infinite;
+}
+
+.flow-wire.is-left::before {
+    right: 0;
+    left: 0.25rem;
+    animation-direction: reverse;
+}
+
+.flow-wire::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 3.5px);
+    width: 7px;
+    height: 7px;
+    border-top: 1.5px solid light-dark(rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.35));
+    border-right: 1.5px solid light-dark(rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.35));
+}
+
+.flow-wire.is-right::after {
+    right: 0.3125rem;
+    transform: rotate(45deg);
+}
+
+.flow-wire.is-left::after {
+    left: 0.3125rem;
+    transform: rotate(-135deg);
+}
+
+@keyframes flow-dash {
+    to {
+        background-position: 10px 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .flow-wire::before {
+        animation: none;
+    }
+}
+
+@container (max-width: 52rem) {
+    .flow,
+    .flow.is-two {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .flow-wire {
+        height: 2rem;
+    }
+
+    .flow-wire::before,
+    .flow-wire.is-left::before {
+        top: 0;
+        right: auto;
+        bottom: 0;
+        left: calc(50% - 0.75px);
+        width: 1.5px;
+        height: auto;
+        background: repeating-linear-gradient(180deg, light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)) 0 5px, transparent 5px 10px);
+    }
+
+    .flow-wire::after {
+        display: none;
+    }
+}
+
+/* Application Domains: a table per island. Protocol | Domain | DNS | Redirects |
+   Port | Indexing | Actions, and Protocol | Domain | Why | DNS | Actions for the
+   suggestions. The domain cell is first in the DOM (the small-screen layout
+   places it), so the protocol cell moves in front of it here. */
+@container service-domains (min-width: 980.02px) {
+    .service-domains-overview-grid.application-domains-grid {
+        grid-template-columns: 4.5rem minmax(0, 1fr) 8.75rem 11rem 4.75rem 6.5rem 6.5rem;
+    }
+
+    .service-domains-overview-grid.application-domain-suggestions-grid {
+        grid-template-columns: 4.5rem minmax(0, 1fr) 10.5rem 8.75rem 8rem;
+    }
+
+    .data-table-row:is(.application-domains-grid, .application-domain-suggestions-grid) > .domain-protocol {
+        order: -1;
+    }
+}
+
+.service-domains-overview-grid:is(.application-domains-grid, .application-domain-suggestions-grid) > span:not(:last-child) {
+    text-align: left;
+}
+
+:is(.application-domains-grid, .application-domain-suggestions-grid) .service-domain-detail {
+    justify-content: flex-start;
+    gap: 0.375rem;
+}
+
+.domain-protocol {
+    color: var(--coollabs-subtle);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.domain-chips {
+    flex-wrap: wrap;
+}
+
+/* Small status chips in the domains tables (redirects, indexing, why). */
+.domain-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 1.375rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--coollabs-divider);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--card-fg, currentColor) 4%, transparent);
+    color: var(--card-fg, inherit);
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.domain-chip.is-muted {
+    background: none;
+    color: var(--coollabs-subtle);
+}
+
+.domain-chip.is-warn {
+    border-color: color-mix(in oklab, var(--color-warning-700) 30%, transparent);
+    background: color-mix(in oklab, var(--color-warning-700) 10%, transparent);
+    color: var(--color-warning-700);
+}
+
+.dark .domain-chip.is-warn {
+    border-color: color-mix(in oklab, var(--color-warning) 30%, transparent);
+    background: color-mix(in oklab, var(--color-warning) 10%, transparent);
+    color: var(--color-warning);
+}
+
+.domain-chip.is-error {
+    border-color: color-mix(in oklab, var(--color-error) 35%, transparent);
+    background: color-mix(in oklab, var(--color-error) 10%, transparent);
+    color: var(--color-error);
+}
+
+/* A port set for this domain (not inherited) gets a small accent dot. */
+.domain-port-custom {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+}
+
+.domain-delete:hover {
+    color: var(--color-error);
+}
+
 @container service-domains (max-width: 980px) {
     .data-table-header.service-domains-overview-grid {
         display: none;
@@ -6150,114 +6111,14 @@ a.command-palette-item:focus-visible {
     }
 }
 
-/* Navigation items: each sidebar icon sits in a framed 30px tile with the 3D
-   depth of .button, like the canvas tool rail. Only the tile reacts; the row
-   has no background. Applies to both navigation styles. Appearance →
-   Style → Flat sets data-nav-items="flat" on <html> and turns these
-   rules off, which brings back the plain rows (see also the .button rules). */
-html:where(:not([data-nav-items="flat"])) .menu-item:not(.sidebar-toggle) {
-    height: 2.25rem;
-    padding-left: 0.25rem;
-}
-
-/* In-page section rows have no icon tile, so they stay compact. */
-html:where(:not([data-nav-items="flat"])) .menu-subitem {
-    height: 1.75rem;
-}
-
-/* Only the icon tile reacts: no row background on hover or for the current
-   item; the current item shows through its tile and its brighter label.
+/* The collapsed desktop rail shows Search as an icon only, without the row fill.
    In the utilities layer so it can beat the search row's !bg-* utilities
    (a layered !important wins over an unlayered one). */
 @layer utilities {
-    /* The submenu Back row (navbar) keeps its fill. */
-    html:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle, .menu-back),
-    html:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle, .menu-back):hover {
-        background-color: transparent !important;
-    }
-
-    /* The expanded Search field keeps its input fill (see .menu-search below). */
-    html:where(:not([data-nav-items="flat"])) nav:not(.sidebar-collapsed) .menu-search.menu-item {
-        background-color: var(--color-neutral-100) !important;
-    }
-
-    html:where(:not([data-nav-items="flat"])) nav:not(.sidebar-collapsed) .menu-search.menu-item:hover {
-        background-color: var(--color-neutral-200) !important;
-    }
-
-    html.dark:where(:not([data-nav-items="flat"])) nav:not(.sidebar-collapsed) .menu-search.menu-item {
-        background-color: oklch(100% 0 0 / 0.04) !important;
-    }
-
-    html.dark:where(:not([data-nav-items="flat"])) nav:not(.sidebar-collapsed) .menu-search.menu-item:hover {
-        background-color: oklch(100% 0 0 / 0.07) !important;
-    }
-
-    /* The collapsed desktop rail shows Search as a tile only, without the row fill. */
     html .app-sidebar nav.sidebar-collapsed .menu-search.menu-item,
     html .app-sidebar nav.sidebar-collapsed .menu-search.menu-item:hover {
         background-color: transparent !important;
     }
-
-    @media (max-width: 1023.98px) {
-        html:where(:not([data-nav-items="flat"])) nav.sidebar-collapsed .menu-search.menu-item {
-            background-color: var(--color-neutral-100) !important;
-        }
-
-        html.dark:where(:not([data-nav-items="flat"])) nav.sidebar-collapsed .menu-search.menu-item {
-            background-color: oklch(100% 0 0 / 0.04) !important;
-        }
-    }
-}
-
-/* The current item's tile takes the accent, like the active tab pill. */
-html:where(:not([data-nav-items="flat"])) :is(.menu-item-active, .menu-subitem-active) .menu-item-icon {
-    color: var(--color-coollabs);
-    border-color: color-mix(in oklab, var(--color-coollabs) 45%, transparent) !important;
-    --button-depth-color: color-mix(in oklab, var(--color-coollabs) 45%, transparent) !important;
-}
-
-html.dark:where(:not([data-nav-items="flat"])) :is(.menu-item-active, .menu-subitem-active) .menu-item-icon:not(.text-error) {
-    color: var(--color-brand-foreground);
-    border-color: var(--color-brand-ring) !important;
-    background: linear-gradient(180deg, var(--color-brand-hover) 0%, var(--color-brand-press) 100%) !important;
-    --button-depth-color: var(--color-brand-depth) !important;
-    box-shadow: 0 2px 0 var(--color-brand-depth) !important;
-}
-
-html.dark:where(:not([data-nav-items="flat"])) :is(.menu-item-active, .menu-subitem-active):active .menu-item-icon:not(.text-error) {
-    transform: translateY(2px);
-    box-shadow: none !important;
-}
-
-/* Danger Zone icons (<x-reicon name="danger">) stay red, also when active. */
-html:where(:not([data-nav-items="flat"])) :is(.menu-item-active, .menu-subitem-active) .menu-item-icon.text-error {
-    color: var(--color-error);
-    border-color: color-mix(in oklab, var(--color-error) 45%, transparent) !important;
-    --button-depth-color: color-mix(in oklab, var(--color-error) 40%, transparent) !important;
-}
-
-/* In dark mode the Danger Zone tile is red-tinted, not the white or purple tile of other items. */
-html.dark:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle) .menu-item-icon.text-error {
-    color: var(--color-error) !important;
-    border-color: color-mix(in oklab, var(--color-error) 25%, transparent) !important;
-    background: color-mix(in oklab, var(--color-error) 8%, transparent) !important;
-    --button-depth-color: color-mix(in oklab, var(--color-error) 20%, transparent) !important;
-}
-
-html.dark:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):is(:hover, .menu-item-active, .menu-subitem-active) .menu-item-icon.text-error {
-    border-color: color-mix(in oklab, var(--color-error) 45%, transparent) !important;
-    background: color-mix(in oklab, var(--color-error) 15%, transparent) !important;
-    --button-depth-color: color-mix(in oklab, var(--color-error) 35%, transparent) !important;
-}
-
-html:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):focus-visible {
-    outline: none;
-}
-
-html:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):focus-visible .menu-item-icon {
-    outline: 1px solid var(--color-accent);
-    outline-offset: 2px;
 }
 
 /* Sidebar menu swap: a deeper menu (submenu, resource menu) enters from the right, a lower one from the left.
@@ -6291,121 +6152,14 @@ html:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.si
     }
 }
 
-/* Submenu Back chevron box: one icon wide (flat), or one icon tile wide (16px + padding + border). */
+/* Submenu Back chevron box: one icon wide. */
 .menu-back-icon {
     width: 1rem;
     height: 1rem;
 }
 
-html:where(:not([data-nav-items="flat"])) .menu-back-icon {
-    width: calc(1rem + 0.75rem + 2px);
-}
-
-html:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle) .menu-item-icon {
-    box-sizing: content-box;
-    width: 1rem;
-    height: 1rem;
-    padding: 0.375rem;
-    border: 1px solid oklch(0% 0 0 / 0.09);
-    border-radius: 8px;
-    background: #fafafa;
-    opacity: 1;
-    /* Same 3D depth as .button: rests on a 2px ledge, lifts on hover, presses on click. */
-    --button-depth-color: rgb(0 0 0 / 0.22);
-    box-shadow: 0 2px 0 var(--button-depth-color);
-    transition: border-color 120ms, background-color 120ms, box-shadow 80ms, transform 80ms;
-}
-
-html.dark:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle) .menu-item-icon {
-    --button-depth-color: rgb(255 255 255 / 0.08);
-}
-
-html:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):hover .menu-item-icon {
-    transform: translateY(-1px);
-    box-shadow: 0 3px 0 var(--button-depth-color);
-}
-
-html:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):active .menu-item-icon {
-    transform: translateY(2px);
-    box-shadow: none;
-}
-
-html.dark:where(:not([data-nav-items="flat"])) :is(.app-sidebar, .mobile-sidebar-sheet) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):not(.menu-search):not(.menu-item-active):not(.menu-subitem-active) .menu-item-icon {
-    border-color: rgb(255 255 255 / 0.07);
-    background: rgb(255 255 255 / 0.03);
-    color: oklch(72% 0 0);
-    --button-depth-color: rgb(255 255 255 / 0.05);
-}
-
-html:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):hover .menu-item-icon,
-html:where(:not([data-nav-items="flat"])) :is(.menu-item-active, .menu-subitem-active) .menu-item-icon {
-    border-color: oklch(0% 0 0 / 0.18);
-    background: #fff;
-}
-
-html.dark:where(:not([data-nav-items="flat"])) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):not(.menu-item-active):not(.menu-subitem-active):hover .menu-item-icon {
-    border-color: rgb(255 255 255 / 0.14);
-    background: rgb(255 255 255 / 0.06);
-    color: #fff;
-}
-
-/* Search keeps its original input look while the sidebar is expanded (always on
-   mobile, where the rail never collapses). Only the collapsed rail shows the 3D tile.
-   The icon resets use .menu-search.menu-item to beat the html.dark tile rules. */
-html:where(:not([data-nav-items="flat"])) nav:not(.sidebar-collapsed) .menu-search {
-    height: 2rem;
-    padding-left: 0.625rem;
-}
-
-html:where(:not([data-nav-items="flat"])) nav:not(.sidebar-collapsed) .menu-search.menu-item .menu-item-icon,
-html:where(:not([data-nav-items="flat"])) nav:not(.sidebar-collapsed) .menu-search.menu-item:is(:hover, :active, :focus-visible) .menu-item-icon {
-    box-sizing: border-box;
-    width: 1rem;
-    height: 1rem;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    transform: none;
-    outline: none;
-    opacity: 0.9;
-}
-
-html:where(:not([data-nav-items="flat"])) nav:not(.sidebar-collapsed) .menu-search:focus-visible {
-    outline: 1px solid var(--color-accent);
-}
-
-@media (max-width: 1023.98px) {
-    html:where(:not([data-nav-items="flat"])) nav.sidebar-collapsed .menu-search {
-        height: 2rem;
-        padding-left: 0.625rem;
-    }
-
-    html:where(:not([data-nav-items="flat"])) nav.sidebar-collapsed .menu-search.menu-item .menu-item-icon,
-    html:where(:not([data-nav-items="flat"])) nav.sidebar-collapsed .menu-search.menu-item:is(:hover, :active, :focus-visible) .menu-item-icon {
-        box-sizing: border-box;
-        width: 1rem;
-        height: 1rem;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        box-shadow: none;
-        transform: none;
-        outline: none;
-        opacity: 0.9;
-    }
-}
-
-@media (min-width: 1024px) {
-    /* The collapsed rail is 64px wide with 40px of content: center the 30px tile. */
-    html:where(:not([data-nav-items="flat"])) .sidebar-collapsed .menu-item:not(.sidebar-toggle) {
-        padding-left: 0.3125rem;
-        padding-right: 0.3125rem;
-    }
-}
-
 /* Secondary navigation (settings rails): text-only rows with a filled pill for
-   the current item, like Sentry. Only the main sidebar keeps the icon tiles. */
+   the current item, like Sentry. Only the main sidebar shows icons. */
 html .application-settings-navigation :is(.menu-item, .menu-subitem) {
     height: 2rem;
     padding-left: 0.625rem;
@@ -6468,225 +6222,183 @@ html.dark .canvas-zoom-max {
     cursor: grabbing !important;
 }
 
-/* "Floating" navigation (Appearance → Navigation style): the top bar, sidebar,
-   tab strip, and settings rail float as framed panels over a dotted backdrop,
-   like the canvas islands. Set on <html> by applyStoredTheme() from
-   localStorage.navStyle; the default style keeps edge-to-edge bars. */
+/* Islands app shell (desktop, lg+). The sidebar (its top is the brand cell in
+   the top bar), the breadcrumb bar, the settings rail (xl+) and the content
+   are rounded islands on a darker backdrop, --island-gap apart, with no
+   dividers between them. The markup (layouts/app.blade.php,
+   components/navbar.blade.php) places and rounds the islands. The window still
+   scrolls the content, so a fixed frame on <main> paints the backdrop around
+   the content island, above the scrolling content and below the rail (z-35),
+   the sidebar (z-40) and the top bar (z-50): content never shows in a gap.
+   Mobile keeps its top bar and drawer. */
+:root {
+    --island-gap: 0.5rem;
+    --island-radius: 0.75rem;
+    --island-bg: #ffffff;
+    --island-backdrop: #fafafa;
+    /* Settings rail width. */
+    --rail-w: calc(210px + 2.5rem);
+}
+
+.dark {
+    --island-bg: var(--color-app);
+    --island-backdrop: #0c0c0c;
+}
+
+html[data-theme="custom"] {
+    --island-bg: var(--color-app);
+    --island-backdrop: color-mix(in oklab, var(--color-app) 98%, black);
+}
+
+html[data-theme="custom"].dark {
+    --island-backdrop: color-mix(in oklab, var(--color-app) 60%, black);
+}
+
+/* Default layout (Profile > Appearance > Layout). One flat surface: the backdrop has the island color,
+   the sidebar has no line; one content box (top bar + content) has a very faint 1px line (--island-ring).
+   Sections inside the box have no line; a dashed divider sits between them. Islands is the other layout and keeps the darker backdrop.
+   :not(#_) wins over the theme backdrops above and the island border below. */
+html[data-layout="default"]:not(#_) {
+    --island-backdrop: var(--island-bg);
+    --island-ring: rgb(0 0 0 / 0.035);
+    /* Sections have no line, so more space and a dashed divider mark them. */
+    --section-gap: 1.25rem;
+    --section-divider: rgb(0 0 0 / 0.12);
+    --content-shadow: 0 0 10px rgb(0 0 0 / 0.045);
+}
+/* Light mode: a smaller gap around the content box. */
+html[data-layout="default"]:not(.dark):not(#_) {
+    --island-gap: 0.375rem;
+}
+html.dark[data-layout="default"]:not(#_) {
+    /* Dark mode: the content box is a bit darker than the island color, and the page and the sidebar are
+       darker again. */
+    --content-bg: color-mix(in oklab, var(--island-bg) 70%, black);
+    --island-backdrop: color-mix(in oklab, var(--island-bg) 48%, black);
+    --island-ring: rgb(255 255 255 / 0.025);
+    --section-divider: rgb(255 255 255 / 0.09);
+    --content-shadow: 0 0 18px rgb(0 0 0 / 0.55);
+}
+@media (min-width: 1024px) {
+    html[data-layout="default"]:not(#_) :is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) {
+        /* Sections have no line: the gap between them marks them. */
+        border-color: transparent;
+        box-shadow: none;
+    }
+    /* The content box (top bar, main area, sections) has one color, --content-bg. */
+    html[data-layout="default"]:not(#_) :is(.app-main, .app-topbar-bar),
+    html[data-layout="default"]:not(#_) .app-main :is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) {
+        background: var(--content-bg, var(--island-bg));
+    }
+    /* The sidebar sits flat on the page, so it takes the page color. */
+    html.dark[data-layout="default"]:not(#_) :is(.app-topbar-brand, .app-sidebar nav.sidebar-nav) {
+        background-color: var(--island-backdrop);
+    }
+    /* No line under the section titles, and less space: the padding was there for the line. */
+    html[data-layout="default"] .app-main :is(.application-settings-section > :is(header, .application-settings-section-header), .section-island > .section-heading) {
+        border-bottom-color: transparent;
+        padding-bottom: 0;
+        margin-bottom: 0.75rem;
+    }
+    /* A subtle divider in the middle of the gap between two sections. Only on a section that follows a section
+       (or a wrapper that holds one), so there is no line above the first section. */
+    html[data-layout="default"] .app-main :is(.application-settings-section:not(.application-settings-form), .application-settings-section-body, .empty-state, .section-island, :has(.application-settings-section:not(.application-settings-form), .section-island)) ~ :is(.application-settings-section:not(.application-settings-form), .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *) {
+        position: relative;
+    }
+    html[data-layout="default"] .app-main :is(.application-settings-section:not(.application-settings-form), .application-settings-section-body, .empty-state, .section-island, :has(.application-settings-section:not(.application-settings-form), .section-island)) ~ :is(.application-settings-section:not(.application-settings-form), .section-island):not(:is(.application-settings-section, .application-settings-section-body, .empty-state, .section-island) *)::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc(var(--section-gap) / -2);
+        height: 0;
+        border-top: 1px dashed var(--section-divider);
+        pointer-events: none;
+    }
+    /* The same divider when the next section is the first one in a form (a form after a section). */
+    html[data-layout="default"] .app-main :is(.application-settings-section:not(.application-settings-form), .section-island) ~ form > section.application-settings-section:first-of-type {
+        position: relative;
+    }
+    html[data-layout="default"] .app-main :is(.application-settings-section:not(.application-settings-form), .section-island) ~ form > section.application-settings-section:first-of-type::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc(var(--section-gap) / -2);
+        height: 0;
+        border-top: 1px dashed var(--section-divider);
+        pointer-events: none;
+    }
+    /* The settings rail keeps its own line. */
+    html[data-layout="default"] .application-settings-navigation:not(.is-flush, .in-main-nav) {
+        box-shadow: 0 0 0 1px var(--island-ring);
+    }
+    /* One content box: the frame starts at the top bar, so the top bar and the content are one box with one
+       line around it. A line under the top bar splits the bar from the content. */
+    html[data-layout="default"] .app-main::before {
+        top: var(--island-gap);
+        /* Ring, then an even soft shadow (no offset), then the backdrop spread below them. */
+        box-shadow: 0 0 0 1px var(--island-ring), var(--content-shadow), 0 0 0 100vmax var(--island-backdrop);
+    }
+    html[data-layout="default"] .app-topbar-bar {
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+        box-shadow: 0 1px 0 var(--island-ring);
+    }
+}
+
+@media (min-width: 1024px) {
+    .app-main::before {
+        content: '';
+        position: fixed;
+        z-index: 30;
+        top: calc(3rem + var(--island-gap));
+        right: var(--island-gap);
+        bottom: var(--island-gap);
+        left: calc(var(--sidebar-w, 14rem) + var(--island-gap));
+        border-radius: var(--island-radius);
+        box-shadow: 0 0 0 100vmax var(--island-backdrop);
+        pointer-events: none;
+        transition: left 200ms ease;
+    }
+
+    /* The collapsed sidebar island is 3.5rem wide: center the 2rem rows. */
+    .app-sidebar nav.sidebar-collapsed .menu-item:not(.sidebar-toggle) {
+        margin-left: 0;
+    }
+}
+
+@media (min-width: 1280px) {
+    /* With a settings rail, the content island starts one gap after the rail.
+       The grid puts the content 2rem past the rail's grid column; the extra
+       padding keeps that inset inside the island. Scoped to <main>, not
+       html:has(), so DOM changes elsewhere do not restyle the page. */
+    .app-main:has(.application-settings-navigation:not(.is-flush, .in-main-nav))::before {
+        left: calc(var(--sidebar-w, 14rem) + var(--rail-w) + 2 * var(--island-gap));
+    }
+
+    .app-main:not(.app-main-full):has(.application-settings-navigation:not(.is-flush, .in-main-nav)) {
+        padding-left: calc(2.5rem + 2 * var(--island-gap));
+    }
+}
+
 /* Width of the collapsed desktop sidebar and the brand cell above it. */
 html {
     --sidebar-collapsed-w: 4rem;
 }
 
-@media (min-width: 1024px) {
-    html[data-nav-style="floating"] {
-        /* The framed rail needs no edge spacing: 1px border + 5px padding + 40px content. */
-        --sidebar-collapsed-w: 3.25rem;
-        --floating-gap: 0.5rem;
-        --floating-radius: 8px;
-        --floating-line: oklch(0% 0 0 / 0.09);
-        /* Bottom edge of the top bar panel plus one gap. */
-        --floating-top: calc(3rem + var(--floating-gap) * 2);
-    }
-
-    html.dark[data-nav-style="floating"] {
-        --floating-line: oklch(100% 0 0 / 0.08);
-        --floating-dot: rgb(255 255 255 / 0.09);
-    }
-
-    /* Dotted backdrop behind the floating panels and in the gaps between them,
-       like the canvas stage. Fixed so the dots stay still while content scrolls. */
-    html[data-nav-style="floating"] .app-shell {
-        background-image: radial-gradient(circle, var(--floating-dot, rgb(0 0 0 / 0.13)) 1px, transparent 1.3px);
-        background-size: 20px 20px;
-        background-attachment: fixed;
-    }
-
-    html[data-nav-style="floating"] .app-main {
-        background-color: transparent;
-    }
-
-    html[data-nav-style="floating"] .app-topbar {
-        background-color: #fff;
-    }
-
-    html.dark[data-nav-style="floating"] .app-topbar {
-        background-color: var(--color-panel);
-    }
-
-    html[data-nav-style="floating"] :is(.app-topbar, .app-sidebar > div > nav) {
-        border: 1px solid var(--floating-line);
-        border-radius: var(--floating-radius);
-    }
-
-    /* The top bar hugs its content (brand, breadcrumb, docked actions)
-       instead of spanning an empty full-width panel. */
-    html[data-nav-style="floating"] .app-topbar {
-        top: var(--floating-gap);
-        left: var(--floating-gap);
-        right: auto;
-        max-width: calc(100vw - var(--floating-gap) * 2);
-    }
-
-    /* The bar is opaque here, so it needs no blur. Without the backdrop filter
-       the bar is no longer the containing block for fixed children, which lets
-       the resource actions panel below sit against the screen edge. */
-    html[data-nav-style="floating"] .app-topbar {
-        backdrop-filter: none;
-    }
-
-    /* The panel border replaces the inner dividers of the top bar. */
-    html[data-nav-style="floating"] .app-topbar > div {
-        border-bottom-width: 0;
-    }
-
-    html[data-nav-style="floating"] .app-topbar > .app-topbar-brand {
-        border-radius: calc(var(--floating-radius) - 1px) 0 0 calc(var(--floating-radius) - 1px);
-    }
-
-    html[data-nav-style="floating"] .app-sidebar {
-        top: var(--floating-top);
-        bottom: var(--floating-gap);
-        left: var(--floating-gap);
-    }
-
-    html[data-nav-style="floating"] .app-sidebar > div > nav > .sidebar-footer {
-        border-radius: 0 0 var(--floating-radius) var(--floating-radius);
-    }
-
-    html[data-nav-style="floating"] .app-sidebar nav.sidebar-collapsed {
-        padding-left: 0.3125rem;
-        padding-right: 0.3125rem;
-    }
-
-    html[data-nav-style="floating"] .app-sidebar nav.sidebar-collapsed > .sidebar-footer {
-        margin-left: -0.3125rem;
-        margin-right: -0.3125rem;
-        padding-left: 0.3125rem;
-        padding-right: 0.3125rem;
-    }
-
-    html[data-nav-style="floating"] .app-main {
-        margin-left: calc(var(--sidebar-w, 14rem) + var(--floating-gap));
-        /* The content top lines up with the sidebar and settings rail panels.
-           The cards draw their frame as a 1px ring outside the box, while the
-           panels use a 1px border inside it, so add 1px to match the edges. */
-        padding-top: calc(var(--floating-top) + 1px);
-    }
-
-    /* Full-bleed pages (canvases): no top padding gap, and the same gap as the panels. */
-    html[data-nav-style="floating"] .app-main.app-main-full {
-        margin-left: calc(var(--sidebar-w, 14rem) + var(--floating-gap) * 2);
-        padding: var(--floating-top) var(--floating-gap) var(--floating-gap) 0;
-    }
-
-    /* Canvases fill the space under the top bar too, and the canvas root
-       paints the canvas dots (set by the canvas JS) behind the top bar, so
-       the dots are the same there and on the canvas. */
-    html[data-nav-style="floating"] .app-main.app-main-full:has(:is([data-ec-root], .cv-root)) {
-        padding-top: 0;
-    }
-
-    /* The resource canvases fill the whole screen behind the floating panels
-       (top bar, toolbar, sidebar), so the panels do not cut off the cards. */
-    html[data-nav-style="floating"] .app-main.app-main-full:has([data-ec-root]) {
-        margin-left: 0;
-        padding: 0;
-    }
-
-    html[data-nav-style="floating"] .app-main-full [data-ec-root] {
-        padding: 0 !important;
-    }
-
-    html[data-nav-style="floating"] .app-main-full :is([data-ec-root], .cv-root) {
-        padding-top: calc(var(--floating-top) + 0.5rem);
-        background-image: var(--canvas-dots-image, radial-gradient(circle, var(--floating-dot, rgb(0 0 0 / 0.13)) 1px, transparent 1px));
-        background-size: var(--canvas-dots-size, 20px 20px);
-        background-position: var(--canvas-dots-position, 0 0);
-    }
-
-    /* The deploy canvas Steps panel starts at the same height as the sidebar. */
-    html[data-nav-style="floating"] .app-main-full .cv-root {
-        padding-top: var(--floating-top);
-    }
-
-    html[data-nav-style="floating"] .app-main-full [data-ec-viewport] {
-        background-image: none;
-    }
-
-    /* Full page width: the content is one gap from the sidebar and the screen edge. */
-    html[data-nav-style="floating"] .app-main.app-main-wide {
-        padding-right: var(--floating-gap);
-        padding-left: var(--floating-gap);
-        padding-bottom: var(--floating-gap);
-    }
-
-    /* Dashboard canvas Deployments panel: one gap from the floating sidebar and the screen bottom. */
-    /* Bottom-left zoom controls and deployments: the canvas fills the screen behind the sidebar, so start one gap after it. */
-    html[data-nav-style="floating"] .app-main-full [data-ec-dock] {
-        left: calc(var(--sidebar-w, 14rem) + var(--floating-gap) * 2);
-        bottom: var(--floating-gap);
-    }
-}
-
-@media (min-width: 1280px) {
-    /* Resource actions (Links, Deploy, …) float as their own panel at the top
-       right. The top bar panel stops one gap before it (the header publishes
-       --resource-actions-w). */
-    html[data-nav-style="floating"] #resource-action-hud-slot:not(:empty) {
-        position: fixed;
-        top: var(--floating-gap);
-        right: var(--floating-gap);
-        height: 3rem;
-        padding: 0 0.5rem;
-        border: 1px solid var(--floating-line);
-        border-radius: var(--floating-radius);
-        background-color: #fff;
-    }
-
-    html.dark[data-nav-style="floating"] #resource-action-hud-slot:not(:empty) {
-        background-color: var(--color-panel);
-    }
-
-    html[data-nav-style="floating"] .app-topbar:has(#resource-action-hud-slot:not(:empty)) {
-        max-width: calc(100vw - var(--floating-gap) * 3 - var(--resource-actions-w, 0px));
-    }
-
-    html[data-nav-style="floating"] .application-settings-navigation {
-        top: var(--floating-top);
-        left: calc(var(--sidebar-w, 14rem) + var(--floating-gap) * 2);
-        /* Hug the menu items; long menus scroll inside the viewport. */
-        height: auto;
-        max-height: calc(100dvh - var(--floating-top) - var(--floating-gap));
-        border: 1px solid var(--floating-line);
-        border-radius: var(--floating-radius);
-    }
-
-    /* Full page width: the content starts one gap after the settings rail. */
-    html[data-nav-style="floating"] .app-main-wide :has(> .application-settings-navigation) {
-        grid-template-columns: calc(210px + 2.5rem) minmax(0, 1fr);
-        column-gap: var(--floating-gap);
-    }
-
-    /* The canvas fills the screen behind the rail too; the canvas JS keeps cards clear of it. */
-    html[data-nav-style="floating"] .app-main-full .application-settings-navigation ~ [data-environment-canvas] {
-        margin-left: 0;
-    }
-}
-
-/* Brand shell (dark): black canvas and top bar, sidebar, scroll hairline.
-   The default dark theme tints the sidebar purple (below); a custom theme gets
-   these neutral rules. Light mode keeps the neutral shell. Floating navigation
-   keeps its own frame. */
+/* Brand shell (dark): the sidebar and the logo cell use --color-sidebar, the
+   canvas color, so all islands share one color. A custom theme sets its own
+   sidebar color (below). Light mode keeps the neutral shell. */
 html.dark .app-sidebar nav.sidebar-nav,
 html.dark .mobile-sidebar-sheet [role="dialog"] {
     background-color: var(--color-sidebar);
     border-right-color: rgb(255 255 255 / 0.06);
 }
 
-/* Same color as the sidebar, so the brand and sidebar read as one surface. */
+/* Same color as the sidebar, so the brand and sidebar read as one island. */
 html.dark .app-topbar-brand {
     background-color: var(--color-sidebar);
-    border-right-color: rgb(255 255 255 / 0.06);
 }
 
 /* The drawer carries the brand surface; its nav must not paint over it. */
@@ -6702,34 +6414,27 @@ html.dark :is(.app-sidebar, .mobile-sidebar-sheet) .menu-search {
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06) !important;
 }
 
-/* The account button is a .button, which is purple in dark mode; keep it neutral in a custom theme sidebar. */
-html.dark[data-theme="custom"] :is(.app-sidebar, .mobile-sidebar-sheet) .sidebar-footer .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled) {
-    --button-depth-color: rgb(255 255 255 / 0.05);
+/* The account button is a neutral .button; in the sidebar it is quieter than on the page:
+   a faint fill and a hairline. A custom theme mixes these from its sidebar text (below). */
+html.dark :is(.app-sidebar, .mobile-sidebar-sheet) .sidebar-footer .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled) {
     background-color: rgb(255 255 255 / 0.04);
     border-color: rgb(255 255 255 / 0.08);
     color: var(--color-nav-text);
 }
 
-html.dark[data-theme="custom"] :is(.app-sidebar, .mobile-sidebar-sheet) .sidebar-footer .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled):hover {
+html.dark :is(.app-sidebar, .mobile-sidebar-sheet) .sidebar-footer .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled):hover {
     background-color: rgb(255 255 255 / 0.07);
     border-color: rgb(255 255 255 / 0.12);
 }
 
-html.dark[data-theme="custom"] :is(.app-sidebar, .mobile-sidebar-sheet) .sidebar-footer .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled) svg {
+html.dark :is(.app-sidebar, .mobile-sidebar-sheet) .sidebar-footer .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled) svg {
     color: var(--color-nav-muted);
 }
 
-/* The collapsed rail shows Search as a tile like the other items: no row frame (the fill is
-   removed in the utilities layer above), the dark tile. */
+/* The collapsed rail shows Search as an icon like the other items: no row frame (the fill is
+   removed in the utilities layer above). */
 html.dark .app-sidebar nav.sidebar-collapsed .menu-search {
     box-shadow: none !important;
-}
-
-html.dark:where(:not([data-nav-items="flat"])) .app-sidebar nav.sidebar-collapsed .menu-search.menu-item .menu-item-icon {
-    border-color: rgb(255 255 255 / 0.07);
-    background: rgb(255 255 255 / 0.03);
-    color: oklch(72% 0 0);
-    --button-depth-color: rgb(255 255 255 / 0.05);
 }
 
 html.dark :is(.app-sidebar, .mobile-sidebar-sheet) nav:not(.sidebar-collapsed) .nav-section {
@@ -6750,62 +6455,6 @@ html.dark .app-sidebar .menu-item:not(:hover):not(:focus-visible):not(.menu-item
     opacity: 0;
 }
 
-/* Default dark theme sidebar: purple-black with a faint brand wash and lavender
-   tiles, text, and edges. A custom theme keeps the neutral rules above. */
-html.dark:not([data-theme="custom"]) .app-sidebar nav.sidebar-nav,
-html.dark:not([data-theme="custom"]) .mobile-sidebar-sheet [role="dialog"] {
-    background-image: linear-gradient(180deg, rgb(107 22 237 / 0.09), transparent 520px);
-    border-right-color: rgb(163 145 255 / 0.10);
-    --color-nav-text: oklch(80% 0.02 300);
-    --color-nav-muted: oklch(58% 0.04 300);
-}
-
-/* Same color as the top of the sidebar gradient, so the brand and sidebar read as one surface. */
-html.dark:not([data-theme="custom"]) .app-topbar-brand {
-    background-image: linear-gradient(rgb(107 22 237 / 0.09), rgb(107 22 237 / 0.09));
-    border-right-color: rgb(163 145 255 / 0.10);
-}
-
-html.dark:not([data-theme="custom"]) :is(.app-sidebar, .mobile-sidebar-sheet) .menu-search {
-    background-color: rgb(163 145 255 / 0.06) !important;
-    box-shadow: inset 0 0 0 1px rgb(163 145 255 / 0.10) !important;
-}
-
-html.dark:not([data-theme="custom"]) :is(.app-sidebar, .mobile-sidebar-sheet) .menu-search:hover {
-    background-color: rgb(163 145 255 / 0.10) !important;
-}
-
-html.dark:not([data-theme="custom"]) :is(.app-sidebar, .mobile-sidebar-sheet) .menu-search kbd {
-    border-color: rgb(163 145 255 / 0.18) !important;
-}
-
-/* Group dividers use the lavender sidebar edge: the neutral hairline looks olive on the purple-black sidebar. */
-html.dark:not([data-theme="custom"]) :is(.app-sidebar, .mobile-sidebar-sheet) .sidebar-nav :is([class~="dark:border-white/[0.06]"], [class~="dark:border-white/[0.07]"], [class~="dark:border-white/[0.08]"]) {
-    border-color: rgb(163 145 255 / 0.10) !important;
-}
-
-/* Admin keeps the neutral tile unless it is the current page. */
-html.dark:not([data-theme="custom"]):where(:not([data-nav-items="flat"])) :is(.app-sidebar, .mobile-sidebar-sheet) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):not(.menu-search):not(.nav-admin):not(.menu-item-active):not(.menu-subitem-active) .menu-item-icon,
-html.dark:not([data-theme="custom"]):where(:not([data-nav-items="flat"])) .app-sidebar nav.sidebar-collapsed .menu-search.menu-item .menu-item-icon {
-    border-color: rgb(163 145 255 / 0.13);
-    background: rgb(107 22 237 / 0.07);
-    color: #b9adff;
-}
-
-html.dark:not([data-theme="custom"]) :is(.app-sidebar, .mobile-sidebar-sheet) nav:not(.sidebar-collapsed) .nav-section {
-    color: rgb(163 145 255 / 0.55);
-}
-
-/* Sidebar account menu: the purple tint of the sidebar it opens from. */
-html.dark:not([data-theme="custom"]) .listbox-panel.top-user-menu-panel-sidebar {
-    background: color-mix(in oklab, #6b16ed 10%, var(--coollabs-elevated));
-    border-color: rgb(163 145 255 / 0.22);
-}
-
-html.dark:not([data-theme="custom"]) .top-user-menu-panel-sidebar .listbox-option:hover {
-    background: rgb(163 145 255 / 0.10);
-}
-
 /* Custom theme sidebar. These rules come after the dark sidebar rules above, so they win. */
 /* !important: the light custom theme maps bg-neutral-50 to the canvas with !important. */
 html[data-theme="custom"] :is(.app-sidebar nav.sidebar-nav, .app-topbar-brand, .mobile-sidebar-sheet [role="dialog"]) {
@@ -6816,49 +6465,13 @@ html[data-theme="custom"] .mobile-sidebar-sheet nav.sidebar-nav {
     background-color: transparent !important;
 }
 
-/* In the Flat style, the current page in the sidebar uses the Selected color. The 3D style has
-   no row fill, so its label keeps the sidebar text color. */
-html[data-theme="custom"][data-nav-items="flat"] :is(.app-sidebar, .mobile-sidebar-sheet) :is(.menu-item-active, .menu-subitem-active) {
+/* The current page in the sidebar uses the Selected color. */
+html[data-theme="custom"] :is(.app-sidebar, .mobile-sidebar-sheet) :is(.menu-item-active, .menu-subitem-active) {
     background-color: var(--theme-selected);
     color: var(--theme-selected-text);
 }
 
-/* The 3D style shows the current page as an accent tile, like the Dark theme, on a light or dark sidebar. */
-html[data-theme="custom"]:where(:not([data-nav-items="flat"])) :is(.app-sidebar, .mobile-sidebar-sheet) :is(.menu-item-active, .menu-subitem-active) .menu-item-icon:not(.text-error) {
-    color: var(--color-brand-foreground);
-    border-color: var(--color-brand-ring) !important;
-    background: linear-gradient(180deg, var(--color-brand-hover) 0%, var(--color-brand-press) 100%) !important;
-    --button-depth-color: var(--color-brand-depth) !important;
-    box-shadow: 0 2px 0 var(--color-brand-depth) !important;
-}
-
-/* 3D icon tiles and the search field take their colors from the sidebar text,
-   so they fit a light or a dark sidebar. */
-html[data-theme="custom"]:where(:not([data-nav-items="flat"])) :is(.app-sidebar, .mobile-sidebar-sheet) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):not(.menu-search):not(.menu-item-active):not(.menu-subitem-active) .menu-item-icon {
-    border-color: color-mix(in oklab, var(--t-text) 15%, transparent);
-    background: color-mix(in oklab, var(--t-text) 5%, transparent);
-    color: var(--color-nav-text);
-    --button-depth-color: color-mix(in oklab, var(--t-text) 12%, transparent);
-}
-
-html[data-theme="custom"]:where(:not([data-nav-items="flat"])) :is(.app-sidebar, .mobile-sidebar-sheet) :is(.menu-item, .menu-subitem):not(.sidebar-toggle):not(.menu-search):not(.menu-item-active):not(.menu-subitem-active):hover .menu-item-icon {
-    border-color: color-mix(in oklab, var(--t-text) 20%, transparent);
-    background: color-mix(in oklab, var(--t-text) 9%, transparent);
-    color: var(--color-nav-active);
-}
-
-@layer utilities {
-    html[data-theme="custom"]:where(:not([data-nav-items="flat"])) :is(.app-sidebar, .mobile-sidebar-sheet) nav:not(.sidebar-collapsed) .menu-search.menu-item {
-        background-color: color-mix(in oklab, var(--t-text) 6%, transparent) !important;
-    }
-
-    html[data-theme="custom"]:where(:not([data-nav-items="flat"])) :is(.app-sidebar, .mobile-sidebar-sheet) nav:not(.sidebar-collapsed) .menu-search.menu-item:hover {
-        background-color: color-mix(in oklab, var(--t-text) 10%, transparent) !important;
-    }
-}
-
 html[data-theme="custom"] :is(.app-sidebar, .mobile-sidebar-sheet) .sidebar-footer .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled) {
-    --button-depth-color: color-mix(in oklab, var(--t-text) 8%, transparent);
     background-color: color-mix(in oklab, var(--t-text) 5%, transparent);
     border-color: color-mix(in oklab, var(--t-text) 12%, transparent);
     color: var(--color-nav-text);
@@ -6869,79 +6482,43 @@ html[data-theme="custom"] :is(.app-sidebar, .mobile-sidebar-sheet) .sidebar-foot
     border-color: color-mix(in oklab, var(--t-text) 18%, transparent);
 }
 
-html.dark:not([data-nav-style="floating"]) .app-topbar {
-    background-color: var(--color-app);
-    backdrop-filter: none;
-    transition: background-color 180ms ease;
-}
-
-html.dark:not([data-nav-style="floating"]) .app-topbar > div:not(.app-topbar-brand) {
-    border-bottom-color: transparent;
-    transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
-}
-
-html.dark.is-scrolled:not([data-nav-style="floating"]) .app-topbar {
-    background-color: color-mix(in srgb, var(--color-app) 72%, transparent);
-    backdrop-filter: blur(12px) saturate(140%);
-}
-
-html.dark.is-scrolled:not([data-nav-style="floating"]) .app-topbar > .app-topbar-brand {
-    background-color: var(--color-sidebar);
-}
-
-html.dark.is-scrolled:not([data-nav-style="floating"]) .app-topbar > div:not(.app-topbar-brand) {
-    border-bottom-color: rgb(255 255 255 / 0.06);
-    box-shadow: 0 10px 30px -14px rgb(0 0 0 / 0.95);
-}
-
-/* Canvases (default navigation): the canvas runs under a clear top bar, and the
-   canvas root paints the dots (set by the canvas JS) behind it, like the
-   floating navigation does. */
+/* Canvases: the canvas runs under the top bar, and the canvas root paints
+   the dots (set by the canvas JS) behind it. The island frame (below) masks
+   everything outside the content island. */
 @media (min-width: 1024px) {
-    html:not([data-nav-style="floating"]) .app-main.app-main-full:has(:is([data-ec-root], .cv-root)) {
+    html .app-main.app-main-full:has(:is([data-ec-root], .cv-root)) {
         padding-top: 0;
     }
 
     /* The deploy canvas Steps panel starts below the top bar, and its canvas
        runs up under the top bar. */
-    html:not([data-nav-style="floating"]) .app-main-full .cv-root {
+    html .app-main-full .cv-root {
         padding-top: calc(3rem + 0.5rem);
     }
 
-    html:not([data-nav-style="floating"]) .app-main-full .cv-root.cv-docked .cv-stage {
+    html .app-main-full .cv-root.cv-docked .cv-stage {
         margin-top: calc(-3rem - 0.5rem);
     }
 
     /* The resource canvases fill the space under the top bar, so the top bar
        does not cut off the cards (fit keeps the cards below it). */
-    html:not([data-nav-style="floating"]) .app-main-full [data-ec-root] {
+    html .app-main-full [data-ec-root] {
         padding: 0 !important;
     }
 
     /* The deploy canvas (.cv-root) paints its own dots. */
-    html:not([data-nav-style="floating"]) .app-main-full [data-ec-root] {
+    html .app-main-full [data-ec-root] {
         background-image: var(--canvas-dots-image, radial-gradient(circle, rgb(0 0 0 / 0.13) 1px, transparent 1px));
         background-size: var(--canvas-dots-size, 20px 20px);
         background-position: var(--canvas-dots-position, 0 0);
     }
 
-    html.dark:not([data-nav-style="floating"]) .app-main-full [data-ec-root] {
+    html.dark .app-main-full [data-ec-root] {
         background-image: var(--canvas-dots-image, radial-gradient(circle, rgb(255 255 255 / 0.09) 1px, transparent 1px));
     }
 
-    html:not([data-nav-style="floating"]) .app-main-full [data-ec-viewport] {
+    html .app-main-full [data-ec-viewport] {
         background-image: none;
-    }
-
-    /* A layout class, not html:has(): an html-level :has() restyles the whole
-       page on every DOM change, which made chart renders take seconds. */
-    html:not([data-nav-style="floating"]) .app-shell-canvas > .app-topbar {
-        background-color: transparent;
-        backdrop-filter: none;
-    }
-
-    html:not([data-nav-style="floating"]) .app-shell-canvas > .app-topbar > div:not(.app-topbar-brand) {
-        border-bottom-color: transparent;
     }
 }
 
@@ -6964,17 +6541,6 @@ html.dark .view-toggle :is(a, button):not(.is-selected):hover {
     background-color: color-mix(in srgb, var(--color-brand) 14%, transparent);
     color: #fff;
 }
-
-html.dark .view-toggle > .is-selected {
-    background: linear-gradient(180deg, var(--color-brand-hover), var(--color-brand-press));
-    color: var(--color-brand-foreground);
-    box-shadow: 0 1px 0 var(--color-brand-depth), inset 0 0 0 1px var(--color-brand-ring);
-}
-
-html.dark .view-toggle > .is-selected svg {
-    color: var(--color-brand-foreground);
-}
-
 html.dark .view-toggle .bg-coollabs {
     background-color: color-mix(in srgb, var(--color-brand-light) 18%, transparent);
     color: oklch(from var(--color-brand-light) 87.5% 0.06 h);
@@ -6983,13 +6549,6 @@ html.dark .view-toggle .bg-coollabs {
 /* Toasts: a faint edge that blends into the toast background. */
 html.dark .toast-card {
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.05), var(--shadow-dropdown);
-}
-
-/* Toast icon tile: the 3D depth of the sidebar tiles, tinted with the icon color of the toast type. */
-.toast-icon {
-    --button-depth-color: color-mix(in oklab, currentColor 30%, transparent);
-    border: 1px solid color-mix(in oklab, currentColor 22%, transparent);
-    box-shadow: 0 2px 0 var(--button-depth-color);
 }
 
 /* Command palette: the purple brand tint of the dark shell. */
@@ -7070,7 +6629,7 @@ html.dark .project-card-stats {
 }
 
 html.dark .project-card-stats b {
-    color: #f2f2f2;
+    color: var(--color-fg);
 }
 
 html.dark .project-card-stats-dot {
@@ -7090,54 +6649,54 @@ html.dark .project-card-stats-dot {
     display: none !important;
 }
 
-/* Dark mode (both navigation styles): the floating dotted backdrop shows through
-   see-through surfaces (dark:bg-white/[x] with or without `!`, .button, …). Give the
+/* Dark mode: a page backdrop shows through see-through surfaces
+   (dark:bg-white/[x] with or without `!`, .button, …). Give the
    outermost ones the same color as an opaque mix with the app background, like the
-   canvas cards. The normal navigation uses the same colors so both styles match. Nested
+   canvas cards. Nested
    surfaces keep their tint on top, also inside opaque CSS-class panels
    (settings sections, boxes, tables, …) that are not app-colored. Generated from the dark:bg-white|black/x
    utilities used in resources/views and resources/js; in the utilities layer
    with !important so it beats the !bg-* utilities. */
 @layer utilities {
-    html.dark .app-main [class*="dark:bg-black/10"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #000 10%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-black/15"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #000 15%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-black/20"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #000 20%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-black/30"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #000 30%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-black/40"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #000 40%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-black/55"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #000 55%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-black/60"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #000 60%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/10"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 10%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/40"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 40%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.025]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 2.5%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.02]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 2%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.035]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 3.5%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.03]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 3%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.045]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 4.5%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.04]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 4%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.05]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 5%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.06]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 6%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.07]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 7%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.08]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 8%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.09]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 9%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.14]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 14%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:bg-white/[0.1]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in oklab, #fff 10%, var(--color-app)) !important; }
-    html.dark .app-main .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled):not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in srgb, var(--color-brand) 14%, var(--color-app)) !important; border-color: color-mix(in srgb, var(--color-brand-light) 24%, transparent) !important; color: oklch(from var(--color-brand-light) 93.5% 0.03 h) !important; }
-    html.dark .app-main .view-toggle:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) { background-color: color-mix(in srgb, var(--color-brand) 6%, var(--color-app)) !important; border-color: color-mix(in srgb, var(--color-brand-light) 16%, transparent) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/10"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 10%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/[0.025]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 2.5%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/[0.035]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 3.5%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/[0.03]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 3%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/[0.04]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 4%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/[0.05]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 5%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/[0.06]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 6%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/[0.07]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 7%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/[0.08]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 8%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/[0.12]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 12%, var(--color-app)) !important; }
-    html.dark .app-main [class*="dark:hover:bg-white/[0.1]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in oklab, #fff 10%, var(--color-app)) !important; }
-    html.dark .app-main .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled):not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *):hover { background-color: color-mix(in srgb, var(--color-brand) 18%, var(--color-app)) !important; border-color: color-mix(in srgb, var(--color-brand-light) 34%, transparent) !important; }
+    html.dark .app-main [class*="dark:bg-black/10"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #000 10%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-black/15"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #000 15%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-black/20"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #000 20%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-black/30"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #000 30%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-black/40"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #000 40%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-black/55"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #000 55%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-black/60"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #000 60%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.05]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 5%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.2]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 20%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.0125]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 1.25%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.01]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 1%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.0175]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 1.75%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.015]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 1.5%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.0225]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 2.25%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.02]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 2%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.025]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 2.5%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.03]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 3%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.035]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 3.5%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.04]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 4%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.045]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 4.5%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.07]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 7%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:bg-white/[0.05]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in oklab, #fff 5%, var(--color-app)) !important; }
+    html.dark .app-main .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled):not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in srgb, #fff 6%, var(--color-app)) !important; }
+    html.dark .app-main .view-toggle:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) { background-color: color-mix(in srgb, var(--color-brand) 6%, var(--color-app)) !important; border-color: color-mix(in srgb, var(--color-brand-light) 16%, transparent) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.05]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 5%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.0125]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 1.25%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.0175]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 1.75%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.015]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 1.5%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.02]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 2%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.025]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 2.5%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.03]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 3%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.035]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 3.5%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.04]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 4%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.06]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 6%, var(--color-app)) !important; }
+    html.dark .app-main [class*="dark:hover:bg-white/[0.05]"]:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in oklab, #fff 5%, var(--color-app)) !important; }
+    html.dark .app-main .button:not(.button-highlighted):not(.button-error):not([isHighlighted]):not(:disabled):not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *):hover { background-color: color-mix(in srgb, #fff 10%, var(--color-app)) !important; }
 
     /* Collection shells are #121212. Same selector as the 5% mix, plus .rounded-xl, so it wins. */
-    html.dark .app-main [class*="dark:bg-white/[0.05]"].rounded-xl:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .coolbox, .data-table, .resource-view, .empty-state, .loading-state-card, .runtime-log-shell, .logs-viewer) *) {
+    html.dark .app-main [class*="dark:bg-white/[0.025]"].rounded-xl:not(:is([class*="dark:bg-"]:not(.app-main), .button, .view-toggle, .application-settings-section, .application-settings-section-body, .box, .data-table, .empty-state, .runtime-log-shell, .logs-viewer, .table-shell, .card-tile) *) {
         background-color: var(--color-card) !important;
         border-color: rgb(255 255 255 / 0.08) !important;
     }

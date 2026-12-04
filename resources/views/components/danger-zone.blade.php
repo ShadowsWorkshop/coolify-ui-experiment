@@ -6,7 +6,7 @@
         <div class="flex flex-wrap items-center gap-2">
             <h4 class="text-sm font-semibold text-black dark:text-fg">{{ $title }}</h4>
             <span
-                class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 text-xs font-medium text-neutral-700 dark:border-white/[0.08] dark:bg-white/[0.06] dark:text-fg">
+                class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 text-xs font-medium text-neutral-700 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-fg">
                 <span class="size-1.5 rounded-full bg-red-500"></span>
                 Permanent
             </span>

@@ -32,15 +32,22 @@ class Canvas extends Component
             $this->server = Server::ownedByCurrentTeam()->whereUuid($server_uuid)->firstOrFail();
             $this->authorize('view', $this->server);
             $this->teamId = $this->server->team_id;
-            $this->rememberView('server_resources', 'canvas');
+            $this->rememberView($this->viewPage(), 'canvas');
         } else {
             $this->teamId = currentTeam()->id;
             $this->rememberView('servers', 'canvas');
         }
     }
 
+    /** The list page of this canvas, for the remembered view. */
+    protected function viewPage(): string
+    {
+        return 'server_resources';
+    }
+
     public function render(): View
     {
-        return view('livewire.server.canvas')->layout('layouts.app', ['fullBleed' => true]);
+        return view('livewire.server.canvas', ['containersView' => $this->viewPage() === 'server_containers'])
+            ->layout('layouts.app', ['fullBleed' => true]);
     }
 }

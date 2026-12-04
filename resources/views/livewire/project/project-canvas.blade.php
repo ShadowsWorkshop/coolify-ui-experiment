@@ -15,17 +15,17 @@
                 :list-url="route('project.show', ['project_uuid' => $project->uuid])"
                 :canvas-url="route('project.canvas', ['project_uuid' => $project->uuid])" />
             @can('update', $project)
-                <a href="{{ route('project.edit', ['project_uuid' => $project->uuid]) }}" {{ wireNavigate() }}
-                    class="button whitespace-nowrap" title="Project settings"
+                <x-ui.button :href="route('project.edit', ['project_uuid' => $project->uuid])" navigate
+                    class="whitespace-nowrap" title="Project settings"
                     aria-label="Open settings for {{ $project->name }}">
                     <x-reicon name="settings" class="size-3.5" />
                     Settings
-                </a>
-                <button type="button" x-data x-on:click="$dispatch('open-new-environment')"
-                    class="button button-highlighted whitespace-nowrap">
+                </x-ui.button>
+                <x-ui.button variant="primary" x-data x-on:click="$dispatch('open-new-environment')"
+                    class="whitespace-nowrap">
                     <x-reicon name="plus" class="size-3.5" />
                     New environment
-                </button>
+                </x-ui.button>
             @endcan
         </div>
     </div>

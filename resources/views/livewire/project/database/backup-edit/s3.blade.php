@@ -5,7 +5,7 @@
             description="Add and validate an S3 storage destination before enabling remote backups."
             icon-name="storages">
             <x-slot:contents>
-                <a class="button" {{ wireNavigate() }} href="{{ route('storage.index') }}">Open S3 storage</a>
+                <x-ui.button :href="route('storage.index')" navigate>Open S3 storage</x-ui.button>
             </x-slot:contents>
         </x-empty>
     </x-application.settings-section>

@@ -39,6 +39,19 @@ class GetLogs extends Component
     /** Docker log timestamp accepted by `--since`, for example 2026-09-28T10:15:30.123456789Z. */
     private const DOCKER_TIMESTAMP_PATTERN = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/';
 
+    public const LOG_RANGES = [
+        '15m' => 'Last 15 minutes',
+        '1h' => 'Last hour',
+        '6h' => 'Last 6 hours',
+        '24h' => 'Last 24 hours',
+        '7d' => 'Last 7 days',
+    ];
+
+    public const DEFAULT_LOG_RANGE = '15m';
+
+    /** Time range => the `--since` value. Only these values reach the command. */
+    private const RANGE_SINCE = ['15m' => '15m', '1h' => '1h', '6h' => '6h', '24h' => '24h', '7d' => '168h'];
+
     public string $errors = '';
 
     #[Locked]
@@ -65,7 +78,12 @@ class GetLogs extends Component
 
     public ?string $pull_request = null;
 
-    public ?bool $streamLogs = false;
+    /** A key of LOG_RANGES. Any other value reads as the default range. */
+    public string $logRange = self::DEFAULT_LOG_RANGE;
+
+    /** Selector of the section header element that takes the viewer's time range and menus. */
+    #[Locked]
+    public ?string $actionsTarget = null;
 
     public ?bool $showTimeStamps = true;
 
@@ -74,8 +92,6 @@ class GetLogs extends Component
     public bool $expandByDefault = false;
 
     public bool $collapsible = true;
-
-    public bool $fill = false;
 
     public function mount()
     {
@@ -140,11 +156,6 @@ class GetLogs extends Component
         }
     }
 
-    public function toggleStreamLogs()
-    {
-        $this->streamLogs = ! $this->streamLogs;
-    }
-
     public function showAllLogs(): string
     {
         $this->numberOfLines = -1;
@@ -174,7 +185,7 @@ class GetLogs extends Component
         if (is_string($since) && preg_match(self::DOCKER_TIMESTAMP_PATTERN, $since)) {
             $options = $this->sinceOptions($since);
         } else {
-            $options = "-n {$this->resolveLogTail()} -t";
+            $options = $this->tailOptions().' -t';
         }
 
         return $this->runLogCommand($this->logCommand($options), self::MAX_DISPLAY_SIZE_BYTES, '5MB');
@@ -192,7 +203,7 @@ class GetLogs extends Component
             return '';
         }
 
-        $options = "-n {$this->resolveLogTail()}".($this->showTimeStamps ? ' -t' : '');
+        $options = $this->tailOptions().($this->showTimeStamps ? ' -t' : '');
 
         return sanitizeLogsForExport($this->runLogCommand($this->logCommand($options), self::MAX_DISPLAY_SIZE_BYTES, '5MB', $this->showTimeStamps), $this->logRedactionSecrets());
     }
@@ -273,7 +284,7 @@ class GetLogs extends Component
             return '';
         }
 
-        $tail = $this->resolveLogTail();
+        $tailOptions = $this->tailOptions();
         $groups = [];
         $truncated = false;
         foreach ($sources as $source) {
@@ -283,7 +294,7 @@ class GetLogs extends Component
             } elseif ($sinceValue !== null) {
                 $options = $this->sinceOptions($sinceValue);
             } else {
-                $options = "-n {$tail} -t";
+                $options = "{$tailOptions} -t";
             }
             $fetched = $this->executeLogCommand(
                 $source['server'],
@@ -449,6 +460,16 @@ class GetLogs extends Component
     private function sinceOptions(string $since): string
     {
         return "--since {$since} -n ".self::MAX_LOG_LINES.' -t';
+    }
+
+    /**
+     * The chosen time range (from the allow-list) and the number of lines.
+     */
+    private function tailOptions(): string
+    {
+        $since = self::RANGE_SINCE[$this->logRange] ?? self::RANGE_SINCE[self::DEFAULT_LOG_RANGE];
+
+        return "--since {$since} -n {$this->resolveLogTail()}";
     }
 
     private function resolveLogTail(): int|string

@@ -1,0 +1,1495 @@
+/* UI components. Forms: field, input, textarea, select, checkbox, radio, switch, segmented, number, slider, tag input, date picker, color, file upload, form.
+   Owned by the forms group. See docs/ui/README.md and docs/ui/forms.md.
+
+   Colors are Coolify tokens (--input-*, --color-accent, --coollabs-*, --color-fg*).
+   Shared sizes come from ui/foundations.css (--ui-*), with fallbacks here.
+   Text fields keep the Coolify `.input` / `.select` / `.listbox-trigger` utilities for their box,
+   so the page rules in app.css (settings forms, tables) still apply. */
+
+/* Text colors of form parts. Light: near black and the subtle grey; dark: the dark text tokens. */
+:root {
+    --forms-fg: #0a0a0a;
+    --forms-muted: var(--coollabs-subtle, #737373);
+    --forms-line-strong: rgb(0 0 0 / 0.2);
+}
+
+.dark {
+    --forms-fg: var(--color-fg);
+    --forms-muted: var(--color-fg-dim);
+    --forms-line-strong: rgb(255 255 255 / 0.16);
+}
+
+/* ---------------------------------------------------------------- field */
+
+.ui-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+}
+
+/* Fixed-height label row (16px = the helper icon), so side-by-side fields align with or without a helper. */
+.ui-field-head {
+    display: flex;
+    height: 1rem;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 0.375rem;
+}
+
+/* Info icon next to a field label (and a Resource usage row label): 12px (section titles keep 14px). x-ui.icon sets
+   its size inline. */
+:is(.ui-field-head, .usage-row-label) .ui-tooltip-trigger {
+    width: 0.75rem;
+    height: 0.75rem;
+}
+:is(.ui-field-head, .usage-row-label) .ui-tooltip-trigger > svg {
+    width: 0.75rem !important;
+    height: 0.75rem !important;
+}
+
+/* Low specificity: the settings form label rule (13px, subtle) still wins inside settings forms. */
+:where(.ui-field-label) {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1rem;
+}
+
+/* Only as wide as its text, so a click next to it does not focus the control. */
+.ui-field .ui-field-label {
+    display: flex;
+    width: fit-content;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    line-height: 1rem;
+}
+
+.ui-field-description {
+    margin-top: 0.375rem;
+    font-size: 12px;
+    line-height: 1.0625rem;
+    color: var(--forms-muted);
+}
+
+.ui-field-error {
+    margin-top: 0.375rem;
+    font-size: 12px;
+    line-height: 1.0625rem;
+    color: var(--color-error);
+}
+
+.ui-field-error a {
+    font-weight: 500;
+    text-decoration: underline;
+}
+
+.ui-field[data-disabled] .ui-field-label {
+    opacity: 0.7;
+}
+
+/* ---------------------------------------------------------------- input */
+
+.ui-input {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+/* Prefix, suffix or icon: the wrapper is the box (it also has .input), the input inside is bare. */
+.ui-input.ui-input-box {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-left: 0.75rem;
+    cursor: text;
+}
+
+.ui-input.ui-input-box:focus-within {
+    border-color: var(--color-accent);
+}
+
+.ui-input-box > .ui-input-control {
+    height: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    outline: none;
+    box-shadow: none;
+}
+
+.ui-input-box > .ui-input-control:focus,
+.ui-input-box > .ui-input-control:focus-visible {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+}
+
+.ui-input-box[data-readonly],
+.ui-input-box[data-disabled] {
+    border-style: dashed;
+    border-color: var(--input-locked-line);
+    background-color: var(--input-locked-bg);
+    color: var(--input-locked-text);
+}
+
+.ui-input-box[data-disabled] {
+    cursor: not-allowed;
+}
+
+.ui-input-affix {
+    flex-shrink: 0;
+    color: var(--forms-muted);
+    user-select: none;
+    white-space: nowrap;
+}
+
+/* The prefix reads as part of the value ("https://" + "app.example.com"). */
+.ui-input-affix[data-side="prefix"] {
+    margin-right: -0.5rem;
+}
+
+.ui-input-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: var(--forms-muted);
+}
+
+.ui-input-loading {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    color: var(--forms-muted);
+}
+
+/* Read-only fields show a lock at the right (set elsewhere). */
+.ui-input-lock {
+    position: absolute;
+    top: 50%;
+    right: 0.625rem;
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--input-locked-text);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.ui-input-box > .ui-input-lock {
+    position: static;
+    transform: none;
+    margin-right: 0.625rem;
+}
+
+.input.ui-input-with-lock {
+    padding-right: 2rem;
+}
+
+/* ---------------------------------------------------------------- textarea */
+
+.ui-textarea {
+    position: relative;
+    width: 100%;
+}
+
+textarea.input.ui-textarea-control {
+    height: auto;
+    min-height: 5rem;
+    line-height: 1.375rem;
+    resize: vertical;
+}
+
+textarea.input.ui-textarea-control[data-autosize] {
+    resize: none;
+    overflow: hidden;
+}
+
+.ui-textarea-count {
+    margin-top: 0.25rem;
+    text-align: right;
+    font-size: 11px;
+    color: var(--forms-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-textarea-count[data-over] {
+    color: var(--color-error);
+}
+
+/* ---------------------------------------------------------------- select (listbox) */
+
+.ui-select {
+    position: relative;
+    min-width: 0;
+}
+
+.ui-select[data-saving] {
+    pointer-events: none;
+    opacity: 0.7;
+}
+
+.listbox-option.ui-select-active {
+    background-color: var(--coollabs-fill, rgb(0 0 0 / 0.05));
+}
+
+.dark .listbox-option.ui-select-active {
+    background-color: rgb(255 255 255 / 0.06);
+}
+
+.ui-select-group {
+    margin-top: 0.25rem;
+    border-top: 1px solid var(--coollabs-divider, rgb(0 0 0 / 0.04));
+    padding: 0.5rem 0.75rem 0.25rem;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+    color: var(--color-fg-faint, #a3a3a3);
+}
+
+.ui-select-empty {
+    padding: 0.5rem 0.75rem;
+    font-size: 13px;
+    color: var(--forms-muted);
+}
+
+/* ---------------------------------------------------------------- checkbox */
+
+.ui-checkbox {
+    display: flex;
+    max-width: 100%;
+    align-items: center;
+}
+
+.ui-checkbox[data-full] {
+    width: 100%;
+}
+
+.ui-checkbox-label {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: flex-start;
+    gap: 0.625rem;
+    cursor: pointer;
+}
+
+.ui-checkbox[data-disabled] {
+    opacity: 0.55;
+}
+
+.ui-checkbox[data-disabled] .ui-checkbox-label {
+    cursor: not-allowed;
+}
+
+.ui-checkbox-text {
+    display: grid;
+    min-width: 0;
+    gap: 0.125rem;
+    overflow-wrap: anywhere;
+}
+
+.ui-checkbox-title {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.ui-checkbox-description {
+    font-size: 12px;
+    line-height: 1.0625rem;
+    color: var(--forms-muted);
+}
+
+/* Coolify settings row: the text at the left, the box at the right, the whole row hovers. */
+.ui-checkbox[data-variant="row"] {
+    min-height: 2.25rem;
+    border-radius: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    transition: background-color var(--ui-duration, 120ms) ease-out;
+}
+
+.ui-checkbox[data-variant="row"]:not([data-disabled]):hover {
+    background-color: rgb(245 245 245 / 0.8);
+}
+
+.dark .ui-checkbox[data-variant="row"]:not([data-disabled]):hover {
+    background-color: rgb(255 255 255 / 0.0175);
+}
+
+/* Settings forms keep the dark row without a hover fill (as .form-control there). */
+.dark :is(.application-settings-workspace, .application-settings-form) .ui-checkbox[data-variant="row"]:hover {
+    background-color: transparent;
+}
+
+.ui-checkbox[data-variant="row"] .ui-checkbox-label {
+    width: 100%;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.ui-checkbox[data-variant="row"] .ui-checkbox-text {
+    flex-grow: 1;
+    font-size: 12px;
+    color: rgb(82 82 82);
+}
+
+.dark .ui-checkbox[data-variant="row"] .ui-checkbox-text {
+    color: var(--color-fg-dim);
+}
+
+.ui-checkbox[data-variant="row"] .ui-checkbox-box {
+    order: 2;
+    margin-top: 0;
+}
+
+/* 18px box: the Coolify anatomy (DESIGN.md "Dropdowns"). The real input lies over it, invisible. */
+.ui-checkbox-box {
+    position: relative;
+    display: flex;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.ui-checkbox-input {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    appearance: none;
+    opacity: 0;
+}
+
+.ui-checkbox-input:disabled {
+    cursor: not-allowed;
+}
+
+.ui-checkbox-mark {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border: 1px solid rgb(212 212 212);
+    border-radius: 5px;
+    background-color: #fff;
+    box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.04);
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.dark .ui-checkbox-mark {
+    border-color: rgb(255 255 255 / 0.14);
+    background-color: rgb(255 255 255 / 0.0225);
+    box-shadow: none;
+}
+
+.ui-checkbox-label:hover .ui-checkbox-mark,
+.ui-checkbox:hover .ui-checkbox-mark {
+    border-color: rgb(163 163 163);
+}
+
+.dark .ui-checkbox-label:hover .ui-checkbox-mark,
+.dark .ui-checkbox:hover .ui-checkbox-mark {
+    border-color: rgb(255 255 255 / 0.22);
+}
+
+.ui-checkbox-input:is(:checked, :indeterminate) + .ui-checkbox-mark {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+}
+
+.ui-checkbox-input:focus-visible + .ui-checkbox-mark {
+    box-shadow: var(--ui-focus-ring, 0 0 0 2px var(--color-base, #fff), 0 0 0 4px color-mix(in oklab, var(--color-accent) 30%, transparent));
+}
+
+.ui-checkbox-check,
+.ui-checkbox-dash {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin: auto;
+    color: var(--color-accent-foreground, #fff);
+    opacity: 0;
+    transform: scale(0.75);
+    transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+
+.ui-checkbox-input:checked:not(:indeterminate) ~ .ui-checkbox-check,
+.ui-checkbox-input:indeterminate ~ .ui-checkbox-dash {
+    opacity: 1;
+    transform: scale(1);
+}
+
+/* ---------------------------------------------------------------- radio group */
+
+.ui-radio-group {
+    display: grid;
+    gap: 0.625rem;
+}
+
+.ui-radio-group[data-inline] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+}
+
+.ui-radio-group[data-variant="card"] {
+    gap: 0.5rem;
+}
+
+.ui-radio-group[data-variant="card"][data-inline] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+
+.ui-radio {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    font-size: 0.875rem;
+    color: var(--forms-fg);
+    cursor: pointer;
+}
+
+.ui-radio:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.ui-radio-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* 16px circle; checked: accent with a white dot drawn by a radial gradient (always concentric). */
+.ui-radio-dot {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    margin-top: 0.125rem;
+    border: 1px solid rgb(212 212 212);
+    border-radius: 9999px;
+    background-color: #fff;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.dark .ui-radio-dot {
+    border-color: rgb(255 255 255 / 0.14);
+    background-color: rgb(255 255 255 / 0.0225);
+}
+
+.ui-radio:hover .ui-radio-dot {
+    border-color: rgb(163 163 163);
+}
+
+.ui-radio-input:checked + .ui-radio-dot {
+    border-color: var(--color-accent);
+    background: radial-gradient(circle, var(--color-accent-foreground, #fff) 3px, transparent 3.75px) var(--color-accent);
+}
+
+.ui-radio-input:focus-visible + .ui-radio-dot {
+    box-shadow: var(--ui-focus-ring, 0 0 0 2px var(--color-base, #fff), 0 0 0 4px color-mix(in oklab, var(--color-accent) 30%, transparent));
+}
+
+.ui-radio-text {
+    display: grid;
+    min-width: 0;
+    gap: 0.125rem;
+}
+
+.ui-radio-description {
+    font-size: 12px;
+    line-height: 1.0625rem;
+    color: var(--forms-muted);
+}
+
+.ui-radio[data-variant="card"] {
+    border: 1px solid var(--tile-line, var(--coollabs-line));
+    border-radius: var(--ui-radius-panel, 10px);
+    background-color: var(--tile-fill, transparent);
+    padding: 0.75rem 0.875rem;
+    transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.ui-radio[data-variant="card"]:hover {
+    border-color: var(--tile-line-hover, var(--forms-line-strong));
+}
+
+.ui-radio[data-variant="card"]:has(input:checked) {
+    border-color: var(--color-accent);
+    background-color: color-mix(in oklab, var(--color-accent) 6%, transparent);
+}
+
+.ui-radio[data-variant="card"]:has(input:focus-visible) {
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-accent) 60%, transparent);
+}
+
+.ui-radio[data-variant="card"] .ui-radio-text {
+    flex: 1 1 auto;
+}
+
+.ui-radio[data-variant="card"] .ui-radio-title {
+    font-weight: 500;
+}
+
+/* ---------------------------------------------------------------- switch */
+
+.ui-switch {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    font-size: 0.875rem;
+    color: var(--forms-fg);
+    cursor: pointer;
+}
+
+.ui-switch[data-disabled] {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.ui-switch[data-variant="row"] {
+    display: flex;
+    width: 100%;
+    min-height: 2.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-radius: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    font-size: 12px;
+}
+
+.ui-switch[data-variant="row"]:not([data-disabled]):hover {
+    background-color: rgb(245 245 245 / 0.8);
+}
+
+.dark .ui-switch[data-variant="row"]:not([data-disabled]):hover {
+    background-color: rgb(255 255 255 / 0.0175);
+}
+
+.ui-switch[data-variant="row"] .ui-switch-track {
+    order: 2;
+    margin-top: 0;
+}
+
+.ui-switch-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* 18px track: the height of a text line, so it centers without offsets. */
+.ui-switch-track {
+    position: relative;
+    width: 2rem;
+    height: 18px;
+    flex-shrink: 0;
+    margin-top: 0.0625rem;
+    border-radius: 9999px;
+    background-color: rgb(0 0 0 / 0.08);
+    box-shadow: inset 0 0 0 1px var(--forms-line-strong);
+    transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.dark .ui-switch-track {
+    background-color: rgb(255 255 255 / 0.08);
+}
+
+.ui-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background-color: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    transition: transform 150ms ease-out;
+}
+
+.ui-switch-input:checked + .ui-switch-track {
+    background-color: var(--color-accent);
+    box-shadow: none;
+}
+
+.ui-switch-input:checked + .ui-switch-track .ui-switch-thumb {
+    transform: translateX(14px);
+}
+
+.ui-switch-input:focus-visible + .ui-switch-track {
+    box-shadow: var(--ui-focus-ring, 0 0 0 2px var(--color-base, #fff), 0 0 0 4px color-mix(in oklab, var(--color-accent) 30%, transparent));
+}
+
+.ui-switch-text {
+    display: grid;
+    min-width: 0;
+    gap: 0.125rem;
+}
+
+.ui-switch-description {
+    font-size: 12px;
+    line-height: 1.0625rem;
+    color: var(--forms-muted);
+}
+
+/* ---------------------------------------------------------------- segmented */
+
+/* DESIGN.md "Fix-state switch": a 4px-padded neutral track, 28px 6px-radius buttons, the current one raised. */
+.ui-segmented {
+    display: inline-flex;
+    justify-self: start;
+    gap: 0.125rem;
+    border-radius: var(--ui-radius-control, 0.5rem);
+    background-color: rgb(245 245 245);
+    padding: 0.125rem;
+}
+
+.dark .ui-segmented {
+    background-color: rgb(255 255 255 / 0.02);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+
+.ui-segmented-option {
+    display: inline-flex;
+    /* 2px track padding on each side: the group is as tall as a control. */
+    height: calc(var(--ui-h-md) - 0.25rem);
+    min-width: 3.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border-radius: var(--ui-radius-item, 6px);
+    padding: 0 0.875rem;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--forms-muted);
+    cursor: pointer;
+    transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.ui-segmented[data-size="sm"] .ui-segmented-option {
+    height: calc(var(--ui-h-sm) - 0.25rem);
+    min-width: 0;
+    padding: 0 0.625rem;
+    font-size: 12px;
+}
+
+.ui-segmented-option:hover {
+    color: var(--forms-fg);
+}
+
+.ui-segmented-option[aria-checked="true"] {
+    background-color: #fff;
+    color: var(--forms-fg);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+.dark .ui-segmented-option[aria-checked="true"] {
+    background-color: rgb(255 255 255 / 0.09);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+.ui-segmented-option:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.ui-segmented-option[data-icon-only] {
+    width: 1.75rem;
+    min-width: 0;
+    padding: 0;
+}
+
+.ui-segmented-option svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+}
+
+.ui-segmented-count {
+    color: var(--forms-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- number */
+
+.ui-number {
+    position: relative;
+}
+
+.ui-number .input {
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-number .ui-input-affix[data-side="suffix"] {
+    position: absolute;
+    top: 50%;
+    right: 4.75rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.ui-number[data-suffix] .input.input-with-stepper {
+    padding-right: 6.5rem;
+}
+
+/* ---------------------------------------------------------------- slider */
+
+.ui-slider {
+    display: grid;
+    gap: 0.375rem;
+}
+
+.ui-slider[data-disabled] {
+    opacity: 0.5;
+}
+
+.ui-slider-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 13px;
+}
+
+.ui-slider-value {
+    font-weight: 500;
+    color: var(--forms-fg);
+    font-variant-numeric: tabular-nums;
+}
+
+/* A native range input (invisible, over the track) does dragging and keys; track, fill and 14px thumb are drawn under it. */
+.ui-slider-track {
+    position: relative;
+    height: 1.25rem;
+    --ui-slider-at: calc(var(--ui-slider-pct, 0) * (100% - 14px) + 7px);
+}
+
+.ui-slider-rail,
+.ui-slider-fill {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    height: 0.375rem;
+    border-radius: 9999px;
+    transform: translateY(-50%);
+}
+
+.ui-slider-rail {
+    right: 0;
+    background-color: rgb(0 0 0 / 0.08);
+    box-shadow: inset 0 0 0 1px var(--forms-line-strong);
+}
+
+.dark .ui-slider-rail {
+    background-color: rgb(255 255 255 / 0.08);
+}
+
+.ui-slider-fill {
+    width: var(--ui-slider-at);
+    background-color: var(--color-accent);
+}
+
+.ui-slider-thumb {
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    left: var(--ui-slider-at);
+    width: 14px;
+    height: 14px;
+    border: 1px solid rgb(0 0 0 / 0.15);
+    border-radius: 9999px;
+    background-color: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    transform: translate(-50%, -50%);
+}
+
+.ui-slider-track:has(input:focus-visible) .ui-slider-thumb {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 30%, transparent);
+}
+
+.ui-slider-mark {
+    position: absolute;
+    top: 50%;
+    width: 0.25rem;
+    height: 0.25rem;
+    border-radius: 9999px;
+    background-color: var(--forms-muted);
+    transform: translate(-50%, -50%);
+}
+
+.ui-slider-mark[data-on] {
+    background-color: rgb(255 255 255 / 0.7);
+}
+
+.ui-slider-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    opacity: 0;
+}
+
+.ui-slider-input:disabled {
+    cursor: not-allowed;
+}
+
+.ui-slider-input::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+    appearance: none;
+}
+
+.ui-slider-input::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+}
+
+.ui-slider-labels {
+    position: relative;
+    height: 1rem;
+    font-size: 11px;
+    color: var(--forms-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-slider-labels button {
+    position: absolute;
+    top: 0;
+    cursor: pointer;
+    transform: translateX(-50%);
+}
+
+.ui-slider-labels button:first-child {
+    transform: none;
+}
+
+.ui-slider-labels button:last-child {
+    transform: translateX(-100%);
+}
+
+.ui-slider-labels button:hover,
+.ui-slider-labels button[data-on] {
+    color: var(--forms-fg);
+}
+
+/* ---------------------------------------------------------------- tag input */
+
+/* The box is Coolify's .chip-input (app.css); these are the parts the component adds. */
+.ui-tag-input {
+    position: relative;
+}
+
+.ui-tag-input .chip-input[data-disabled] {
+    border-style: dashed;
+    border-color: var(--input-locked-line);
+    background: var(--input-locked-bg);
+    cursor: not-allowed;
+}
+
+.ui-tag-input .chip-input[data-invalid] {
+    border-color: var(--color-error);
+}
+
+.ui-tag {
+    display: inline-flex;
+    height: 1.5rem;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.125rem;
+    border-radius: var(--ui-radius-item, 6px);
+    background-color: rgb(0 0 0 / 0.06);
+    padding: 0 0.125rem 0 0.5rem;
+    font-size: 12px;
+    color: var(--forms-fg);
+}
+
+.dark .ui-tag {
+    background-color: rgb(255 255 255 / 0.08);
+}
+
+.ui-tag[data-bad] {
+    background-color: color-mix(in oklab, var(--color-error) 12%, transparent);
+    color: var(--color-error);
+}
+
+.ui-tag-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ui-tag-remove {
+    display: grid;
+    width: 1.125rem;
+    height: 1.125rem;
+    place-items: center;
+    border-radius: 4px;
+    color: var(--forms-muted);
+    cursor: pointer;
+}
+
+.ui-tag-remove:hover {
+    background-color: rgb(0 0 0 / 0.06);
+    color: var(--forms-fg);
+}
+
+.dark .ui-tag-remove:hover {
+    background-color: rgb(255 255 255 / 0.08);
+}
+
+.ui-tag-remove svg {
+    width: 0.625rem;
+    height: 0.625rem;
+}
+
+/* ---------------------------------------------------------------- shared popup panel (date, color, tag suggestions) */
+
+.ui-popup {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 50;
+    min-width: 100%;
+    border: 1px solid var(--coollabs-line);
+    border-radius: var(--ui-radius-panel, 10px);
+    background-color: var(--ui-panel-bg);
+    padding: 0.25rem;
+    box-shadow: var(--ui-shadow-dropdown, var(--shadow-dropdown));
+}
+
+.dark .ui-popup {
+}
+
+.ui-popup[data-align="end"] {
+    right: 0;
+    left: auto;
+}
+
+.ui-popup-option {
+    display: flex;
+    width: 100%;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: var(--ui-radius-item, 6px);
+    padding: 0.25rem 0.5rem;
+    font-size: 13px;
+    color: var(--forms-fg);
+    cursor: pointer;
+}
+
+.ui-popup-option[aria-selected="true"] {
+    background-color: rgb(0 0 0 / 0.05);
+}
+
+.dark .ui-popup-option[aria-selected="true"] {
+    background-color: rgb(255 255 255 / 0.06);
+}
+
+.ui-popup-option-detail {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--forms-muted);
+}
+
+/* ---------------------------------------------------------------- date picker */
+
+.ui-date {
+    position: relative;
+}
+
+.ui-date-trigger {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ui-date-trigger:disabled {
+    cursor: not-allowed;
+}
+
+.ui-date-trigger[data-empty] .ui-date-text {
+    color: rgb(163 163 163);
+}
+
+.ui-date-text {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ui-date-trigger svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: var(--forms-muted);
+}
+
+.ui-date-panel {
+    width: 16.5rem;
+    min-width: 0;
+    padding: 0.5rem;
+}
+
+.ui-date-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.25rem;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--forms-fg);
+}
+
+.ui-date-nav button {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    place-items: center;
+    border-radius: var(--ui-radius-item, 6px);
+    color: var(--forms-muted);
+    cursor: pointer;
+}
+
+.ui-date-nav button:hover {
+    background-color: rgb(0 0 0 / 0.05);
+    color: var(--forms-fg);
+}
+
+.dark .ui-date-nav button:hover {
+    background-color: rgb(255 255 255 / 0.06);
+}
+
+.ui-date-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.125rem;
+    outline: none;
+}
+
+.ui-date-weekday {
+    display: grid;
+    height: 1.75rem;
+    place-items: center;
+    font-size: 11px;
+    color: var(--forms-muted);
+}
+
+.ui-date-day {
+    display: grid;
+    height: 2rem;
+    place-items: center;
+    border-radius: var(--ui-radius-item, 6px);
+    font-size: 13px;
+    color: var(--forms-fg);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.ui-date-day:hover {
+    background-color: rgb(0 0 0 / 0.05);
+}
+
+.dark .ui-date-day:hover {
+    background-color: rgb(255 255 255 / 0.06);
+}
+
+.ui-date-day[data-outside] {
+    color: var(--color-fg-faint, #a3a3a3);
+}
+
+.ui-date-day[data-today] {
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--forms-line-strong);
+}
+
+.ui-date-day[data-focus] {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.ui-date-day[aria-selected="true"] {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground, #fff);
+}
+
+.ui-date-day:disabled {
+    cursor: not-allowed;
+    opacity: 0.35;
+}
+
+.ui-date-foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.375rem;
+    border-top: 1px solid var(--coollabs-divider, rgb(0 0 0 / 0.04));
+    padding-top: 0.375rem;
+}
+
+.ui-date-foot button {
+    border-radius: var(--ui-radius-item, 6px);
+    padding: 0.25rem 0.5rem;
+    font-size: 12px;
+    color: var(--forms-muted);
+    cursor: pointer;
+}
+
+.ui-date-foot button:hover {
+    color: var(--forms-fg);
+}
+
+/* ---------------------------------------------------------------- color */
+
+.ui-color {
+    position: relative;
+}
+
+.ui-color-swatch {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+
+.ui-color-swatch[data-empty] {
+    background: repeating-conic-gradient(rgb(0 0 0 / 0.08) 0 25%, transparent 0 50%) 0 0 / 8px 8px;
+}
+
+.ui-color-panel {
+    width: 14.5rem;
+    padding: 0.5rem;
+}
+
+.ui-color-presets {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 0.25rem;
+}
+
+.ui-color-preset {
+    position: relative;
+    display: grid;
+    aspect-ratio: 1;
+    place-items: center;
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+    cursor: pointer;
+}
+
+.ui-color-preset:focus-visible,
+.ui-color-preset[data-active] {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+
+.ui-color-preset svg {
+    width: 0.75rem;
+    height: 0.75rem;
+}
+
+.ui-color-row {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.5rem;
+}
+
+.ui-color-native {
+    position: relative;
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--input-line, var(--coollabs-line));
+    border-radius: var(--ui-radius-control, 0.375rem);
+    color: var(--forms-muted);
+    cursor: pointer;
+}
+
+.ui-color-native input {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+    opacity: 0;
+}
+
+/* ---------------------------------------------------------------- file upload */
+
+.ui-file {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.ui-file-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px dashed var(--forms-line-strong);
+    border-radius: var(--ui-radius-panel, 10px);
+    background-color: var(--input-bg, var(--coollabs-recessed));
+    padding: 1.5rem 1rem;
+    text-align: center;
+    font-size: 13px;
+    color: var(--forms-muted);
+    cursor: pointer;
+    transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.ui-file-drop:hover {
+    border-color: var(--forms-muted);
+}
+
+.ui-file-drop:has(input:focus-visible) {
+    border-color: var(--color-accent);
+}
+
+.ui-file-drop[data-over] {
+    border-color: var(--color-accent);
+    background-color: color-mix(in oklab, var(--color-accent) 8%, transparent);
+}
+
+.ui-file-drop[data-invalid] {
+    border-color: var(--color-error);
+}
+
+.ui-file-drop[data-disabled] {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.ui-file-drop strong {
+    font-weight: 500;
+    color: var(--forms-fg);
+}
+
+.ui-file-drop > svg {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.ui-file-hint {
+    font-size: 12px;
+}
+
+.ui-file-list {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.ui-file-item {
+    display: flex;
+    height: 2.25rem;
+    align-items: center;
+    gap: 0.625rem;
+    border: 1px solid var(--tile-line, var(--coollabs-line));
+    border-radius: var(--ui-radius-control, 0.375rem);
+    padding: 0 0.625rem;
+    font-size: 13px;
+    color: var(--forms-fg);
+}
+
+.ui-file-item svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: var(--forms-muted);
+}
+
+.ui-file-name {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ui-file-size {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--forms-muted);
+}
+
+.ui-file-error {
+    font-size: 12px;
+    color: var(--color-error);
+}
+
+/* ---------------------------------------------------------------- form layout */
+
+.ui-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* Columns use the island's width; on small screens one column. */
+.ui-form-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+
+@media (min-width: 640px) {
+    .ui-form-row[data-columns="2"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ui-form-row[data-columns="3"] {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .ui-form-row[data-columns="4"] {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .ui-form-row > [data-span="full"] {
+        grid-column: 1 / -1;
+    }
+}
+
+.ui-form-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.ui-form-section + .ui-form-section {
+    border-top: 1px solid var(--coollabs-divider, rgb(0 0 0 / 0.04));
+    padding-top: 1rem;
+}
+
+.ui-form-section-head {
+    display: grid;
+    gap: 0.125rem;
+}
+
+.ui-form-section-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--forms-fg);
+}
+
+.ui-form-section-description {
+    font-size: 12px;
+    color: var(--forms-muted);
+}
+
+.ui-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.ui-form-actions[data-align="start"] {
+    justify-content: flex-start;
+}
+
+.ui-form-actions[data-align="between"] {
+    justify-content: space-between;
+}
+
+/* Option flag (x-ui.select option 'country'): a 16px square flag with 22% corners. */
+.listbox-flag {
+    display: inline-flex;
+    margin-inline-end: -0.125rem; /* 6px to the label instead of the 8px row gap */
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+}
+/* A button that starts with a flag or a status dot has less left padding (12px looked empty before them):
+   the flag starts 9px from the edge and the dot is centred on the flag centre. :not(#_) beats the settings-form rule. */
+.listbox-trigger:has(> .listbox-trigger-label > .listbox-flag):not(#_),
+.listbox-trigger:has(> .listbox-trigger-label > .listbox-icon:not([style*="display: none"])):not(#_) {
+    padding-left: 0.5rem;
+}
+.listbox-trigger:has(> .listbox-trigger-label > .ui-status-dot:not([style*="display: none"])):not(#_) {
+    padding-left: 0.5rem; /* the dot keeps 4px left of it, room for its 3px ring */
+}
+.listbox-flag img {
+    width: 100%;
+    height: 100%;
+    border-radius: 22%;
+    object-fit: cover;
+}
+
+/* Option icon (x-ui.select option 'icon'): a 16px x-reicon in the muted text colour. */
+.listbox-icon {
+    flex-shrink: 0;
+    margin-inline-end: -0.125rem; /* 6px to the label, like the flag */
+    color: var(--ui-fg-2);
+}
+
+/* <x-ui.select size="sm">: a select in a section header, as the sm buttons beside it (26px, 12px text), as wide as
+   its value (the list can be wider). */
+/* The trigger looks like the sm buttons beside it (it has the .button class for their colors: edge, fill, sheen,
+   drop shadow, hover), not like a form field. */
+.ui-select[data-size="sm"] .listbox-trigger {
+    width: auto;
+    height: var(--ui-h-sm);
+    min-height: var(--ui-h-sm);
+    gap: 0.375rem;
+    padding: 0 0.375rem 0 0.5rem;
+    border: 1px solid var(--btn-edge);
+    border-radius: var(--ui-radius-item);
+    background-color: var(--btn-bg);
+    background-image: linear-gradient(to bottom, var(--btn-sheen-top), var(--btn-sheen-bottom));
+    background-origin: border-box;
+    /* !important: the settings workspace takes the shadow off every field (.application-settings-workspace .listbox-trigger). */
+    box-shadow: var(--btn-drop) !important;
+    color: var(--btn-fg);
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: none;
+}
+.ui-select[data-size="sm"] .listbox-trigger:focus-visible {
+    box-shadow: var(--btn-drop), 0 0 0 2px var(--ui-focus-color) !important;
+}
+.ui-select[data-size="sm"] .listbox-trigger:hover:not(:disabled) {
+    background-color: var(--btn-bg-hover);
+    background-image: linear-gradient(var(--btn-sheen-hover), var(--btn-sheen-hover)), linear-gradient(to bottom, var(--btn-sheen-top), var(--btn-sheen-bottom));
+}
+.ui-select[data-size="sm"] .listbox-trigger-label { flex: 0 1 auto; }
+/* Its list, the list of a header filter or sort (<x-table.filter square>, <x-table.sort square>) and a header menu
+   (<x-ui.menu size="sm">): 12.5px text in 28px rows, as the header controls. */
+:is(.ui-select[data-size="sm"], .table-filter[data-size="sm"], .table-sort[data-size="sm"], .ui-menu[data-size="sm"]) .listbox-option {
+    min-height: 1.75rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 12.5px;
+    line-height: 1.125rem;
+}
+.ui-menu[data-size="sm"] .ui-menu-item > svg:first-child {
+    width: 0.875rem;
+    height: 0.875rem;
+}

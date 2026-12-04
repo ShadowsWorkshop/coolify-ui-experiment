@@ -3,9 +3,11 @@
 namespace App\Livewire\Server;
 
 use App\Actions\Server\StopSentinel;
+use App\Actions\Server\UsePrivateKey;
 use App\Enums\ServerRole;
 use App\Events\ServerReachabilityChanged;
 use App\Models\CloudProviderToken;
+use App\Models\PrivateKey;
 use App\Models\Server;
 use App\Models\Team;
 use App\Rules\ValidServerIp;
@@ -16,6 +18,7 @@ use App\Services\ServerTransfer\ServerTransferClaimer;
 use App\Services\VultrService;
 use App\Support\ValidationPatterns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -26,6 +29,9 @@ class Show extends Component
     use AuthorizesRequests;
 
     public Server $server;
+
+    /** SSH key field of the Connection section; changePrivateKey() saves it. */
+    public int|string|null $privateKeyId = null;
 
     public string $name;
 
@@ -41,7 +47,8 @@ class Show extends Component
 
     public ?string $validationLogs = null;
 
-    public ?string $wildcardDomain = null;
+    /** @var list<string> Base domains of new resources (settings.wildcard_domain, comma separated). */
+    public array $baseDomains = [];
 
     public bool $isReachable;
 
@@ -159,7 +166,12 @@ class Show extends Component
             'port' => 'required|integer|between:1,65535',
             'connectionTimeout' => 'required|integer|min:1|max:300',
             'validationLogs' => 'nullable',
-            'wildcardDomain' => 'nullable|url',
+            'baseDomains' => ['array', 'max:10', function (string $attribute, array $value, \Closure $fail) {
+                if (strlen(implode(',', $value)) > 255) {
+                    $fail('The base domains can have 255 characters together.');
+                }
+            }],
+            'baseDomains.*' => ['url:http,https', 'not_regex:/,/'],
             'isReachable' => 'required',
             'isUsable' => 'required',
             'isSwarmManager' => 'required',
@@ -190,7 +202,9 @@ class Show extends Component
                 'connectionTimeout.integer' => 'The SSH Connection Timeout must be an integer.',
                 'connectionTimeout.min' => 'The SSH Connection Timeout must be at least 1 second.',
                 'connectionTimeout.max' => 'The SSH Connection Timeout must not exceed 300 seconds.',
-                'wildcardDomain.url' => 'The Wildcard Domain must be a valid URL.',
+                'baseDomains.max' => 'Add 10 base domains at most.',
+                'baseDomains.*.url' => 'Each base domain must be a valid domain or URL.',
+                'baseDomains.*.not_regex' => 'Each base domain must be a valid domain or URL.',
                 'sentinelToken.required' => 'The Sentinel Token field is required.',
                 'sentinelMetricsRefreshRateSeconds.required' => 'The Metrics Refresh Rate field is required.',
                 'sentinelMetricsRefreshRateSeconds.integer' => 'The Metrics Refresh Rate must be an integer.',
@@ -230,6 +244,50 @@ class Show extends Component
         }
     }
 
+    /**
+     * Options of the SSH key field: the team's SSH keys (not the Git deploy keys).
+     *
+     * @return list<array{value: int, label: string, description: ?string}>
+     */
+    #[Computed]
+    public function privateKeyOptions(): array
+    {
+        return PrivateKey::where('team_id', $this->server->team_id)->where('is_git_related', false)
+            ->orderBy('name')->get(['id', 'name', 'description'])
+            ->map(fn (PrivateKey $privateKey) => [
+                'value' => $privateKey->id,
+                'label' => $privateKey->name,
+                'description' => $privateKey->description,
+            ])->all();
+    }
+
+    /**
+     * The SSH key field changed: connect with the chosen key ("Use this key" on the Connection page does the same).
+     */
+    public function changePrivateKey(): void
+    {
+        try {
+            $error = app(UsePrivateKey::class)->handle($this->server, $this->privateKeyId);
+        } catch (ThrottleRequestsException $e) {
+            $this->privateKeyId = $this->server->private_key_id;
+            handleError($e, $this);
+
+            return;
+        }
+
+        $this->server->refresh();
+        $this->privateKeyId = $this->server->private_key_id;
+
+        if ($error) {
+            $this->dispatch('error', $error);
+
+            return;
+        }
+
+        $this->dispatch('success', 'Private key updated successfully.');
+        $this->dispatch('refreshServerShow');
+    }
+
     #[Computed]
     public function timezones(): array
     {
@@ -239,9 +297,40 @@ class Show extends Component
             ->toArray();
     }
 
+    /**
+     * Country code (lowercase, for the flag) per timezone; null for zones without a country, such as UTC.
+     */
+    #[Computed]
+    public function timezoneCountries(): array
+    {
+        return collect($this->timezones)->mapWithKeys(function (string $timezone) {
+            $country = (new \DateTimeZone($timezone))->getLocation()['country_code'] ?? '??';
+
+            return [$timezone => preg_match('/^[A-Z]{2}$/', $country) ? strtolower($country) : null];
+        })->all();
+    }
+
+    /**
+     * "example.com" and "https://example.com/" are the same base domain.
+     *
+     * @param  array<mixed>  $domains
+     * @return list<string>
+     */
+    private static function normalizeBaseDomains(array $domains): array
+    {
+        $normalized = array_map(function ($domain) {
+            $domain = rtrim(trim((string) $domain), '/');
+
+            return $domain === '' || str_contains($domain, '://') ? $domain : "https://{$domain}";
+        }, $domains);
+
+        return array_values(array_unique(array_filter($normalized, fn (string $domain) => $domain !== '')));
+    }
+
     private function syncData(bool $toModel = false): void
     {
         if ($toModel) {
+            $this->baseDomains = self::normalizeBaseDomains($this->baseDomains);
             $this->validate();
             $this->ip = Server::normalizeIp($this->ip);
             if ($this->server->isTransferredAway() && $this->connectionFieldsChanged()) {
@@ -268,7 +357,7 @@ class Show extends Component
             $this->server->save();
 
             $this->server->settings->connection_timeout = $this->connectionTimeout;
-            $this->server->settings->wildcard_domain = $this->wildcardDomain;
+            $this->server->settings->wildcard_domain = implode(',', $this->baseDomains) ?: null;
             // The role is only changed through requestServerRoleChange()/confirmServerRoleChange().
             $this->serverRole = $this->server->settings->effectiveServerRole()->value;
             $this->server->settings->is_metrics_enabled = $this->isMetricsEnabled;
@@ -292,12 +381,13 @@ class Show extends Component
         } else {
             $this->name = $this->server->name;
             $this->description = $this->server->description;
+            $this->privateKeyId = $this->server->private_key_id;
             $this->ip = $this->server->ip;
             $this->user = $this->server->user;
             $this->port = $this->server->port;
             $this->connectionTimeout = $this->server->settings->connection_timeout;
 
-            $this->wildcardDomain = $this->server->settings->wildcard_domain;
+            $this->baseDomains = serverBaseDomains($this->server);
             $this->isReachable = $this->server->settings->is_reachable;
             $this->isUsable = $this->server->settings->is_usable;
             $this->isSwarmManager = $this->server->settings->is_swarm_manager;
@@ -512,6 +602,14 @@ class Show extends Component
             $this->authorize('update', $this->server);
             $newRole = ServerRole::from($this->serverRole);
             $currentRole = $this->server->settings()->firstOrFail()->effectiveServerRole();
+
+            // The Coolify server (localhost) keeps its role; the field is read-only there.
+            if ($this->server->isLocalhost()) {
+                $this->serverRole = $currentRole->value;
+                $this->dispatch('error', 'The role of the Coolify server cannot be changed.');
+
+                return;
+            }
 
             if ($newRole === ServerRole::DEPLOYMENT && $this->server->hasEnabledGithubRunners()) {
                 $this->serverRole = $currentRole->value;

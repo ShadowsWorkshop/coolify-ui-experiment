@@ -9,6 +9,8 @@ use Spatie\Activitylog\Contracts\Activity;
 
 /**
  * Removes packages that nothing needs anymore, and old kernels. The package managers keep the running kernel.
+ * With package names (apt only): removes only these; the caller passes names from the last check
+ * (CheckUpdates::parseAptAutoremove()), so nothing depends on them.
  */
 class RemoveUnusedPackages
 {
@@ -16,9 +18,18 @@ class RemoveUnusedPackages
 
     public string $jobQueue = 'high';
 
-    public function handle(Server $server, ?string $packageManager): Activity|array
+    /**
+     * @param  list<string>  $packages  Packages to remove; empty: all unused packages.
+     */
+    public function handle(Server $server, ?string $packageManager, array $packages = []): Activity|array
     {
-        $commands = self::commands($packageManager);
+        $packages = array_values(array_unique($packages));
+        foreach ($packages as $package) {
+            if (! is_string($package) || ! preg_match('/^[a-zA-Z0-9][a-zA-Z0-9._+:-]*$/', $package)) {
+                return ['error' => 'Invalid package name.'];
+            }
+        }
+        $commands = $packages === [] ? self::commands($packageManager) : self::removeCommands($packageManager, $packages);
         if ($commands === null) {
             return ['error' => 'Coolify cannot remove unused packages on this operating system.'];
         }
@@ -32,13 +43,26 @@ class RemoveUnusedPackages
         return remote_process($commands, $server, type_uuid: $updateId, callEventOnFinish: 'ServerPackagesUpdateFinished', callEventData: [
             'update_id' => $updateId,
             'server_uuid' => $server->uuid,
-            'packages' => [],
+            'packages' => $packages,
             'action' => 'remove_unused',
             'package_manager' => $packageManager,
             'actor_id' => $user?->id,
             'actor_name' => $user?->name,
             'actor_email' => $user?->email,
         ]);
+    }
+
+    /**
+     * apt only: the other package managers do not list their unused packages.
+     *
+     * @param  list<string>  $packages
+     * @return list<string>|null
+     */
+    public static function removeCommands(?string $packageManager, array $packages): ?array
+    {
+        return $packageManager === 'apt'
+            ? ['env DEBIAN_FRONTEND=noninteractive apt-get -y remove '.implode(' ', array_map('escapeshellarg', $packages))]
+            : null;
     }
 
     public static function supports(?string $packageManager): bool

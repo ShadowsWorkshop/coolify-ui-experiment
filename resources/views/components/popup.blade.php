@@ -1,3 +1,4 @@
+{{-- Banner at the bottom of the window. The panel is the opaque floating surface of the overlays (docs/ui/overlays.md). --}}
 @props(['title' => 'Default title', 'description' => 'Default Description', 'buttonText' => 'Default Button Text'])
 <div x-data="{
     bannerVisible: false,
@@ -11,29 +12,26 @@
         {{ $customActions }}
     @else
         <div
-            class="flex lg:items-center flex-col justify-between w-full h-full max-w-4xl p-6 mx-auto bg-white border shadow-modal lg:border-t dark:border-coolgray-300 border-neutral-200 dark:bg-coolgray-100 lg:p-8 lg:flex-row sm:rounded-sm">
+            class="surface-popover mx-auto flex h-full w-full max-w-4xl flex-col justify-between rounded-lg p-4 lg:flex-row lg:items-center lg:p-5">
             <div
-                class="flex flex-col items-start h-full pb-6 text-xs lg:items-center lg:flex-row lg:pb-0 lg:pr-6 lg:space-x-5 dark:text-neutral-300">
+                class="flex h-full flex-col items-start pb-4 text-xs text-neutral-600 lg:flex-row lg:items-center lg:space-x-4 lg:pr-6 lg:pb-0 dark:text-fg-dim">
                 @if (isset($icon))
                     <div class="hidden lg:block">
                         {{ $icon }}
                     </div>
                 @endif
 
-                <div class="pt-6 lg:pt-0">
-                    <h4 class="w-full mb-1 text-xl font-bold leading-none -translate-y-1 text-neutral-900 dark:text-white">
+                <div class="pt-2 lg:pt-0">
+                    <h4 class="mb-1 w-full text-sm font-semibold text-neutral-950 dark:text-fg">
                         {{ $title }}
                     </h4>
-                    <p>{{ $description }}</span></p>
+                    <p>{{ $description }}</p>
                 </div>
             </div>
-            <button
-                @if ($buttonText->attributes->whereStartsWith('@click')->first()) @click="bannerVisible=false;{{ $buttonText->attributes->get('@click') }}"
-                @else
-            @click="bannerVisible=false;" @endif
-                class="w-full px-4 py-2 text-sm font-medium tracking-wide transition-colors duration-200 rounded-md bg-neutral-100 hover:bg-neutral-200 dark:bg-coolgray-200 lg:w-auto dark:text-neutral-200 dark:hover:bg-coolgray-300 focus:shadow-outline focus:outline-hidden">
+            <x-ui.button class="w-full lg:w-auto"
+                x-on:click="bannerVisible=false;{{ $buttonText instanceof \Illuminate\View\ComponentSlot ? $buttonText->attributes->get('@click') : '' }}">
                 {{ $buttonText }}
-            </button>
+            </x-ui.button>
         </div>
     @endisset
 

@@ -86,10 +86,10 @@
             </div>
         </div>
 
-        <button type="button" @click.stop="minimizeToIcon()" aria-label="Minimize warning"
-            class="absolute right-2 top-2 flex size-6 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-black/5 hover:text-neutral-700 dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg">
+        <x-ui.button variant="ghost" square size="sm" label="Minimize warning" class="absolute right-2 top-2"
+            x-on:click.stop="minimizeToIcon()">
             <x-reicon name="x" class="size-3.5" />
-        </button>
+        </x-ui.button>
     </div>
     </template>
 </div>

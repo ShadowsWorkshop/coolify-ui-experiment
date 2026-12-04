@@ -1,4 +1,4 @@
-<div @if ($isUpgradeAvailable) title="New version available" @else title="No upgrade available" @endif
+<div @if ($sidebarCard) @elseif ($isUpgradeAvailable) title="New version available" @else title="No upgrade available" @endif
     x-init="$wire.checkUpdate" x-data="upgradeModal({
         currentVersion: @js($currentVersion),
         latestVersion: @js($latestVersion),
@@ -13,171 +13,152 @@
                 <x-forms.button type="button" @click="modalOpen=true" x-show="showProgress" x-cloak isHighlighted>
                     Updating…
                 </x-forms.button>
-            @else
-            <button type="button" title="Upgrade in progress" aria-label="Upgrade in progress"
-                @click="modalOpen=true" x-show="showProgress" x-cloak
-                class="inline-flex h-[18px] cursor-pointer items-center rounded-full bg-coollabs/10 px-1.5 text-[9.5px] font-semibold leading-none text-coollabs ring-1 ring-inset ring-coollabs/25 transition-colors hover:bg-coollabs/15 dark:bg-warning/15 dark:text-warning dark:ring-warning/25 dark:hover:bg-warning/20">
-                Updating
-            </button>
-            <button type="button" title="Update available" aria-label="Update available"
-                @click="modalOpen=true" x-show="!showProgress" x-cloak
-                class="inline-flex h-[18px] cursor-pointer items-center rounded-full bg-coollabs/10 px-1.5 text-[9.5px] font-semibold leading-none text-coollabs ring-1 ring-inset ring-coollabs/25 transition-colors hover:bg-coollabs/15 dark:bg-warning/15 dark:text-warning dark:ring-warning/25 dark:hover:bg-warning/20">
-                Update available
-            </button>
-            @endif
-            <template x-teleport="body">
-                <div x-show="modalOpen"
-                    class="fixed inset-0 z-99 flex min-h-full items-center justify-center overflow-y-auto p-4"
-                    x-cloak>
-                    <div x-show="modalOpen" x-transition:enter="ease-out duration-100"
-                        x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                        x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100"
-                        x-transition:leave-end="opacity-0"
-                        class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-[2px]"></div>
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                        x-transition:enter="ease-out duration-100"
-                        x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave="ease-in duration-100"
-                        x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                        class="application-settings-form application-settings-section relative flex max-h-[calc(100dvh-2rem)] w-full flex-col lg:min-w-[36rem] lg:max-w-2xl"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-modal)">
-
-                        <header class="flex-nowrap!">
-                            <div class="min-w-0 flex-1">
-                                <h3 class="truncate"
-                                    x-text="upgradeComplete ? 'Upgrade complete' : (showProgress ? 'Upgrading…' : 'Upgrade available')">
-                                </h3>
-                                <p class="mt-0.5 text-[12px] leading-4"
-                                    style="color: var(--coollabs-subtle)">
-                                    {{ $currentVersion }} <span class="mx-0.5">&rarr;</span>
-                                    {{ $latestVersion }}
-                                </p>
-                                <p class="mt-0.5 text-[12px] leading-4"
-                                    style="color: var(--coollabs-subtle)">
-                                    {{ $updateChannel === 'custom' ? 'Custom image' : ucfirst($updateChannel) . ' channel' }}
-                                    <span class="mx-0.5">&middot;</span>
-                                    <a href="{{ route('settings.updates') }}" {{ wireNavigate() }}
-                                        @click="modalOpen=false"
-                                        class="font-medium text-coollabs underline decoration-coollabs/30 underline-offset-2 hover:decoration-coollabs dark:text-brand-light dark:decoration-brand-light/30 dark:hover:decoration-brand-light">Change
-                                        channel</a>
-                                </p>
-                            </div>
-                            <button type="button" x-show="!showProgress || upgradeError"
-                                @click="upgradeError ? closeErrorModal() : modalOpen=false"
-                                class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-500 outline-0 transition-colors hover:bg-neutral-100 hover:text-black focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                aria-label="Close">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-
-                        <div class="application-settings-section-body min-h-0 flex-1 overflow-y-auto">
-                            {{-- Progress View --}}
-                            <template x-if="showProgress">
-                                <div class="flex flex-col gap-4">
-                                    <x-upgrade-progress />
-
-                                    <div class="flex items-center justify-center gap-1.5 text-[12px]"
-                                        style="color: var(--coollabs-subtle)">
-                                        <span>Elapsed time</span>
-                                        <span class="font-mono text-neutral-700 dark:text-fg"
-                                            x-text="formatElapsedTime()"></span>
-                                    </div>
-
-                                    <div
-                                        class="flex items-center gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                                        <template x-if="!upgradeComplete && !upgradeError">
-                                            <svg class="loading-indicator size-4 shrink-0 animate-spin"
-                                                xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                                                aria-hidden="true">
-                                                <circle class="opacity-25" cx="12" cy="12" r="10"
-                                                    stroke="currentColor" stroke-width="4"></circle>
-                                                <path class="opacity-75" fill="currentColor"
-                                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                                                </path>
-                                            </svg>
-                                        </template>
-                                        <template x-if="upgradeComplete">
-                                            <x-reicon name="check-circle"
-                                                class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                        </template>
-                                        <template x-if="upgradeError">
-                                            <x-reicon name="alert-circle"
-                                                class="size-4 shrink-0 text-red-600 dark:text-red-400" />
-                                        </template>
-                                        <span x-text="currentStatus"
-                                            class="min-w-0 text-[13px] leading-5 text-neutral-700 dark:text-fg"></span>
-                                    </div>
-
-                                    <template x-if="upgradeComplete">
-                                        <div class="flex flex-col items-center gap-3">
-                                            <p class="text-[12px]" style="color: var(--coollabs-subtle)">
-                                                Reloading in
-                                                <span x-text="successCountdown"
-                                                    class="font-semibold text-coollabs dark:text-brand-light"></span>
-                                                seconds…
-                                            </p>
-                                            <p class="text-center text-[11px] leading-4"
-                                                style="color: var(--coollabs-subtle)">
-                                                If the page does not reload automatically, reload it manually.
-                                            </p>
-                                            <x-forms.button @click="reloadNow()" type="button" isHighlighted>
-                                                Reload now
-                                            </x-forms.button>
-                                        </div>
-                                    </template>
-
-                                    <template x-if="upgradeError">
-                                        <div class="flex flex-col gap-3">
-                                            <p class="text-[12px] leading-5" style="color: var(--coollabs-subtle)">
-                                                Check the logs on the server at
-                                                <span class="font-mono text-neutral-700 dark:text-fg">/data/coolify/source/upgrade*</span>.
-                                            </p>
-                                            <div
-                                                class="flex flex-wrap justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                                <x-forms.button @click="closeErrorModal()" type="button">
-                                                    Close
-                                                </x-forms.button>
-                                            </div>
-                                        </div>
-                                    </template>
-                                </div>
-                            </template>
-
-                            {{-- Confirmation View --}}
-                            <template x-if="!showProgress">
-                                <div class="flex flex-col gap-4">
-                                    <x-callout type="warning" title="Caution">
-                                        <p>Any deployments running during the update process will fail.</p>
-                                    </x-callout>
-
-                                    <p class="text-[12px] leading-5" style="color: var(--coollabs-subtle)">
-                                        If something goes wrong, check the
-                                        <a class="font-medium text-coollabs underline decoration-coollabs/30 underline-offset-2 hover:decoration-coollabs dark:text-brand-light dark:decoration-brand-light/30 dark:hover:decoration-brand-light"
-                                            href="https://coolify.io/docs/upgrade" target="_blank"
-                                            rel="noopener noreferrer">upgrade guide</a>
-                                        or the logs on the server at
-                                        <span class="font-mono text-neutral-700 dark:text-fg">/data/coolify/source/upgrade*</span>.
-                                    </p>
-
-                                    <div
-                                        class="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                        <template x-if="devMode">
-                                            <x-forms.button @click="simulateUpgrade" type="button">
-                                                Simulate
-                                            </x-forms.button>
-                                        </template>
-                                        <x-forms.button @click="confirmed" isHighlighted type="button">
-                                            Upgrade now
-                                        </x-forms.button>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
+            @elseif ($sidebarCard)
+                {{-- Sidebar update card. Dismiss hides it until the next version (Settings > Updates still upgrades). --}}
+                <div x-init="$store.coolifyUpdate.set(@js($latestVersion))">
+                    <button type="button" x-show="collapsed" x-cloak @click="modalOpen=true"
+                        title="Update available: {{ $latestVersion }}" aria-label="Update available"
+                        class="menu-item relative w-8 shrink-0 justify-center px-0">
+                        <x-reicon name="server-update" class="menu-item-icon" />
+                        <span class="absolute right-1 top-1 size-1.5 rounded-full bg-coollabs dark:bg-brand-light"></span>
+                    </button>
+                    <div x-show="!collapsed && (!$store.coolifyUpdate.dismissed || showProgress)" x-cloak x-transition:leave.opacity.duration.150ms
+                        class="sidebar-update-card mb-1">
+                        @include('livewire.upgrade-sidebar-card')
                     </div>
                 </div>
-            </template>
+            @else
+            <x-ui.button variant="none" tooltip="Upgrade in progress" label="Upgrade in progress"
+                x-on:click="modalOpen=true" x-show="showProgress" x-cloak class="cursor-pointer rounded-full">
+                <x-ui.badge variant="tag" tone="accent">Updating</x-ui.badge>
+            </x-ui.button>
+            <x-ui.button variant="none" tooltip="Update available" label="Update available"
+                x-on:click="modalOpen=true" x-show="!showProgress" x-cloak class="cursor-pointer rounded-full">
+                <x-ui.badge variant="tag" tone="accent">Update available</x-ui.badge>
+            </x-ui.button>
+            @endif
+            <x-ui.dialog.panel show="modalOpen" id="upgrade-dialog" size="auto" :close-on-escape="false"
+                :close-on-backdrop="false" :close-button="false" :autofocus="false"
+                panel-class="w-full lg:min-w-[36rem] lg:max-w-2xl">
+                <x-slot:header>
+                    <h3 id="upgrade-dialog-title" class="ui-dialog-title truncate"
+                        x-text="upgradeComplete ? 'Upgrade complete' : (showProgress ? 'Upgrading…' : 'Upgrade available')">
+                    </h3>
+                    <p class="mt-0.5 text-[12px] leading-4"
+                        style="color: var(--coollabs-subtle)">
+                        {{ $currentVersion }} <span class="mx-0.5">&rarr;</span>
+                        {{ $latestVersion }}
+                    </p>
+                    <p class="mt-0.5 text-[12px] leading-4"
+                        style="color: var(--coollabs-subtle)">
+                        {{ $updateChannel === 'custom' ? 'Custom image' : ucfirst($updateChannel) . ' channel' }}
+                        <span class="mx-0.5">&middot;</span>
+                        <a href="{{ route('settings.updates') }}" {{ wireNavigate() }}
+                            @click="modalOpen=false"
+                            class="font-medium text-coollabs underline decoration-coollabs/30 underline-offset-2 hover:decoration-coollabs dark:text-brand-light dark:decoration-brand-light/30 dark:hover:decoration-brand-light">Change
+                            channel</a>
+                    </p>
+                </x-slot:header>
+                <x-slot:actions>
+                    <x-ui.button variant="ghost" square size="sm" label="Close" x-show="!showProgress || upgradeError"
+                        x-on:click="upgradeError ? closeErrorModal() : modalOpen=false">
+                        <x-reicon name="x" class="size-4" />
+                    </x-ui.button>
+                </x-slot:actions>
+                {{-- Progress View --}}
+                <template x-if="showProgress">
+                    <div class="flex flex-col gap-4">
+                        <x-upgrade-progress />
+
+                        <div class="flex items-center justify-center gap-1.5 text-[12px]"
+                            style="color: var(--coollabs-subtle)">
+                            <span>Elapsed time</span>
+                            <span class="font-mono text-neutral-700 dark:text-fg"
+                                x-text="formatElapsedTime()"></span>
+                        </div>
+
+                        <div
+                            class="flex items-center gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.015]">
+                            <template x-if="!upgradeComplete && !upgradeError">
+                                <x-ui.progress variant="spinner" class="shrink-0" />
+                            </template>
+                            <template x-if="upgradeComplete">
+                                <x-reicon name="check-circle"
+                                    class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            </template>
+                            <template x-if="upgradeError">
+                                <x-reicon name="alert-circle"
+                                    class="size-4 shrink-0 text-red-600 dark:text-red-400" />
+                            </template>
+                            <span x-text="currentStatus"
+                                class="min-w-0 text-[13px] leading-5 text-neutral-700 dark:text-fg"></span>
+                        </div>
+
+                        <template x-if="upgradeComplete">
+                            <div class="flex flex-col items-center gap-3">
+                                <p class="text-[12px]" style="color: var(--coollabs-subtle)">
+                                    Reloading in
+                                    <span x-text="successCountdown"
+                                        class="font-semibold text-coollabs dark:text-brand-light"></span>
+                                    seconds…
+                                </p>
+                                <p class="text-center text-[11px] leading-4"
+                                    style="color: var(--coollabs-subtle)">
+                                    If the page does not reload automatically, reload it manually.
+                                </p>
+                                <x-forms.button @click="reloadNow()" type="button" isHighlighted>
+                                    Reload now
+                                </x-forms.button>
+                            </div>
+                        </template>
+
+                        <template x-if="upgradeError">
+                            <div class="flex flex-col gap-3">
+                                <p class="text-[12px] leading-5" style="color: var(--coollabs-subtle)">
+                                    Check the logs on the server at
+                                    <span class="font-mono text-neutral-700 dark:text-fg">/data/coolify/source/upgrade*</span>.
+                                </p>
+                                <div
+                                    class="flex flex-wrap justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
+                                    <x-forms.button @click="closeErrorModal()" type="button">
+                                        Close
+                                    </x-forms.button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                {{-- Confirmation View --}}
+                <template x-if="!showProgress">
+                    <div class="flex flex-col gap-4">
+                        <x-callout type="warning" title="Caution">
+                            <p>Any deployments running during the update process will fail.</p>
+                        </x-callout>
+
+                        <p class="text-[12px] leading-5" style="color: var(--coollabs-subtle)">
+                            If something goes wrong, check the
+                            <a class="font-medium text-coollabs underline decoration-coollabs/30 underline-offset-2 hover:decoration-coollabs dark:text-brand-light dark:decoration-brand-light/30 dark:hover:decoration-brand-light"
+                                href="https://coolify.io/docs/upgrade" target="_blank"
+                                rel="noopener noreferrer">upgrade guide</a>
+                            or the logs on the server at
+                            <span class="font-mono text-neutral-700 dark:text-fg">/data/coolify/source/upgrade*</span>.
+                        </p>
+
+                        <div
+                            class="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
+                            <template x-if="devMode">
+                                <x-forms.button @click="simulateUpgrade" type="button">
+                                    Simulate
+                                </x-forms.button>
+                            </template>
+                            <x-forms.button @click="confirmed" isHighlighted type="button">
+                                Upgrade now
+                            </x-forms.button>
+                        </div>
+                    </div>
+                </template>
+            </x-ui.dialog.panel>
         </div>
     @elseif ($fullButton)
         <p class="text-sm text-neutral-600 dark:text-fg-dim">Coolify is up to date.</p>

@@ -1,17 +1,6 @@
-<div class="w-full">
-    @if ($label)
-        <div class="mb-1.5 flex h-4 w-full items-center gap-1.5">
-            <label class="mb-0! flex items-center gap-1 text-sm font-medium leading-4">{{ $label }}
-                @if ($required)
-                    <x-highlighted text="*" />
-                @endif
-            </label>
-            @if ($helper)
-                <x-helper :helper="$helper" />
-            @endif
-        </div>
-    @endif
-
+{{-- Legacy API (App\View\Components\Forms\EnvVarInput): a text input with {{ scope.VAR }} suggestions, in <x-ui.field>. --}}
+<x-ui.field class="w-full" :label="$label" :for="$htmlId !== 'null' ? $htmlId : null" :required="$required"
+    :helper="$helper" :error-key="$modelBinding" :disabled="$disabled" :readonly="$readonly">
     <div class="relative" @success.window="type = '{{ $type }}'" x-data="{
             type: '{{ $type }}',
             showDropdown: false,
@@ -285,7 +274,7 @@
 
             <div x-show="suggestions.length > 0"
                  x-ref="dropdownList"
-                 class="max-h-48 overflow-y-auto"
+                 class="ui-scroll-hint max-h-48 overflow-y-auto"
                  style="scrollbar-width: thin;">
                 <template x-for="(suggestion, index) in suggestions" :key="index">
                     <div :id="'suggestion-' + index"
@@ -310,12 +299,4 @@
         </div>
     </div>
 
-    @if (!$label && $helper)
-        <x-helper :helper="$helper" />
-    @endif
-    @error($modelBinding)
-        <label class="label">
-            <span class="text-red-500 label-text-alt">{{ $message }}</span>
-        </label>
-    @enderror
-</div>
+</x-ui.field>

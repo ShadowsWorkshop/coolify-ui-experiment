@@ -14,12 +14,12 @@
     @for ($i = 0; $i < (int) $rows; $i++)
         <div aria-hidden="true"
             class="flex items-center gap-3 border-b border-neutral-200 px-4 py-3.5 last:border-b-0 dark:border-white/[0.07]">
-            <x-skeleton class="size-9 shrink-0 rounded-lg" />
+            <x-ui.skeleton class="size-9 shrink-0 rounded-lg" />
             <div class="flex min-w-0 flex-1 flex-col gap-2">
-                <x-skeleton class="h-3 {{ $widths[$i % count($widths)] }} rounded-full" />
-                <x-skeleton class="h-2.5 w-32 rounded-full" />
+                <x-ui.skeleton class="h-3 {{ $widths[$i % count($widths)] }} rounded-full" />
+                <x-ui.skeleton class="h-2.5 w-32 rounded-full" />
             </div>
-            <x-skeleton class="hidden h-8 w-24 shrink-0 rounded-lg sm:block" />
+            <x-ui.skeleton class="hidden h-8 w-24 shrink-0 rounded-lg sm:block" />
         </div>
     @endfor
 </div>

@@ -1,4 +1,12 @@
+{{--
+    Search field of a list. `pill`: the web library's search pill for a section header (Input variant="pill"): an icon
+    button that opens into a field on a click and stays open while it has text; Esc clears it, × clears it.
+    <x-table.search pill placeholder="IP, path or hostname" loading-target="search" wire:model.live.debounce.300ms="search" />
+    `duotone`: the pill's search icon in the duotone style, 16px with an outlined shape.
+--}}
 @props([
+    'pill' => false,
+    'duotone' => false,
     'placeholder' => 'Search',
     'loadingTarget' => null,
     'disabled' => false,
@@ -6,6 +14,26 @@
     'clearWhen' => null,
 ])
 
+@if ($pill)
+    <label class="button ui-search-pill" title="{{ $placeholder }}" x-data @if ($duotone) data-duotone @endif>
+        @if ($loadingTarget)
+            <x-reicon name="search" :variant="$duotone ? 'duotone' : null" class="{{ $duotone ? 'size-4' : 'size-3.5' }}" wire:loading.remove wire:target="{{ $loadingTarget }}" />
+            <x-ui.progress variant="spinner" size="sm" inline wire:loading wire:target="{{ $loadingTarget }}" />
+        @else
+            <x-reicon name="search" :variant="$duotone ? 'duotone' : null" class="{{ $duotone ? 'size-4' : 'size-3.5' }}" />
+        @endif
+        <span class="ui-search-pill-field">
+            <input type="search" placeholder="{{ $placeholder }}" aria-label="{{ $placeholder }}" x-ref="input"
+                x-on:keydown.escape.prevent="$el.value = ''; $el.dispatchEvent(new Event('input', { bubbles: true })); $el.blur()"
+                {{ $attributes->except(['loading-target']) }} @disabled($disabled) />
+            {{-- The pill is a <label>: the click must not reach the input as well. --}}
+            <button type="button" class="ui-search-pill-clear" aria-label="Clear search" title="Clear search"
+                x-on:click.prevent="$refs.input.value = ''; $refs.input.dispatchEvent(new Event('input', { bubbles: true })); $refs.input.focus()">
+                <x-reicon name="x" class="size-3" />
+            </button>
+        </span>
+    </label>
+@else
 <div class="table-search relative min-w-0 w-full">
     <input type="search" placeholder="{{ $placeholder }}" aria-label="{{ $placeholder }}"
         {{ $attributes->class(['input w-full pl-8!'])->except(['loading-target']) }} @disabled($disabled) />
@@ -13,21 +41,17 @@
         @if ($loadingTarget)
             <x-reicon name="search" class="size-3.5 text-neutral-400 dark:text-fg-faint"
                 wire:loading.remove wire:target="{{ $loadingTarget }}" />
-            <svg wire:loading wire:target="{{ $loadingTarget }}" aria-hidden="true"
-                class="size-3.5 animate-spin text-neutral-400 dark:text-fg-dim" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                <path class="opacity-75" fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-            </svg>
+            <x-ui.progress variant="spinner" size="sm" inline wire:loading wire:target="{{ $loadingTarget }}"
+                class="text-neutral-400 dark:text-fg-dim" />
         @else
             <x-reicon name="search" class="size-3.5 text-neutral-400 dark:text-fg-faint" />
         @endif
     </div>
     @if ($clearAction && $clearWhen)
-        <button x-cloak x-show="{{ $clearWhen }}" x-on:click="{{ $clearAction }}" type="button"
-            class="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-            aria-label="Clear search">
+        <x-ui.button variant="ghost" square size="sm" label="Clear search" x-cloak x-show="{{ $clearWhen }}"
+            x-on:click="{{ $clearAction }}" class="absolute top-1/2 right-0.5 -translate-y-1/2">
             <x-reicon name="x" class="size-3" />
-        </button>
+        </x-ui.button>
     @endif
 </div>
+@endif

@@ -22,7 +22,7 @@ use RuntimeException;
     properties: [
         new OA\Property(property: 'uuid', type: 'string'),
         new OA\Property(property: 'name', type: 'string'),
-        new OA\Property(property: 'provider', type: 'string', enum: ['cloudflare', 'doppler', 'infisical', 'vault']),
+        new OA\Property(property: 'provider', type: 'string', enum: ['cloudflare', 'cloudflare_tunnel', 'doppler', 'infisical', 'vault']),
         new OA\Property(property: 'capabilities', type: 'array', items: new OA\Items(type: 'string', enum: ['dns', 'tunnel', 'secrets'])),
         new OA\Property(property: 'automatic_dns', type: 'boolean', description: 'Cloudflare only. Create DNS records when a domain is added.'),
         new OA\Property(property: 'proxied_dns', type: 'boolean', description: 'Cloudflare only. Create new records proxied (orange cloud).'),
@@ -102,10 +102,10 @@ class IntegrationTokensController extends Controller
             content: new OA\JsonContent(
                 required: ['provider', 'name', 'token'],
                 properties: [
-                    new OA\Property(property: 'provider', type: 'string', enum: ['cloudflare', 'doppler', 'infisical', 'vault']),
+                    new OA\Property(property: 'provider', type: 'string', enum: ['cloudflare', 'cloudflare_tunnel', 'doppler', 'infisical', 'vault']),
                     new OA\Property(property: 'name', type: 'string'),
                     new OA\Property(property: 'token', type: 'string'),
-                    new OA\Property(property: 'capabilities', type: 'array', items: new OA\Items(type: 'string', enum: ['dns', 'tunnel', 'secrets']), description: 'Cloudflare: dns, tunnel (tunnel needs dns). Default: dns. Secret managers: secrets.'),
+                    new OA\Property(property: 'capabilities', type: 'array', items: new OA\Items(type: 'string', enum: ['dns', 'tunnel', 'secrets']), description: 'Cloudflare: dns, tunnel (tunnel needs dns). Default: dns. Cloudflare Tunnel (the token of one tunnel): tunnel. Secret managers: secrets.'),
                     new OA\Property(property: 'automatic_dns', type: 'boolean', description: 'Cloudflare only. Create DNS records when a domain is added. Default: true.'),
                     new OA\Property(property: 'proxied_dns', type: 'boolean', description: 'Cloudflare only. Create new records proxied (orange cloud). Default: false.'),
                     new OA\Property(property: 'metadata', type: 'object', description: 'Secret managers only: base_url, client_id (Infisical), namespace (Vault), timeout.'),
@@ -138,10 +138,15 @@ class IntegrationTokensController extends Controller
         $body = $request->json()->all();
         $provider = is_string($body['provider'] ?? null) ? $body['provider'] : '';
         $isCloudflare = $provider === 'cloudflare';
-        $body['capabilities'] ??= $isCloudflare ? ['dns'] : ['secrets'];
+        $body['capabilities'] ??= match ($provider) {
+            'cloudflare' => ['dns'],
+            'cloudflare_tunnel' => ['tunnel'],
+            default => ['secrets'],
+        };
 
         $rules = CreateIntegrationToken::rules($provider) + [
-            'metadata' => $isCloudflare ? ['prohibited'] : ['sometimes', 'array'],
+            // A tunnel token has no settings: its account and tunnel come from the token.
+            'metadata' => $isCloudflare || $provider === 'cloudflare_tunnel' ? ['prohibited'] : ['sometimes', 'array'],
             'automatic_dns' => $isCloudflare ? ['sometimes', 'boolean'] : ['prohibited'],
             'proxied_dns' => $isCloudflare ? ['sometimes', 'boolean'] : ['prohibited'],
         ];
@@ -246,7 +251,7 @@ class IntegrationTokensController extends Controller
         $rules = UpdateIntegrationToken::rules($token->provider);
         $validator = customApiValidator($merged, $rules);
         $flags = customApiValidator($body, [
-            'metadata' => $isCloudflare ? ['prohibited'] : ['sometimes', 'array'],
+            'metadata' => $isCloudflare || $token->provider === 'cloudflare_tunnel' ? ['prohibited'] : ['sometimes', 'array'],
             'automatic_dns' => $isCloudflare ? ['sometimes', 'boolean'] : ['prohibited'],
             'proxied_dns' => $isCloudflare ? ['sometimes', 'boolean'] : ['prohibited'],
         ]);

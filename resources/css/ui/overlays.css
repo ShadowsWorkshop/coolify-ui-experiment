@@ -1,0 +1,1083 @@
+/* UI components. Overlays and navigation: dialog, confirm, popover, menu, command, tabs, disclosure, pager, section, card, rows.
+   Owned by the overlays group. See docs/ui/README.md and docs/ui/overlays.md.
+   Colors are Coolify's (island, coollabs and tile tokens); structure, states and spacing
+   follow the web library. Shared tokens: --ui-radius, --ui-radius-sm, --ui-focus-ring.
+   The rules are in the components layer, so Tailwind utilities passed by callers win; the
+   few that must beat unlayered app.css rules are !important. */
+
+@layer components {
+    /* ---------------------------------------------------------------- Dialog
+       <x-ui.dialog> and <x-ui.dialog.panel>: a scrim, then one panel (the modal shell of
+       .application-settings-form in app.css: header, plain body, footer), centered, or a sheet
+       from the left or right (placement). */
+
+    .ui-dialog {
+        position: fixed;
+        inset: 0;
+        z-index: 99;
+        overflow: hidden;
+    }
+
+    .ui-dialog-scrim {
+        position: absolute;
+        inset: 0;
+        background: rgb(0 0 0 / 50%);
+        backdrop-filter: blur(2px);
+    }
+
+    /* Centers the panel. Small screens: near the top, so an open keyboard does not cover it. */
+    .ui-dialog-frame {
+        position: relative;
+        display: flex;
+        min-height: 100%;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 0.5rem;
+    }
+
+    @media (min-width: 640px) {
+        .ui-dialog-frame {
+            align-items: center;
+            padding: 1rem;
+        }
+    }
+
+    .ui-dialog-panel {
+        position: relative;
+        display: flex;
+        max-height: calc(100dvh - 2rem);
+        width: 100%;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    /* Sizes as in the library: md for normal dialogs and confirms, lg for big forms, xl for reports
+       and wide tables, full for the whole window. "auto": the caller sets the width. */
+    .ui-dialog-panel[data-size="sm"] { max-width: 24rem; }
+    .ui-dialog-panel[data-size="md"] { max-width: 32rem; }
+    .ui-dialog-panel[data-size="lg"] { max-width: 44rem; }
+    .ui-dialog-panel[data-size="xl"] { max-width: 64rem; }
+    .ui-dialog-panel[data-size="full"] {
+        max-width: none;
+        height: calc(100dvh - 1rem);
+        max-height: none;
+    }
+
+    /* app.css sizes old modals to their content on large screens; sized dialogs keep their width. */
+    .ui-dialog-panel:is([data-size="sm"], [data-size="md"], [data-size="lg"], [data-size="xl"], [data-size="full"]) {
+        width: 100% !important;
+    }
+
+    /* Side sheet (drawer): full height at the island gap from the window edge. */
+    .ui-dialog[data-placement="left"] .ui-dialog-frame,
+    .ui-dialog[data-placement="right"] .ui-dialog-frame {
+        align-items: stretch;
+        justify-content: flex-end;
+        height: 100%;
+        padding: var(--island-gap, 0.5rem);
+    }
+
+    .ui-dialog[data-placement="left"] .ui-dialog-frame {
+        justify-content: flex-start;
+    }
+
+    .ui-dialog[data-placement="left"] .ui-dialog-panel,
+    .ui-dialog[data-placement="right"] .ui-dialog-panel {
+        height: 100%;
+        max-height: none;
+    }
+
+    .ui-dialog[data-placement="left"] .ui-dialog-panel[data-size="sm"],
+    .ui-dialog[data-placement="right"] .ui-dialog-panel[data-size="sm"] { max-width: 20rem; }
+    .ui-dialog[data-placement="left"] .ui-dialog-panel[data-size="md"],
+    .ui-dialog[data-placement="right"] .ui-dialog-panel[data-size="md"] { max-width: 28rem; }
+    .ui-dialog[data-placement="left"] .ui-dialog-panel[data-size="lg"],
+    .ui-dialog[data-placement="right"] .ui-dialog-panel[data-size="lg"] { max-width: 40rem; }
+
+    /* A dialog with a sidebar (slot `nav`): the sections at the left, full height; the header, the body and the
+       footer in the column at the right. The height is fixed, so a change of section does not move the dialog. */
+    .ui-dialog-panel[data-nav] {
+        /* app.css makes the panel a flex column (unlayered, so it wins without !important). */
+        display: grid !important;
+        grid-template-columns: 14.5rem minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        height: min(42rem, calc(100dvh - 2rem));
+    }
+
+    .ui-dialog-panel[data-nav] > :not(.ui-dialog-nav) {
+        grid-column: 2;
+    }
+
+    /* Out to the top, left and bottom edge of the panel (its padding: 1rem, the side pad, 1.5rem). */
+    .ui-dialog-nav {
+        display: flex;
+        grid-column: 1;
+        grid-row: 1 / -1;
+        flex-direction: column;
+        gap: 0.125rem;
+        min-height: 0;
+        margin: -1rem var(--surface-pad-x, 1.5rem) -1.5rem calc(-1 * var(--surface-pad-x, 1.5rem));
+        border-right: 1px solid var(--coollabs-divider);
+        padding: 0.75rem;
+        overflow-y: auto;
+    }
+
+    .ui-dialog-nav-title {
+        margin-bottom: 0.5rem;
+        padding: 0.375rem 0.625rem 0.5rem;
+        color: var(--card-fg);
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+    }
+
+    .ui-dialog-nav-title small {
+        display: block;
+        margin-top: 0.1875rem;
+        color: var(--card-fg-faint);
+        font-size: 12.5px;
+        font-weight: 400;
+        line-height: 1.4;
+    }
+
+    /* The items are the items of the main sidebar (menu-item, menu-item-active). */
+    .ui-dialog-nav-item {
+        flex: none;
+    }
+
+    @media (max-width: 720px) {
+        .ui-dialog-panel[data-nav] {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: auto auto minmax(0, 1fr) auto;
+            height: calc(100dvh - 1rem);
+        }
+
+        .ui-dialog-panel[data-nav] > :not(.ui-dialog-nav) {
+            grid-column: 1;
+        }
+
+        .ui-dialog-nav {
+            grid-row: 1;
+            flex-direction: row;
+            margin: -1rem calc(-1 * var(--surface-pad-x, 1.5rem)) 0.75rem;
+            border-right: 0;
+            border-bottom: 1px solid var(--coollabs-divider);
+            overflow-x: auto;
+        }
+
+        .ui-dialog-nav-title {
+            display: none;
+        }
+
+        .ui-dialog-nav-item {
+            width: auto;
+        }
+    }
+
+    .ui-dialog-header {
+        flex-shrink: 0;
+        flex-wrap: nowrap !important;
+    }
+
+    /* A long word (a path, a URL) wraps instead of running past the edge. */
+    .ui-dialog-title {
+        overflow-wrap: anywhere;
+    }
+
+    .ui-dialog-description {
+        margin-top: 0.125rem;
+        font-size: 0.75rem;
+        line-height: 1rem;
+        color: var(--card-fg-faint);
+        overflow-wrap: anywhere;
+    }
+
+    /* Header buttons left of ×: on phones they move under the title. */
+    .ui-dialog-header:has(.ui-dialog-actions-header) {
+        flex-wrap: wrap !important;
+    }
+
+    .ui-dialog-actions-header {
+        order: 3;
+        display: flex;
+        width: 100%;
+        flex-shrink: 0;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    @media (min-width: 640px) {
+        .ui-dialog-header:has(.ui-dialog-actions-header) {
+            flex-wrap: nowrap !important;
+        }
+
+        .ui-dialog-actions-header {
+            order: 0;
+            width: auto;
+        }
+    }
+
+    .ui-dialog-close {
+        display: flex;
+        width: 1.75rem;
+        height: 1.75rem;
+        flex-shrink: 0;
+        cursor: pointer;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--ui-radius-sm, 0.375rem);
+        color: var(--card-fg-faint);
+        outline: 0;
+        transition: color 150ms ease, background-color 150ms ease;
+    }
+
+    .ui-dialog-close:hover {
+        background: var(--coollabs-fill);
+        color: var(--card-fg);
+    }
+
+    .ui-dialog-close:focus-visible {
+        box-shadow: var(--ui-focus-ring, 0 0 0 1px var(--color-accent));
+    }
+
+    @media (max-width: 639px) {
+        .ui-dialog-header:has(.ui-dialog-actions-header) .ui-dialog-close {
+            order: 2;
+        }
+    }
+
+    /* Danger tile left of the title (confirm dialogs). */
+    .ui-dialog-media {
+        display: grid;
+        width: 2rem;
+        height: 2rem;
+        flex-shrink: 0;
+        place-items: center;
+        border-radius: var(--ui-radius, 0.5rem);
+    }
+
+    .ui-dialog-media[data-tone="danger"] {
+        background: color-mix(in srgb, var(--color-error) 12%, transparent);
+        color: var(--color-error);
+    }
+
+    /* The scroll area spans the panel, so focus rings at the sides are not clipped. */
+    .ui-dialog-body {
+        min-height: 0;
+        flex: 1 1 auto;
+        margin-inline: calc(-1 * var(--surface-pad-x, 1.25rem));
+        padding-inline: var(--surface-pad-x, 1.25rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .ui-dialog-body.is-flush {
+        padding: 0 !important;
+        overflow: hidden;
+    }
+
+    /* Footer under the body: buttons right-aligned, primary action last, a faint divider
+       across the panel above them. */
+    .ui-dialog-footer {
+        display: flex;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin: 1rem calc(-1 * var(--surface-pad-x, 1.25rem)) 0;
+        border-top: 1px solid var(--coollabs-divider);
+        padding: 1rem var(--surface-pad-x, 1.25rem) 0;
+    }
+
+    /* A button row inside the body (a step of a multi-step dialog). */
+    .ui-dialog-actions {
+        margin-top: 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        border-top: 1px solid var(--coollabs-divider);
+        padding-top: 1rem;
+    }
+
+    /* ---------------------------------------------------------------- Confirm */
+
+    .ui-confirm-list {
+        margin-bottom: 1rem;
+        display: grid;
+        gap: 0.5rem;
+    }
+
+    .ui-confirm-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        font-size: 12px;
+        line-height: 1.25rem;
+        color: var(--color-error);
+    }
+
+    .ui-confirm-label {
+        margin-bottom: 0.375rem;
+        display: block;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--card-fg-dim);
+    }
+
+    .ui-confirm-hint {
+        margin-bottom: 0.5rem;
+        font-size: 12px;
+        line-height: 1.25rem;
+        color: var(--card-fg-faint);
+    }
+
+    /* ---------------------------------------------------------------- Popover and menu
+       A floating panel at the trigger, fixed so it escapes scrolling cards. Opaque: the global
+       recessed fill. */
+
+    .ui-floating {
+        position: fixed;
+        z-index: 90;
+        display: flex;
+        flex-direction: column;
+        min-width: 13rem;
+        max-width: min(24rem, calc(100vw - 1.5rem));
+        border: 1px solid var(--coollabs-line);
+        border-radius: 10px;
+        background: var(--ui-panel-bg);
+        box-shadow: var(--shadow-dropdown);
+        transform-origin: top;
+        outline: none;
+    }
+
+    .ui-floating[data-up] {
+        transform-origin: bottom;
+    }
+
+    .ui-floating[data-padding] {
+        padding: 0.25rem;
+    }
+
+    .ui-menu-panel {
+        gap: 1px;
+        width: max-content;
+        max-height: min(20rem, calc(100dvh - 2rem));
+        overflow-x: hidden;
+        overflow-y: auto;
+        padding: 0.25rem;
+    }
+
+    .ui-menu-item {
+        display: flex;
+        width: 100%;
+        min-height: 2rem;
+        align-items: center;
+        gap: 0.5rem;
+        border-radius: 6px;
+        padding: 0.375rem 0.5rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        color: #000000;
+        text-align: left;
+        white-space: nowrap;
+        cursor: pointer;
+        outline: none;
+    }
+
+    .dark .ui-menu-item {
+        color: var(--color-fg);
+    }
+
+    .ui-menu-item:hover,
+    .ui-menu-item:focus-visible {
+        background: var(--coollabs-fill);
+        text-decoration: none;
+    }
+
+    .ui-menu-item:focus-visible {
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-coollabs) 40%, transparent);
+    }
+
+    .ui-menu-item > svg:first-child,
+    .ui-menu-icon {
+        width: 1rem;
+        height: 1rem;
+        flex-shrink: 0;
+        color: var(--card-fg-faint, #737373);
+    }
+
+    .ui-menu-item[data-danger],
+    .dark .ui-menu-item[data-danger],
+    .ui-menu-item[data-danger] > svg:first-child,
+    .row-actions-danger .ui-menu-item,
+    .dark .row-actions-danger .ui-menu-item {
+        color: var(--color-error);
+    }
+
+    .ui-menu-item:is(:disabled, [aria-disabled="true"]) {
+        cursor: not-allowed;
+        opacity: 0.4;
+    }
+
+    .ui-menu-item:is(:disabled, [aria-disabled="true"]):hover {
+        background: transparent;
+    }
+
+    .ui-menu-label {
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ui-menu-shortcut {
+        margin-left: auto;
+        padding-left: 1rem;
+        font-size: 11px;
+        color: var(--card-fg-faint, #737373);
+    }
+
+    .ui-menu-check {
+        margin-left: auto;
+        width: 0.875rem;
+        height: 0.875rem;
+        flex-shrink: 0;
+    }
+
+    .ui-menu-heading {
+        padding: 0.375rem 0.5rem 0.125rem;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--card-fg-faint, #737373);
+    }
+
+    .ui-menu-separator {
+        margin: 0.25rem 0;
+        border-top: 1px solid var(--coollabs-line);
+    }
+
+    /* ---------------------------------------------------------------- Tabs
+       Fill tabs (default): the chosen tab has the coollabs tint and ring, others a hover fill.
+       Underline: a 2px accent line under the chosen tab, for a header row. */
+
+    .ui-tabs {
+        display: flex;
+        min-width: 0;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+    }
+
+    .ui-tabs[data-bordered] {
+        border-bottom: 1px solid var(--coollabs-line);
+        padding-bottom: 0.5rem;
+    }
+
+    .ui-tabs[data-variant="underline"] {
+        gap: 0;
+        border-bottom: 1px solid var(--coollabs-line);
+        padding-bottom: 0;
+    }
+
+    .ui-tab {
+        display: inline-flex;
+        height: 2rem;
+        flex-shrink: 0;
+        cursor: pointer;
+        align-items: center;
+        gap: 0.375rem;
+        border-radius: var(--ui-radius-sm, 0.375rem);
+        padding: 0 0.75rem;
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+        outline: none;
+        transition: color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+        @apply text-neutral-500 hover:bg-black/5 hover:text-neutral-900 dark:text-fg-dim dark:hover:bg-white/[0.03] dark:hover:text-fg;
+    }
+
+    .ui-tab:hover {
+        text-decoration: none;
+    }
+
+    .ui-tab:focus-visible {
+        box-shadow: var(--ui-focus-ring, 0 0 0 2px var(--color-coollabs));
+    }
+
+    .ui-tab:is([aria-current="page"], [aria-selected="true"], [data-active]) {
+        @apply bg-coollabs/10 text-coollabs ring-1 ring-coollabs/25 hover:bg-coollabs/10 hover:text-coollabs dark:bg-brand/15 dark:text-brand-light dark:ring-brand-light/25 dark:hover:bg-brand/15 dark:hover:text-brand-light;
+    }
+
+    .ui-tab:disabled,
+    .ui-tab[aria-disabled="true"] {
+        cursor: not-allowed;
+        opacity: 0.45;
+    }
+
+    .ui-tabs[data-variant="underline"] .ui-tab {
+        position: relative;
+        height: 2.5rem;
+        border-radius: 0;
+        padding: 0 0.75rem;
+    }
+
+    .ui-tabs[data-variant="underline"] .ui-tab:is([aria-current="page"], [aria-selected="true"], [data-active]) {
+        @apply bg-transparent text-black ring-0 hover:bg-transparent hover:text-black dark:bg-transparent dark:text-fg dark:hover:bg-transparent dark:hover:text-fg;
+    }
+
+    .ui-tabs[data-variant="underline"] .ui-tab:is([aria-current="page"], [aria-selected="true"], [data-active])::after {
+        content: "";
+        position: absolute;
+        right: 0.5rem;
+        bottom: -1px;
+        left: 0.5rem;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--color-coollabs);
+    }
+
+    .ui-tab-count {
+        min-width: 1.25rem;
+        border-radius: 999px;
+        padding: 0 0.375rem;
+        font-size: 11px;
+        line-height: 1.125rem;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        background: var(--coollabs-fill);
+        color: inherit;
+    }
+
+    .ui-tab-dot {
+        width: 0.375rem;
+        height: 0.375rem;
+        border-radius: 999px;
+        background: var(--color-error);
+    }
+
+    /* ---------------------------------------------------------------- Disclosure
+       look="inline": a quiet text toggle with a chevron, body in an outlined box.
+       look="card": an outlined card; the header row is the toggle. */
+
+    .ui-disclosure {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .ui-disclosure-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        border-radius: var(--ui-radius-sm, 0.375rem);
+        text-align: left;
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        outline: none;
+    }
+
+    .ui-disclosure-toggle:hover .ui-disclosure-title {
+        text-decoration: underline;
+    }
+
+    .ui-disclosure-toggle:focus-visible {
+        box-shadow: var(--ui-focus-ring, 0 0 0 2px var(--color-coollabs));
+    }
+
+    .ui-disclosure-chevron {
+        width: 1rem;
+        height: 1rem;
+        flex-shrink: 0;
+        transition: transform 180ms ease;
+    }
+
+    .ui-disclosure[data-open] > .ui-disclosure-head .ui-disclosure-chevron,
+    .ui-disclosure[data-open] > .ui-disclosure-toggle .ui-disclosure-chevron {
+        transform: rotate(90deg);
+    }
+
+    .ui-disclosure-count {
+        font-weight: 400;
+        color: var(--card-fg-faint, #737373);
+    }
+
+    .ui-disclosure-body {
+        border: 1px solid var(--coollabs-line);
+        border-radius: var(--ui-radius, 0.5rem);
+        padding: 1rem;
+    }
+
+    .ui-disclosure[data-look="card"] {
+        gap: 0;
+        border: 1px solid var(--tile-line, rgb(0 0 0 / 9%));
+        border-radius: 10px;
+        background: var(--tile-fill, transparent);
+    }
+
+    .ui-disclosure[data-look="card"] > .ui-disclosure-head {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.625rem 0.75rem;
+    }
+
+    .ui-disclosure[data-look="card"] .ui-disclosure-toggle {
+        min-width: 0;
+        flex: 1 1 auto;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .ui-disclosure[data-look="card"] .ui-disclosure-toggle:hover .ui-disclosure-title {
+        text-decoration: none;
+    }
+
+    .ui-disclosure[data-look="card"] .ui-disclosure-description {
+        display: block;
+        font-size: 11px;
+        font-weight: 400;
+        line-height: 1rem;
+        color: var(--card-fg-faint, #737373);
+    }
+
+    .ui-disclosure-meta {
+        margin-left: auto;
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--card-fg-faint, #737373);
+    }
+
+    .ui-disclosure[data-look="card"] > .ui-disclosure-body {
+        border-width: 1px 0 0;
+        border-radius: 0;
+        padding: 0.75rem;
+    }
+
+    /* ---------------------------------------------------------------- Pager */
+
+    .ui-pager {
+        display: flex;
+        min-height: 2.75rem;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0 1rem;
+        font-size: 11px;
+        @apply border-t border-neutral-200 text-neutral-500 dark:border-white/[0.08] dark:text-fg-faint;
+    }
+
+    .ui-pager[hidden] {
+        display: none;
+    }
+
+    .ui-pager-summary {
+        display: inline-flex;
+        height: 1.75rem;
+        align-items: center;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .ui-pager-button {
+        display: flex;
+        width: 1.75rem;
+        height: 1.75rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--ui-radius-sm, 0.375rem);
+        transition: color 150ms ease, background-color 150ms ease;
+        @apply border border-neutral-200 text-neutral-500 hover:bg-neutral-100 hover:text-black disabled:pointer-events-none disabled:opacity-35 dark:border-white/[0.08] dark:text-fg-dim dark:hover:bg-white/[0.03] dark:hover:text-fg;
+    }
+
+    .ui-pager-size {
+        display: flex;
+        height: 1.75rem;
+        align-items: center;
+        gap: 0.375rem;
+        margin-bottom: 0 !important;
+        font-size: 11px;
+        @apply text-neutral-500 dark:text-fg-dim;
+    }
+
+    .ui-pager-size-trigger {
+        display: flex;
+        height: 1.75rem !important;
+        align-items: center;
+        gap: 0.25rem;
+        white-space: nowrap;
+        border-radius: var(--ui-radius-sm, 0.375rem);
+        padding: 0 0.375rem 0 0.5rem;
+        font-size: 11px !important;
+        line-height: 1 !important;
+        font-variant-numeric: tabular-nums;
+        transition: color 150ms ease, background-color 150ms ease;
+        @apply border border-neutral-200 text-neutral-500 hover:bg-neutral-100 hover:text-black disabled:pointer-events-none disabled:opacity-35 dark:border-white/[0.08] dark:text-fg-dim dark:hover:bg-white/[0.03] dark:hover:text-fg;
+    }
+
+    .ui-pager-size-input {
+        @apply mb-0! h-7! w-14! rounded-md! border-neutral-200! bg-transparent! px-1.5! py-0! text-[11px]! tabular-nums shadow-none! focus:border-neutral-300! focus:ring-0! dark:border-white/[0.08]! dark:text-fg-dim!;
+    }
+
+    /* ---------------------------------------------------------------- Section
+       <x-ui.section> is the settings-section island (.application-settings-section in app.css).
+       Only the parts the old markup did not have are here. */
+
+    .ui-section-media {
+        flex-shrink: 0;
+    }
+
+    /* ---------------------------------------------------------------- Card
+       <x-ui.card>: a collection tile (.card-tile in app.css): avatar, name, two-line description,
+       meta; actions show on hover or keyboard focus. */
+
+    .ui-card {
+        position: relative;
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        padding: 0.75rem;
+        color: inherit;
+    }
+
+    .ui-card:hover {
+        text-decoration: none;
+    }
+
+    .ui-card[data-dim] > :not(.ui-card-actions) {
+        opacity: 0.6;
+        transition: opacity 150ms ease;
+    }
+
+    .ui-card[data-dim]:is(:hover, :focus-within) > * {
+        opacity: 1;
+    }
+
+    .ui-card-top {
+        display: flex;
+        min-width: 0;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .ui-card-avatar {
+        display: flex;
+        width: 2rem;
+        height: 2rem;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border-radius: var(--ui-radius, 0.5rem);
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        @apply border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-fg-dim;
+    }
+
+    .ui-card-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        line-height: 1rem !important;
+        @apply text-black dark:text-fg;
+    }
+
+    .ui-card-description {
+        margin-top: 0.25rem;
+        display: -webkit-box;
+        min-height: 2rem;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        font-size: 11px;
+        line-height: 1rem;
+        @apply text-neutral-500 dark:text-fg-faint;
+    }
+
+    .ui-card-footer {
+        margin-top: auto;
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding-top: 1.25rem;
+    }
+
+    .ui-card-meta {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 11px;
+        @apply text-neutral-500 dark:text-fg-faint;
+    }
+
+    .ui-card-actions {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        opacity: 0;
+        transition: opacity 150ms ease;
+    }
+
+    .ui-card:is(:hover, :focus-within) .ui-card-actions {
+        opacity: 1;
+    }
+
+    @media (hover: none) {
+        .ui-card-actions {
+            opacity: 1;
+        }
+    }
+
+    /* The whole card is a link: the link covers the card, actions sit over it. */
+    .ui-card-link {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        outline: none;
+    }
+
+    .ui-card-link:focus-visible {
+        box-shadow: var(--ui-focus-ring, 0 0 0 2px var(--color-coollabs));
+    }
+
+    .ui-card[data-compact] {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.625rem;
+        padding: 0.5rem 0.625rem;
+    }
+
+    .ui-card[data-compact] .ui-card-footer {
+        margin-top: 0;
+        margin-left: auto;
+        padding-top: 0;
+    }
+
+    /* ---------------------------------------------------------------- Rows
+       <x-ui.rows>: key/value rows (a label column and a value) or list rows (a title, a muted line,
+       actions at the right), split by hairlines. */
+
+    .ui-rows {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+    }
+
+    .ui-row {
+        display: flex;
+        min-height: 2.5rem;
+        min-width: 0;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.5rem 0;
+        font-size: 13px;
+    }
+
+    .ui-rows[data-padded] .ui-row {
+        padding-inline: 0.75rem;
+    }
+
+    .ui-row + .ui-row,
+    .ui-rows > li + li > .ui-row {
+        border-top: 1px solid var(--coollabs-line);
+    }
+
+    .ui-row-label {
+        width: var(--ui-rows-label, 11rem);
+        flex-shrink: 0;
+        margin: 0;
+        font-size: 12px;
+        @apply text-neutral-500 dark:text-fg-dim;
+    }
+
+    .ui-row-value {
+        min-width: 0;
+        flex: 1 1 auto;
+        margin: 0;
+        overflow-wrap: anywhere;
+        @apply text-black dark:text-fg;
+    }
+
+    .ui-row-value[data-mono] {
+        font-family: var(--font-mono, ui-monospace, monospace);
+        font-size: 12px;
+    }
+
+    .ui-row-main {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .ui-row-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 500;
+        @apply text-black dark:text-fg;
+    }
+
+    .ui-row-description {
+        font-size: 11px;
+        line-height: 1rem;
+        @apply text-neutral-500 dark:text-fg-faint;
+    }
+
+    .ui-row-actions {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    a.ui-row:hover {
+        text-decoration: none;
+    }
+
+    a.ui-row:hover .ui-row-title {
+        text-decoration: underline;
+    }
+
+    @media (max-width: 639px) {
+        .ui-rows[data-variant="kv"] .ui-row {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.125rem;
+        }
+    }
+}
+
+/* Every dropdown panel sets its own text: it does not take the weight, size or case of the place it opens in (a
+   section header is medium weight, so a menu in it looked bigger than the same list elsewhere). In the components
+   layer, so a utility class on a panel still wins. */
+@layer components {
+    :is(.ui-floating, .listbox-panel, .ui-popup) {
+        font-size: 0.875rem;
+        font-weight: 400;
+        line-height: 1.25rem;
+        letter-spacing: normal;
+        text-transform: none;
+        text-align: left;
+    }
+}
+
+/* ---------------------------------------------------------------- Dropdown panels (menus, selects, filters, popups)
+   Light mode: the content background; the radius and the shadow set the panel apart. Dark mode: the recessed fill. */
+:root {
+    --ui-panel-bg: var(--content-bg, var(--island-bg, #fff));
+    --ui-scroll-hint-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='m3 4.5 3 3 3-3' stroke='%23737373' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.dark {
+    --ui-panel-bg: var(--coollabs-recessed);
+    --ui-scroll-hint-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='m3 4.5 3 3 3-3' stroke='%23a3a3a3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Checkbox of a multi-select option (x-ui.option-check), always at the right end of the row. One-choice lists
+   use a check mark at the right end instead. Checked by the option's aria-selected / aria-checked. */
+.ui-option-check {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    margin-left: auto;
+    border: 1px solid rgb(212 212 212);
+    border-radius: 5px;
+    background-color: #fff;
+    color: var(--color-accent-foreground, #fff);
+    transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+.dark .ui-option-check {
+    border-color: rgb(255 255 255 / 0.14);
+    background-color: rgb(255 255 255 / 0.0225);
+}
+.ui-option-check svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    opacity: 0;
+}
+:is([aria-selected="true"], [aria-checked="true"]) > .ui-option-check {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+}
+:is([aria-selected="true"], [aria-checked="true"]) > .ui-option-check svg {
+    opacity: 1;
+}
+
+/* "More items" hint on every dropdown list that scrolls: the list fades out at the edge where more items are, and
+   a chevron points down while items are below. Each hint shows only while there is more to scroll that way
+   (a scroll-driven animation; a list that does not scroll shows none). Without scroll-driven animations
+   (Firefox) a soft shadow at that edge does the same job. */
+:is(.ui-menu-panel, .listbox-panel, .searchable-listbox-options, .ui-scroll-hint) {
+    scroll-timeline: --ui-list block;
+}
+:is(.ui-menu-panel, .listbox-panel, .searchable-listbox-options, .ui-scroll-hint)::before,
+:is(.ui-menu-panel, .listbox-panel, .searchable-listbox-options, .ui-scroll-hint)::after {
+    content: "";
+    position: sticky;
+    z-index: 2;
+    display: block;
+    flex: none;
+    height: 2rem;
+    pointer-events: none;
+    opacity: 0;
+}
+:is(.ui-menu-panel, .listbox-panel, .searchable-listbox-options, .ui-scroll-hint)::before {
+    /* Past the list padding, so no item shows between the hint and the edge. */
+    top: -0.25rem;
+    margin-bottom: -2rem;
+    background: linear-gradient(var(--ui-panel-bg) 20%, transparent);
+}
+:is(.ui-menu-panel, .listbox-panel, .searchable-listbox-options, .ui-scroll-hint)::after {
+    bottom: -0.25rem;
+    margin-top: -2rem;
+    background:
+        var(--ui-scroll-hint-chevron) center bottom 0.125rem / 0.875rem no-repeat,
+        linear-gradient(transparent, var(--ui-panel-bg) 65%);
+}
+/* A panel whose list scrolls inside it (x-table.filter: the list, then a footer) has the hint on that list only. */
+:is(.ui-menu-panel, .listbox-panel):has(.ui-scroll-hint, .searchable-listbox-options)::before,
+:is(.ui-menu-panel, .listbox-panel):has(.ui-scroll-hint, .searchable-listbox-options)::after {
+    content: none;
+}
+@supports (animation-timeline: scroll()) {
+    :is(.ui-menu-panel, .listbox-panel, .searchable-listbox-options, .ui-scroll-hint)::before {
+        animation: ui-scroll-hint-in linear both;
+        animation-timeline: --ui-list;
+        animation-range: 0 1.5rem;
+    }
+    :is(.ui-menu-panel, .listbox-panel, .searchable-listbox-options, .ui-scroll-hint)::after {
+        animation: ui-scroll-hint-out linear both;
+        animation-timeline: --ui-list;
+        animation-range: calc(100% - 1.5rem) 100%;
+    }
+}
+@supports not (animation-timeline: scroll()) {
+    :is(.ui-menu-panel, .listbox-panel, .searchable-listbox-options, .ui-scroll-hint) {
+        background:
+            linear-gradient(var(--ui-panel-bg) 30%, transparent) top / 100% 1.5rem no-repeat local,
+            linear-gradient(transparent, var(--ui-panel-bg) 70%) bottom / 100% 1.5rem no-repeat local,
+            radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / 0.14), transparent) top / 100% 0.625rem no-repeat scroll,
+            radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 0.14), transparent) bottom / 100% 0.625rem no-repeat scroll,
+            var(--ui-panel-bg);
+    }
+}
+@keyframes ui-scroll-hint-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes ui-scroll-hint-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}

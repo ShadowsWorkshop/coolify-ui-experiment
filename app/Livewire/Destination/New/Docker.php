@@ -29,6 +29,10 @@ class Docker extends Component
     #[Validate(['required', 'string'])]
     public string $serverId;
 
+    /** Opened from the page of one server: the destination is created there, so there is no server choice. */
+    #[Locked]
+    public bool $fixedServer = false;
+
     public function mount(?string $server_id = null): void
     {
         $this->network = new_public_id();
@@ -42,6 +46,7 @@ class Docker extends Component
             }
 
             $this->serverId = (string) $this->selectedServer->id;
+            $this->fixedServer = true;
         } else {
             $foundServer = $this->servers->first();
             if (! $foundServer) {
@@ -55,6 +60,11 @@ class Docker extends Component
 
     public function updatedServerId(): void
     {
+        if ($this->fixedServer) {
+            $this->serverId = (string) $this->selectedServer->id;
+
+            return;
+        }
         $this->selectedServer = $this->servers->find($this->serverId);
         if (! $this->selectedServer) {
             throw new \Exception('Server not found.');

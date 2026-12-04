@@ -33,8 +33,8 @@ class CreateIntegrationToken
             'provider' => ['required', 'in:'.implode(',', array_keys(IntegrationToken::PROVIDER_NAMES))],
             'name' => ['required', 'string', 'max:255'],
             'token' => ['required', 'string'],
-            'capabilities' => ['required', 'array', 'min:1', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (is_array($value) && in_array('tunnel', $value, true) && ! in_array('dns', $value, true)) {
+            'capabilities' => ['required', 'array', 'min:1', function (string $attribute, mixed $value, \Closure $fail) use ($provider): void {
+                if ($provider === 'cloudflare' && is_array($value) && in_array('tunnel', $value, true) && ! in_array('dns', $value, true)) {
                     $fail('Cloudflare Tunnel also needs the DNS capability.');
                 }
             }],
@@ -82,6 +82,9 @@ class CreateIntegrationToken
 
         if (! $this->validator->validate($provider, $token, $capabilities, $metadata)) {
             throw new RuntimeException($this->validator->errorMessage($provider));
+        }
+        if ($provider === 'cloudflare_tunnel') {
+            $metadata = IntegrationToken::cloudflareTunnelDetails($token);
         }
 
         return DB::transaction(function () use ($teamId, $provider, $name, $token, $capabilities, $metadata): IntegrationToken {

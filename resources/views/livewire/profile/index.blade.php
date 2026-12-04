@@ -11,14 +11,8 @@
 
         <form wire:submit="submit">
             <x-unsaved-bar action="submit" />
-            <section class="application-settings-section">
-                <div class="application-settings-section-header">
-                    <div>
-                        <h2>Profile details</h2>
-                        <p>Your avatar, display name, and verified sign-in address.</p>
-                    </div>
-                </div>
-                <div class="application-settings-section-body grid gap-4 sm:grid-cols-2">
+            <x-ui.section title="Profile details" description="Your avatar, display name, and verified sign-in address.">
+                <div class="grid gap-4 sm:grid-cols-2">
                     <div class="sm:col-span-2" x-data="{
                         preview: null,
                         processing: false,
@@ -93,7 +87,7 @@
                     }">
                         <div class="mb-2 text-sm font-medium leading-4">Avatar</div>
                         <div class="flex items-center gap-4">
-                            <div class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-neutral-200 text-2xl font-semibold text-neutral-700 dark:bg-white/[0.1] dark:text-fg">
+                            <div class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-neutral-200 text-2xl font-semibold text-neutral-700 dark:bg-white/[0.05] dark:text-fg">
                                 <img x-cloak x-show="preview" :src="preview" alt="Profile picture preview"
                                     class="h-full w-full object-cover">
                                 @if (auth()->user()->avatar_path)
@@ -135,7 +129,7 @@
                         </x-forms.button>
                     </div>
                 </div>
-             </section>
+            </x-ui.section>
          </form>
 
          @if ($uses_sso)
@@ -145,33 +139,13 @@
          @endif
 
          @if (! $uses_sso)
-         <template x-teleport="body">
-            <div x-show="emailModalOpen" x-cloak
-                class="fixed inset-0 z-99 flex h-screen w-screen items-center justify-center p-4">
-                <div class="absolute inset-0 h-full w-full bg-black/55 backdrop-blur-[3px]"></div>
-                <div x-show="emailModalOpen" x-trap.inert.noscroll="emailModalOpen"
-                    class="application-settings-form application-settings-section relative w-full max-w-xl overflow-hidden"
-                    style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-modal)">
-                    <header>
-                        <div>
-                            <h3>{{ $show_verification ? 'Verify new email' : 'Change email' }}</h3>
-                            <p class="mt-1 text-xs text-neutral-500 dark:text-fg-dim">
-                                @if ($show_verification)
-                                    Code sent to {{ $new_email ?: auth()->user()->pending_email }}.
-                                @else
-                                    A six-digit verification code will be sent to the new address.
-                                @endif
-                            </p>
-                        </div>
-                        <button type="button"
-                            @click="@if ($show_verification) $wire.cancelEmailChange().then(() => emailModalOpen = false) @else emailModalOpen = false @endif"
-                            class="icon-button shrink-0" aria-label="Close">
-                            <x-reicon name="x" class="size-4" />
-                        </button>
-                    </header>
-
+         {{-- Closing during verification cancels the pending change. --}}
+         <x-ui.dialog.panel show="emailModalOpen" :close-on-backdrop="false"
+             :close="$show_verification ? '$wire.cancelEmailChange().then(() => emailModalOpen = false)' : 'emailModalOpen = false'"
+             :title="$show_verification ? 'Verify new email' : 'Change email'"
+             :description="$show_verification ? 'Code sent to '.($new_email ?: auth()->user()->pending_email).'.' : 'A six-digit verification code will be sent to the new address.'">
                     @if ($show_verification)
-                        <form wire:submit="verifyEmailChange" class="application-settings-section-body space-y-4">
+                        <form wire:submit="verifyEmailChange" class="space-y-4">
                             <x-forms.input id="email_verification_code" label="Verification code" required
                                 inputmode="numeric" maxlength="6" />
                             <p class="text-xs text-neutral-500 dark:text-fg-dim">
@@ -184,7 +158,7 @@
                             </div>
                         </form>
                     @else
-                        <form wire:submit="requestEmailChange" class="application-settings-section-body space-y-4">
+                        <form wire:submit="requestEmailChange" class="space-y-4">
                             <x-forms.input id="new_email" label="New email address" required type="email"
                                 x-ref="newEmailInput" />
                             <div class="flex justify-end">
@@ -192,36 +166,26 @@
                             </div>
                         </form>
                     @endif
-                </div>
-            </div>
-         </template>
+         </x-ui.dialog.panel>
          @endif
 
         <form wire:submit="resetPassword">
-            <section class="application-settings-section">
-                <div class="application-settings-section-header">
-                    <div>
-                        <h2>Password</h2>
-                        <p>Changing your password signs out every active session.</p>
-                    </div>
+            <x-ui.section title="Password" description="Changing your password signs out every active session.">
+                <x-slot:actions>
                     <x-forms.button type="submit">Change password</x-forms.button>
-                </div>
-                <div class="application-settings-section-body grid gap-4 sm:grid-cols-2">
+                </x-slot:actions>
+                <div class="grid gap-4 sm:grid-cols-2">
                     <x-forms.input class="sm:col-span-2" id="current_password" label="Current password"
                         required type="password" :copyable="false" />
                     <x-forms.input id="new_password" label="New password" required type="password" :copyable="false" />
                     <x-forms.input id="new_password_confirmation" label="Confirm new password" required
                         type="password" :copyable="false" />
                 </div>
-            </section>
+            </x-ui.section>
         </form>
 
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Two-factor authentication</h2>
-                    <p>Add a time-based one-time password to protect your account.</p>
-                </div>
+        <x-ui.section title="Two-factor authentication" description="Add a time-based one-time password to protect your account.">
+            <x-slot:actions>
                 @if (request()->user()->two_factor_confirmed_at)
                     <x-status-badge status="Enabled" type="success" />
                 @elseif (session('status') !== 'two-factor-authentication-enabled')
@@ -230,8 +194,7 @@
                         <x-forms.button type="submit">Configure 2FA</x-forms.button>
                     </form>
                 @endif
-            </div>
-            <div class="application-settings-section-body">
+            </x-slot:actions>
                 @if (session('status') === 'two-factor-authentication-enabled')
                     <div class="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
                         <div
@@ -280,12 +243,7 @@
                         </div>
                         @if (session('status') === 'two-factor-authentication-confirmed'
                                 || session('status') === 'recovery-codes-generated')
-                            <div
-                                class="grid gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4 font-mono text-xs text-neutral-700 sm:grid-cols-2 dark:border-white/[0.07] dark:bg-white/[0.05] dark:text-fg-dim">
-                                @foreach (request()->user()->recoveryCodes() as $code)
-                                    <div>{{ $code }}</div>
-                                @endforeach
-                            </div>
+                            <x-ui.code.block title="Recovery codes" :code="implode(PHP_EOL, request()->user()->recoveryCodes())" />
                         @endif
                     </div>
                 @else
@@ -293,19 +251,11 @@
                         description="Configure an authenticator app to add another sign-in check."
                         icon-name="keys" />
                 @endif
-            </div>
-        </section>
+        </x-ui.section>
 
         <livewire:profile.passkeys />
 
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Danger zone</h2>
-                    <p>Destructive actions for your account cannot be undone.</p>
-                </div>
-            </div>
-            <div class="application-settings-section-body">
+        <x-ui.section title="Danger zone" description="Destructive actions for your account cannot be undone.">
                 <x-danger-zone title="Delete account">
                     @if ($accountDeletionBlockers === [])
                         <p>
@@ -340,8 +290,7 @@
                         @endif
                     </x-slot:action>
                 </x-danger-zone>
-            </div>
-        </section>
+        </x-ui.section>
 
         @if (session()->has('errors'))
             <x-callout type="danger" title="Profile update failed">

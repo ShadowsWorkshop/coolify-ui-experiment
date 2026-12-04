@@ -145,10 +145,11 @@ it('shows the stored docker version in remote server details', function () {
     $this->server->rememberComposeVersion('2.29.7');
 
     Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
-        ->assertSee('Docker version')
-        ->assertSee('27.5.1')
-        ->assertSee('Compose version')
-        ->assertSee('2.29.7');
+        ->assertSee('data-server-info="docker"', false)
+        ->assertSee('Engine: 27.5.1 | Compose: 2.29.7')
+        ->assertSee('data-server-info="server-id"', false)
+        ->assertSee($this->server->uuid)
+        ->assertDontSee('data-server-info="hostname"', false);
 });
 
 it('calls gatherServerMetadata during ValidateAndInstall when docker version is valid', function () {
@@ -232,4 +233,61 @@ it('returns null detected GPUs when GPUs were never checked', function () {
     $this->server->update(['server_metadata' => ['os' => 'Ubuntu 24.04 LTS']]);
 
     expect($this->server->fresh()->detectedGpus())->toBeNull();
+});
+
+it('gathers the hostname, disk, filesystem, swap, virtualization and a pending kernel', function () {
+    $this->server->settings->update(['is_reachable' => true, 'is_usable' => true]);
+
+    Process::fake([
+        '*' => Process::result(output: implode("\n", [
+            '---PRETTY_NAME---', 'Debian GNU/Linux 12 (bookworm)',
+            '---KERNEL---', '6.1.0-17-arm64',
+            '---CPUS---', '4',
+            '---HOSTNAME---', 'web-1',
+            '---FILESYSTEM---', 'ext4',
+            '---SWAP---', '2147483648 536870912',
+            '---VIRTUALIZATION---', 'kvm',
+            '---DISK---', '42949672960 10737418240',
+            '---KERNEL_INSTALLED---', '6.1.0-21-arm64',
+            '---KERNEL_PACKAGE---', '',
+        ]), exitCode: 0),
+    ]);
+
+    $metadata = $this->server->gatherServerMetadata();
+
+    expect($metadata['hostname'])->toBe('web-1')
+        ->and($metadata['filesystem'])->toBe('ext4')
+        ->and($metadata['swap_total_bytes'])->toBe(2147483648)
+        ->and($metadata['swap_used_bytes'])->toBe(536870912)
+        ->and($metadata['virtualization'])->toBe('kvm')
+        ->and($metadata['disk_total_bytes'])->toBe(42949672960)
+        ->and($metadata['disk_used_bytes'])->toBe(10737418240)
+        ->and($metadata['kernel_update'])->toBe(['type' => 'reboot', 'version' => '6.1.0-21-arm64']);
+});
+
+it('detects a kernel update', function (string $running, string $installed, string $package, ?array $expected) {
+    expect(Server::detectKernelUpdate($running, $installed, $package))->toBe($expected);
+})->with([
+    'newer kernel installed' => ['6.12.57+deb13-arm64', '6.12.115+deb13.1-arm64', '', ['type' => 'reboot', 'version' => '6.12.115+deb13.1-arm64']],
+    'apt lists a newer kernel' => ['6.1.0-17-amd64', '6.1.0-17-amd64', 'linux-image-amd64/stable-security 6.1.123-1 amd64 [upgradable from: 6.1.119-1]', ['type' => 'package', 'version' => '6.1.123-1', 'package' => 'linux-image-amd64']],
+    'up to date' => ['6.1.0-17-amd64', '6.1.0-17-amd64', '', null],
+    'no /boot (container)' => ['6.1.0-17-amd64', '', '', null],
+]);
+
+it('shows logical CPUs, swap, filesystem and virtualization in the server information', function () {
+    $this->server->update(['server_metadata' => [
+        'os' => 'Debian GNU/Linux 12 (bookworm)',
+        'cpus' => 4,
+        'swap_total_bytes' => 2147483648,
+        'swap_used_bytes' => 536870912,
+        'filesystem' => 'ext4',
+        'virtualization' => 'kvm',
+        'collected_at' => now()->toIso8601String(),
+    ]]);
+
+    Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
+        ->assertSee('4 Logical CPUs')
+        ->assertSee('512 MB of 2 GB used')
+        ->assertSee('ext4')
+        ->assertSee('KVM');
 });

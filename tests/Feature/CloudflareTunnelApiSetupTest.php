@@ -3,7 +3,7 @@
 use App\Actions\Server\ConfigureCloudflared;
 use App\Livewire\Security\IntegrationTokenEditor;
 use App\Livewire\Security\IntegrationTokenForm;
-use App\Livewire\Server\CloudflareTunnel;
+use App\Livewire\Server\Connection;
 use App\Models\DnsProviderZone;
 use App\Models\InstanceSettings;
 use App\Models\IntegrationToken;
@@ -100,11 +100,11 @@ test('a new tunnel is created, routed to the server ssh port, and gets a proxied
     fakeCloudflareTunnelApi(newCloudflareTunnelRoutes());
     fakeCloudflaredActivity('tunnel-secret');
 
-    Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-        ->set('cloudflare_integration_token_id', $this->token->id)
-        ->set('api_ssh_domain', 'https://SSH.example.com/')
-        ->call('apiCloudflareConfig')
-        ->assertHasNoErrors()
+    Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+        ->call('setUpCloudflareTunnel', 'api', 'https://SSH.example.com/', (string) $this->token->id)
+        ->assertReturned(['status' => 'started'])
+        ->assertNotDispatched('error')
+        ->assertDispatched('cloudflare-tunnel-log')
         ->assertDispatched('activityMonitor');
 
     Http::assertSent(fn (Request $request) => $request->method() === 'POST'
@@ -145,11 +145,9 @@ test('a re-run reuses the existing tunnel and its dns record', function () {
     ]));
     fakeCloudflaredActivity('tunnel-secret-again');
 
-    Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-        ->set('cloudflare_integration_token_id', $this->token->id)
-        ->set('api_ssh_domain', 'ssh.example.com')
-        ->call('apiCloudflareConfig')
-        ->assertHasNoErrors();
+    Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+        ->call('setUpCloudflareTunnel', 'api', 'ssh.example.com', (string) $this->token->id)
+        ->assertReturned(['status' => 'started']);
 
     Http::assertNotSent(fn (Request $request) => $request->method() === 'POST');
     expect($record->fresh()->owned)->toBeTrue()
@@ -165,36 +163,38 @@ test('an existing dns record is replaced only after confirmation', function () {
         'DELETE '.CF_TUNNEL_API.'/tun-1' => Http::response(['success' => true, 'result' => ['id' => 'tun-1']]),
     ]));
 
-    $component = Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-        ->set('cloudflare_integration_token_id', $this->token->id)
-        ->set('api_ssh_domain', 'ssh.example.com')
-        ->call('apiCloudflareConfig')
-        ->assertSet('dnsConflict.current', '203.0.113.10')
-        ->assertSee('ssh.example.com already points to 203.0.113.10.');
+    $component = Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+        ->call('setUpCloudflareTunnel', 'api', 'ssh.example.com', (string) $this->token->id)
+        ->assertReturned(['status' => 'conflict', 'current' => '203.0.113.10'])
+        ->assertSet('cloudflareDnsConflict.current', '203.0.113.10')
+        ->assertSet('cloudflareDnsConflict.hostname', 'ssh.example.com')
+        ->assertNotDispatched('activityMonitor');
 
     Http::assertNotSent(fn (Request $request) => in_array($request->method(), ['PATCH', 'POST'], true) && str_contains($request->url(), 'dns_records'));
     Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_ends_with($request->url(), CF_TUNNEL_API.'/tun-1'));
     expect($this->server->settings->fresh()->cloudflare_tunnel_id)->toBeNull();
 
     fakeCloudflaredActivity('tunnel-secret');
-    $component->call('replaceDnsAndConfigure')->assertSet('dnsConflict', null);
+    $component->call('replaceCloudflareDnsRecord')
+        ->assertReturned(['status' => 'started'])
+        ->assertSet('cloudflareDnsConflict', null)
+        ->assertDispatched('activityMonitor');
 
     Http::assertSent(fn (Request $request) => $request->method() === 'PATCH'
         && $request->data() === ['content' => 'tun-1.cfargotunnel.com', 'type' => 'CNAME', 'proxied' => true]);
     expect($this->server->settings->fresh()->cloudflare_tunnel_id)->toBe('tun-1');
 });
 
-test('a token added from the tunnel page is selected when it is the only tunnel token', function () {
-    $this->token->update(['capabilities' => ['dns']]);
+test('a dns record replacement without a pending conflict does nothing', function () {
+    Http::fake();
+    ConfigureCloudflared::shouldRun()->never();
 
-    $component = Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-        ->assertSee('Add Cloudflare token');
+    Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+        ->call('replaceCloudflareDnsRecord')
+        ->assertReturned(['status' => 'error'])
+        ->assertDispatched('error', 'The DNS conflict is no longer available. Set up the tunnel again.');
 
-    $this->token->update(['capabilities' => ['dns', 'tunnel']]);
-
-    $component->dispatch('integrationTokenAdded')
-        ->assertSet('cloudflare_integration_token_id', $this->token->id)
-        ->assertDontSee('Add Cloudflare token');
+    Http::assertNothingSent();
 });
 
 test('a missing tunnel permission is reported and nothing is saved', function () {
@@ -203,10 +203,9 @@ test('a missing tunnel permission is reported and nothing is saved', function ()
     ]));
     ConfigureCloudflared::shouldRun()->never();
 
-    Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-        ->set('cloudflare_integration_token_id', $this->token->id)
-        ->set('api_ssh_domain', 'ssh.example.com')
-        ->call('apiCloudflareConfig')
+    Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+        ->call('setUpCloudflareTunnel', 'api', 'ssh.example.com', (string) $this->token->id)
+        ->assertReturned(['status' => 'error'])
         ->assertDispatched('error', 'The Cloudflare token needs the Account → Cloudflare Tunnel → Edit permission.');
 
     expect($this->server->settings->fresh()->cloudflare_tunnel_id)->toBeNull()
@@ -222,10 +221,9 @@ test('a failed dns step deletes only a tunnel that the same run created', functi
     ]));
     ConfigureCloudflared::shouldRun()->never();
 
-    Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-        ->set('cloudflare_integration_token_id', $this->token->id)
-        ->set('api_ssh_domain', 'ssh.example.com')
-        ->call('apiCloudflareConfig')
+    Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+        ->call('setUpCloudflareTunnel', 'api', 'ssh.example.com', (string) $this->token->id)
+        ->assertReturned(['status' => 'error'])
         ->assertDispatched('error', 'The Cloudflare token needs the Zone → DNS → Edit permission.');
 
     $deleteSent = fn (Request $request) => $request->method() === 'DELETE' && str_ends_with($request->url(), CF_TUNNEL_API.'/tun-1');
@@ -266,10 +264,13 @@ describe('disable', function () {
             ]]),
             'DELETE '.CF_TUNNEL_DNS.'/rec-1' => Http::response(['success' => true, 'result' => ['id' => 'rec-1']]),
         ]);
+        $previousAddress = $this->server->fresh()->ip_previous;
 
-        Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-            ->call('toggleCloudflareTunnels')
-            ->assertNotDispatched('warning');
+        Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+            ->call('disableCloudflareTunnel')
+            ->assertNotDispatched('warning')
+            ->assertDispatched('success', 'Cloudflare Tunnel disabled. Coolify connects to the previous address again.')
+            ->assertRedirect(route('server.connection', ['server_uuid' => $this->server->uuid]));
 
         // Detached, so stopping cloudflared does not cut the SSH session that runs through the tunnel.
         Process::assertRan(fn ($process) => str_contains(remoteProcessScript($process), "nohup setsid sh -c 'sleep 2; docker rm -f coolify-cloudflared' > /dev/null 2>&1 < /dev/null &"));
@@ -282,6 +283,7 @@ describe('disable', function () {
         expect($settings->is_cloudflare_tunnel)->toBeFalsy()
             ->and($settings->cloudflare_tunnel_id)->toBeNull()
             ->and($settings->cloudflare_tunnel_integration_token_id)->toBeNull()
+            ->and($this->server->fresh()->ip)->toBe($previousAddress)
             ->and(ManagedDnsRecord::query()->count())->toBe(0);
     });
 
@@ -292,8 +294,8 @@ describe('disable', function () {
             'GET '.CF_TUNNEL_DNS.'/rec-1' => Http::response([], 500),
         ]);
 
-        Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-            ->call('toggleCloudflareTunnels')
+        Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+            ->call('disableCloudflareTunnel')
             ->assertDispatched('warning', "Cloudflare could not delete the tunnel {$this->tunnelName}. Delete it in Cloudflare.")
             ->assertDispatched('warning', 'The DNS record ssh.example.com could not be deleted. Delete it in Cloudflare.');
 
@@ -320,8 +322,8 @@ describe('disable', function () {
             };
         });
 
-        Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-            ->call('toggleCloudflareTunnels')
+        Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+            ->call('disableCloudflareTunnel')
             ->assertNotDispatched('warning');
 
         expect($deletes)->toBe(2);
@@ -332,8 +334,8 @@ describe('disable', function () {
         $this->server->update(['user' => 'ubuntu']);
         Http::fake(['*' => Http::response(['success' => true, 'result' => null])]);
 
-        Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-            ->call('toggleCloudflareTunnels');
+        Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+            ->call('disableCloudflareTunnel');
 
         Process::assertRan(fn ($process) => str_contains(remoteProcessScript($process),
             "sudo bash -c 'nohup setsid sh -c '\\''sleep 2; docker rm -f coolify-cloudflared'\\'' > /dev/null 2>&1 < /dev/null &'"));
@@ -343,8 +345,8 @@ describe('disable', function () {
         Http::fake();
         $this->server->settings->update(['cloudflare_tunnel_id' => null, 'cloudflare_tunnel_account_id' => null]);
 
-        Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-            ->call('toggleCloudflareTunnels');
+        Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+            ->call('disableCloudflareTunnel');
 
         Http::assertNothingSent();
         expect($this->server->settings->fresh()->is_cloudflare_tunnel)->toBeFalsy();
@@ -357,25 +359,25 @@ describe('authorization', function () {
         $this->team->members()->attach($member->id, ['role' => 'member']);
         $this->actingAs($member);
         Http::fake();
+        ConfigureCloudflared::shouldRun()->never();
 
-        Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-            ->set('cloudflare_integration_token_id', $this->token->id)
-            ->set('api_ssh_domain', 'ssh.example.com')
-            ->call('apiCloudflareConfig')
-            ->assertForbidden();
+        Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+            ->call('setUpCloudflareTunnel', 'api', 'ssh.example.com', (string) $this->token->id)
+            ->assertReturned(['status' => 'error'])
+            ->assertDispatched('error');
 
         Http::assertNothingSent();
+        expect($this->server->settings->fresh()->cloudflare_tunnel_integration_token_id)->toBeNull();
     });
 
     test('a token of another team is rejected', function () {
         $otherToken = IntegrationToken::factory()->create(['capabilities' => ['dns', 'tunnel']]);
         Http::fake();
 
-        Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-            ->set('cloudflare_integration_token_id', $otherToken->id)
-            ->set('api_ssh_domain', 'ssh.example.com')
-            ->call('apiCloudflareConfig')
-            ->assertHasErrors('cloudflare_integration_token_id');
+        Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+            ->call('setUpCloudflareTunnel', 'api', 'ssh.example.com', (string) $otherToken->id)
+            ->assertReturned(['status' => 'invalid'])
+            ->assertDispatched('error', 'Select a Cloudflare API token of this team with the Cloudflare Tunnel capability.');
 
         Http::assertNothingSent();
     });
@@ -384,12 +386,12 @@ describe('authorization', function () {
         $this->token->update(['capabilities' => ['dns']]);
         Http::fake();
 
-        Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-            ->assertSee('Enable the Cloudflare Tunnel capability on a Cloudflare token')
-            ->set('cloudflare_integration_token_id', $this->token->id)
-            ->set('api_ssh_domain', 'ssh.example.com')
-            ->call('apiCloudflareConfig')
-            ->assertHasErrors('cloudflare_integration_token_id');
+        $component = Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid]);
+        expect($component->instance()->cloudflareTokens('cloudflare'))->toBeEmpty();
+
+        $component->call('setUpCloudflareTunnel', 'api', 'ssh.example.com', (string) $this->token->id)
+            ->assertReturned(['status' => 'invalid'])
+            ->assertDispatched('error', 'Select a Cloudflare API token of this team with the Cloudflare Tunnel capability.');
 
         Http::assertNothingSent();
     });
@@ -402,20 +404,17 @@ describe('authorization', function () {
         $otherTeamToken = IntegrationToken::factory()->for($otherTeam)->create(['capabilities' => ['dns', 'tunnel']]);
         $this->actingAs($admin);
 
-        $component = Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid]);
+        $component = Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid]);
         session(['currentTeam' => $otherTeam]);
 
         fakeCloudflareTunnelApi(newCloudflareTunnelRoutes());
-        $component->set('cloudflare_integration_token_id', $otherTeamToken->id)
-            ->set('api_ssh_domain', 'ssh.example.com')
-            ->call('apiCloudflareConfig')
-            ->assertHasErrors('cloudflare_integration_token_id');
+        $component->call('setUpCloudflareTunnel', 'api', 'ssh.example.com', (string) $otherTeamToken->id)
+            ->assertReturned(['status' => 'invalid']);
         Http::assertNothingSent();
 
         fakeCloudflaredActivity('tunnel-secret');
-        $component->set('cloudflare_integration_token_id', $this->token->id)
-            ->call('apiCloudflareConfig')
-            ->assertHasNoErrors();
+        $component->call('setUpCloudflareTunnel', 'api', 'ssh.example.com', (string) $this->token->id)
+            ->assertReturned(['status' => 'started']);
 
         expect($this->server->settings->fresh()->cloudflare_tunnel_id)->toBe('tun-1');
     });

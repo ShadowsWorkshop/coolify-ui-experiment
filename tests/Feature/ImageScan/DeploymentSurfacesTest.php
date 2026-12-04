@@ -148,7 +148,7 @@ describe('status', function () {
         $this->actingAs($this->admin);
         session(['currentTeam' => $this->team]);
 
-        Livewire::test(ActiveDeployments::class)->assertSee('Blocked');
+        Livewire::test(ActiveDeployments::class)->assertSee('was blocked by the image scan');
     });
 });
 
@@ -175,16 +175,14 @@ describe('log toolbar', function () {
             ->assertDontSeeHtml('wire:click="deployAnyway"');
     });
 
-    it('shows Not scanned with the reason when the scan could not run', function () {
+    it('does not show Not scanned in the heading when scanning is off on the server', function () {
         $deployment = surfacesDeployment([
             'status' => ApplicationDeploymentStatus::FINISHED->value,
             'scan_gate_result' => ['blocked' => false, 'scan_ran' => false, 'error' => 'scanning_off', 'count' => 0, 'headline' => 'Scan skipped: Turn on image scanning on main-server.', 'top' => []],
         ]);
 
         surfacesShow($this->admin, $deployment)
-            ->assertSee('Not scanned')
-            ->assertSee('Scan skipped: Turn on image scanning on main-server.')
-            ->assertSee('Open Security')
+            ->assertDontSee('Not scanned')
             ->assertDontSee('Deploy anyway');
     });
 

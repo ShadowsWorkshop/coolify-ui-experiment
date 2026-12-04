@@ -1,19 +1,21 @@
-<div {{ $attributes->class(['split-action relative']) }} x-data="{ open: false }"
-    x-effect="$dispatch('resource-actions-toggled', { open })" @click.outside="open = false"
-    @keydown.escape.window="open = false">
+{{-- Split button: the main action and a caret that opens more actions. The caret is the
+     dropdown button (<x-ui.menu hover>): hover, click or ↓ open the menu. Items are
+     <x-ui.menu.item>; `open = false` in an item closes the menu. --}}
+<div {{ $attributes->class(['split-action relative']) }}>
     <button type="button" {{ $main->attributes->class(['split-action-main']) }}>
         {{ $main }}
     </button>
     @if ($slot->hasActualContent())
-        <button type="button" class="split-action-caret" @click="open = !open" :aria-expanded="open"
-            aria-haspopup="menu" aria-label="More actions">
-            <span class="inline-flex transition-transform" :class="open && 'rotate-180'">
-                <x-reicon name="chevron-down" class="size-3" />
-            </span>
-        </button>
-        <div x-cloak x-show="open" x-transition.origin.top
-            class="listbox-panel right-0! left-auto! xl:min-w-60! xl:max-w-96!" role="menu">
+        <x-ui.menu hover label="More actions" panel-class="xl:min-w-60 xl:max-w-96"
+            x-effect="$dispatch('resource-actions-toggled', { open })">
+            <x-slot:trigger>
+                <button type="button" class="split-action-caret" aria-label="More actions">
+                    <span class="inline-flex transition-transform" :class="open && 'rotate-180'">
+                        <x-reicon name="chevron-down" class="size-3" />
+                    </span>
+                </button>
+            </x-slot:trigger>
             {{ $slot }}
-        </div>
+        </x-ui.menu>
     @endif
 </div>

@@ -10,11 +10,14 @@ class ProjectIconStorageService extends AvatarStorageService
 {
     public function storeProject(Project $project, UploadedFile $upload): void
     {
-        $this->storeProjectContents($project, $this->compress($upload));
+        $contents = $this->isSmallPng($upload) ? file_get_contents($upload->getRealPath()) : $this->compress($upload);
+
+        $this->storeProjectContents($project, $contents);
     }
 
     /**
-     * Stores an icon that is already a compressed JPEG, for example one from a server transfer bundle.
+     * Stores an icon that is already processed (the browser's transparent PNG or a compressed JPEG), for
+     * example one from a server transfer bundle. The file name follows the contents: icon.png or icon.jpg.
      */
     public function storeProjectContents(Project $project, string $contents): void
     {
@@ -26,7 +29,7 @@ class ProjectIconStorageService extends AvatarStorageService
         if (preg_match('/\A[a-zA-Z0-9_-]+\z/', (string) $project->uuid) !== 1) {
             throw new RuntimeException('Unable to store the project icon: the project UUID is not valid.');
         }
-        $path = "project-icons/{$project->uuid}/icon.jpg";
+        $path = "project-icons/{$project->uuid}/icon.".(self::imageType($contents) === 'image/png' ? 'png' : 'jpg');
 
         if (! $disk->put($path, $contents)) {
             throw new RuntimeException('Unable to store the project icon.');
@@ -42,7 +45,7 @@ class ProjectIconStorageService extends AvatarStorageService
             'icon_s3_storage_id' => $s3StorageId,
         ])->save();
 
-        if ($oldPath && ($oldStorageType !== $storageType || $oldS3StorageId !== $s3StorageId)) {
+        if ($oldPath && ($oldPath !== $path || $oldStorageType !== $storageType || $oldS3StorageId !== $s3StorageId)) {
             $this->disk($oldStorageType ?? 'local', $oldS3StorageId)->delete($oldPath);
         }
     }

@@ -11,35 +11,34 @@
 
         <div class="application-settings-form flex w-full flex-col gap-6">
             @if (! $server->canBuildApplications())
-                <x-application.settings-section id="github-runners-section" title="GitHub Actions runners"
+                <x-ui.section id="github-runners-section" title="GitHub Actions runners"
                     helper="Each workflow job runs in a new container that is deleted after the job.">
                     <x-slot:actions>
-                        <x-beta-badge />
-                        <a class="button" href="{{ route('server.show', ['server_uuid' => $server->uuid]) }}"
-                            {{ wireNavigate() }}>
+                        <x-ui.badge variant="tag" tone="accent">Beta</x-ui.badge>
+                        <x-ui.button :href="route('server.show', ['server_uuid' => $server->uuid])" navigate>
                             General settings
                             <x-external-link />
-                        </a>
+                        </x-ui.button>
                     </x-slot:actions>
-                    <x-empty size="sm" title="This server is not enabled for builds"
-                        description="GitHub Actions runners need the Builds only or the Deployments and builds role. Change the server role in the General settings."
-                        icon-name="play-circle" />
-                </x-application.settings-section>
+                    <x-ui.empty size="sm" title="This server is not enabled for builds"
+                        description="GitHub Actions runners need the Builds only or the Deployments and builds role. Change the server role on the Deployments page."
+                        icon="play-circle" />
+                </x-ui.section>
             @elseif ($this->githubApps->isEmpty())
-                <x-callout type="info" title="No organization GitHub App">
+                <x-ui.notice tone="info" title="No organization GitHub App">
                     Runners are registered at organization level. Add a GitHub App that belongs to an organization
                     under Sources, and select "Run workflow jobs on your servers" when you register it.
-                </x-callout>
+                </x-ui.notice>
             @elseif (! $this->config?->is_enabled)
-                <x-application.settings-section id="github-runners-section" title="GitHub Actions runners"
+                <x-ui.section id="github-runners-section" title="GitHub Actions runners"
                     helper="Each workflow job runs in a new container that is deleted after the job.">
                     <x-slot:actions>
-                        <x-beta-badge />
+                        <x-ui.badge variant="tag" tone="accent">Beta</x-ui.badge>
                     </x-slot:actions>
-                    <x-empty size="sm" title="Runners are disabled"
+                    <x-ui.empty size="sm" title="Runners are disabled"
                         description="Enable runners to take GitHub Actions workflow jobs on this server."
-                        icon-name="play-circle">
-                        <x-slot:contents>
+                        icon="play-circle">
+                        <x-slot:actions>
                             @if ($server->isBuildServer())
                                 <x-forms.button canGate="update" :canResource="$server" isHighlighted
                                     wire:click="toggleEnabled" wire:loading.attr="disabled" wire:target="toggleEnabled">
@@ -58,17 +57,17 @@
                                     </x-slot:trigger>
                                 </x-modal-confirmation>
                             @endif
-                        </x-slot:contents>
-                    </x-empty>
-                </x-application.settings-section>
+                        </x-slot:actions>
+                    </x-ui.empty>
+                </x-ui.section>
             @else
                 <form wire:submit="submit" class="contents">
                     <x-unsaved-bar action="submit"
                         targets="githubAppId,labels,maxRunners,dockerMode,runnerImage,cpuLimit,memoryLimit,capacityWaitTimeout,idleTimeout,jobTimeout,isDedicated,allowPullRequests" />
-                    <x-application.settings-section id="github-runners-section" title="GitHub Actions runners"
+                    <x-ui.section id="github-runners-section" title="GitHub Actions runners"
                         helper="Each workflow job runs in a new container that is deleted after the job. Use runs-on: [self-hosted, <your label>] in the workflow.">
                         <x-slot:actions>
-                            <x-beta-badge />
+                            <x-ui.badge variant="tag" tone="accent">Beta</x-ui.badge>
                             @can('update', $server)
                                 <x-forms.button wire:click="toggleEnabled" wire:loading.attr="disabled"
                                     wire:target="toggleEnabled">
@@ -78,29 +77,29 @@
                         </x-slot:actions>
 
                         @if (! $server->isBuildServer())
-                            <x-callout type="warning" title="Runners share this server with your resources" class="mb-4">
+                            <x-ui.notice tone="warning" title="Runners share this server with your resources" class="mb-4">
                                 Workflow jobs use the same CPU, memory, and disk as the resources on this server. A heavy
                                 job can slow down or stop them. Use a server with the Builds only role for runners when
                                 you can.
-                            </x-callout>
+                            </x-ui.notice>
                         @endif
                         <div x-cloak x-show="$wire.dockerMode === 'dind'">
-                            <x-callout type="warning" title="Use only for trusted repositories">
+                            <x-ui.notice tone="warning" title="Use only for trusted repositories">
                                 In the privileged Docker mode, a malicious workflow can take control of this server.
                                 Use Isolated Docker (Sysbox) or No Docker to keep jobs away from the server. Every
                                 repository of the organization can use these runners, public ones too.
-                            </x-callout>
+                            </x-ui.notice>
                         </div>
                         <div x-cloak x-show="$wire.allowPullRequests" class="mt-4">
-                            <x-callout type="warning" title="Pull request jobs run on this server">
+                            <x-ui.notice tone="warning" title="Pull request jobs run on this server">
                                 In a public repository, anyone can open a pull request and change its workflow. Turn
                                 on approval for fork pull request workflows in the organization's Actions settings on
                                 GitHub, and do not use the privileged Docker mode.
-                            </x-callout>
+                            </x-ui.notice>
                         </div>
 
                         @if ($this->selectedApp && $this->selectedApp->missingRunnerRequirements() !== [])
-                            <x-callout type="danger" title="The GitHub App is not ready" class="mt-4">
+                            <x-ui.notice tone="danger" title="The GitHub App is not ready" class="mt-4">
                                 Update the App on GitHub, then click Refetch on the App's Permissions page. Missing:
                                 <ul class="mt-1 list-disc pl-4">
                                     @foreach ($this->selectedApp->missingRunnerRequirements() as $requirement)
@@ -109,18 +108,16 @@
                                 </ul>
                                 @can('view', $this->selectedApp)
                                     <div class="mt-2 flex flex-wrap gap-2">
-                                        <a href="{{ getPermissionsPath($this->selectedApp) }}" class="button"
-                                            target="_blank" rel="noopener noreferrer">
+                                        <x-ui.button :href="getPermissionsPath($this->selectedApp)" target="_blank">
                                             Update on GitHub
                                             <x-external-link />
-                                        </a>
-                                        <a href="{{ route('source.github.permissions', ['github_app_uuid' => $this->selectedApp->uuid]) }}"
-                                            class="button" {{ wireNavigate() }}>
+                                        </x-ui.button>
+                                        <x-ui.button :href="route('source.github.permissions', ['github_app_uuid' => $this->selectedApp->uuid])" navigate>
                                             Open App permissions
-                                        </a>
+                                        </x-ui.button>
                                     </div>
                                 @endcan
-                            </x-callout>
+                            </x-ui.notice>
                         @endif
 
                         <div class="mt-4 grid gap-4 lg:grid-cols-2">
@@ -148,9 +145,9 @@
                                 ]"
                                 helper="Runners fail jobs that a pull request started (pull_request, pull_request_target, and review events) before any step runs. Push, schedule, and manual jobs always run. Applies to runners that start after you save." />
                         </div>
-                    </x-application.settings-section>
+                    </x-ui.section>
 
-                    <x-application.settings-section id="github-runners-resources-section" title="Resources"
+                    <x-ui.section id="github-runners-resources-section" title="Resources"
                         helper="Limits apply to the runner container and to its Docker sidecar.">
                         <div class="grid gap-4 lg:grid-cols-3">
                             <x-forms.input id="maxRunners" type="number" min="1" max="32" label="Parallel runners"
@@ -174,9 +171,9 @@
                         <div x-cloak x-show="$wire.dockerMode === 'sysbox'" class="mt-4">
                             <livewire:server.sysbox-status :server="$server" />
                         </div>
-                    </x-application.settings-section>
+                    </x-ui.section>
 
-                    <x-application.settings-section id="github-runners-timeouts-section" title="Timeouts"
+                    <x-ui.section id="github-runners-timeouts-section" title="Timeouts"
                         helper="All values are in minutes.">
                         <div class="grid gap-4 lg:grid-cols-3">
                             <x-forms.input id="capacityWaitTimeout" type="number" min="1" max="1440"
@@ -189,7 +186,7 @@
                                 canGate="update" :canResource="$server"
                                 helper="A job that runs longer is stopped." />
                         </div>
-                    </x-application.settings-section>
+                    </x-ui.section>
                 </form>
                 @can('update', $server)
                     <x-process-dialog @sysbox-install-started.window="processDialogOpen = true" closeWithX size="xl">
@@ -202,10 +199,10 @@
             @endif
 
             @if ($server->canBuildApplications() && $this->config?->is_enabled)
-                <x-application.settings-section id="github-runners-executions-section" title="Recent runners"
+                <x-ui.section id="github-runners-executions-section" title="Recent runners"
                     helper="Queued jobs, active runners, and their results. The list updates every 10 seconds." flush>
                     <livewire:server.github-runner-executions :server="$server" />
-                </x-application.settings-section>
+                </x-ui.section>
             @endif
         </div>
     </div>

@@ -1,15 +1,11 @@
 <div x-data x-init="$nextTick(() => { if ($refs.autofocusInput) $refs.autofocusInput.focus(); })"
     class="mt-8 w-full max-w-[920px] lg:mt-3">
     <form wire:submit="submit">
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Docker image</h2>
-                    <p>Deploy an existing image from Docker Hub or another OCI registry.</p>
-                </div>
+        <x-ui.section title="Docker image" info="Deploy an existing image from Docker Hub or another OCI registry.">
+            <x-slot:actions>
                 <x-forms.button type="submit" isHighlighted>Create application</x-forms.button>
-            </div>
-            <div class="application-settings-section-body space-y-4">
+            </x-slot:actions>
+            <div class="space-y-4">
                 <x-forms.input id="imageName" label="Image name"
                     placeholder="nginx, ghcr.io/user/app:v1.2.3, or nginx:stable@sha256:…"
                     helper="Paste a complete image reference, or enter a name and use one of the optional fields below."
@@ -27,6 +23,6 @@
                         helper="Use the 64-character digest without the sha256: prefix." />
                 </div>
             </div>
-        </section>
+        </x-ui.section>
     </form>
 </div>

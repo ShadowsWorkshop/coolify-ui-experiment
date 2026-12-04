@@ -3,41 +3,32 @@
         <div x-data="searchResources()">
             <x-application.settings-section title="Choose a resource" flush>
                 <x-slot:actions>
-                    <button type="button" class="button" :disabled="loading" @click="loadResources">
-                        <x-reicon name="refresh" class="size-3.5" />
-                        Reload
-                    </button>
+                    <x-ui.button size="sm" square label="Reload" x-bind:disabled="loading" x-on:click="loadResources"><x-reicon name="refresh" variant="duotone" class="size-4" x-bind:class="loading && 'animate-spin'" /></x-ui.button>
                 </x-slot:actions>
                 <div
                     class="flex flex-col gap-3 border-b border-neutral-200 p-4 dark:border-white/[0.08] sm:flex-row sm:items-center sm:justify-between">
-                    <div class="relative min-w-0 flex-1">
-                        <x-reicon name="search"
-                            class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                        <input autocomplete="off" x-ref="searchInput" x-model="search" type="search"
-                            placeholder="Search resources"
-                            class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-8! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint"
-                            @keydown.window.slash.prevent="$refs.searchInput.focus()">
+                    <div class="min-w-0 flex-1">
+                        <x-ui.input type="search" icon="search" control-class="input h-(--ui-h-md)! w-full text-[12px]!"
+                            autocomplete="off" x-ref="searchInput" x-model="search" placeholder="Search resources"
+                            aria-label="Search resources" x-on:keydown.window.slash.prevent="$refs.searchInput.focus()" />
                     </div>
 
                     <div class="flex shrink-0 items-center gap-2">
                         {{-- Only the view that is not current shows, as an icon: the button switches to that view. --}}
                         <div class="view-toggle w-fit">
                             @foreach (['list' => ['List view', 'unordered-list'], 'grid' => ['Grid view', 'grid']] as $mode => [$viewLabel, $icon])
-                                <button type="button" @click="setViewMode('{{ $mode }}')"
-                                    x-show="viewMode !== '{{ $mode }}'" x-cloak title="{{ $viewLabel }}"
-                                    aria-label="{{ $viewLabel }}"
-                                    class="relative flex h-7.5 w-7.5 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:hover:text-white">
+                                <x-ui.button variant="ghost" square :label="$viewLabel"
+                                    x-on:click="setViewMode('{{ $mode }}')" x-show="viewMode !== '{{ $mode }}'" x-cloak>
                                     <x-reicon :name="$icon" class="size-3.5" />
-                                </button>
+                                </x-ui.button>
                             @endforeach
                         </div>
 
                         <x-table.dropdown panel-class="w-48!">
-                            <x-slot:trigger><button type="button" class="button"
-                                aria-haspopup="listbox" :aria-expanded="open">
+                            <x-slot:trigger><x-ui.button aria-haspopup="listbox" x-bind:aria-expanded="open">
                                 <x-reicon name="filter" class="size-3.5" />
                                 Filter
-                            </button></x-slot:trigger>
+                            </x-ui.button></x-slot:trigger>
                                 <div
                                     class="px-2 py-1 text-[10px] font-semibold tracking-wide text-neutral-400 uppercase dark:text-fg-faint">
                                     Resource type
@@ -75,10 +66,10 @@
                                 <div class="border-b border-neutral-200 p-2 dark:border-white/[0.08]">
                                     <input type="search" x-ref="categorySearchInput" x-model="categorySearch"
                                         placeholder="Search categories"
-                                        class="h-8! w-full rounded-md! border-neutral-200! bg-neutral-50! px-2.5! py-0! text-[12px]! shadow-none! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.04]! dark:text-fg!"
+                                        class="h-(--ui-h-md)! w-full rounded-md! border-neutral-200! bg-neutral-50! px-2.5! py-0! text-[12px]! shadow-none! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.02]! dark:text-fg!"
                                         @click.stop>
                                 </div>
-                                <div class="max-h-60 overflow-auto p-1">
+                                <div class="ui-scroll-hint max-h-60 overflow-auto p-1">
                                     <button type="button" class="listbox-option" role="option"
                                         :aria-selected="selectedCategory === ''"
                                         @click="selectedCategory = ''; categorySearch = ''; categoryOpen = false">
@@ -107,9 +98,9 @@
             {{-- A full page load: the canvas uses the minimal layout. --}}
             <a href="{{ route('deploy-canvas', ['project' => data_get($parameters, 'project_uuid'), 'environment' => data_get($parameters, 'environment_uuid')]) }}"
                 x-show="search === ''"
-                class="mt-6 flex items-center gap-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-[0_1px_2px_rgb(0_0_0/0.05)] transition-colors hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent dark:border-white/[0.08] dark:bg-white/[0.05] dark:shadow-none dark:hover:border-white/[0.14]">
+                class="mt-6 flex items-center gap-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-[0_1px_2px_rgb(0_0_0/0.05)] transition-colors hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent dark:border-white/[0.08] dark:bg-white/[0.025] dark:shadow-none dark:hover:border-white/[0.14]">
                 <div
-                    class="flex size-11 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
+                    class="flex size-11 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-fg-dim">
                     <x-reicon name="deploy-canvas" class="size-5" />
                 </div>
                 <div class="min-w-0 flex-1">
@@ -154,7 +145,7 @@
                                     :class="viewClasses.item">
                                     <div class="flex min-w-0 items-start gap-3" :class="viewClasses.header">
                                         <div
-                                            class="flex shrink-0 items-center justify-center overflow-hidden border border-neutral-200 bg-neutral-50 dark:border-white/[0.08] dark:bg-white/[0.04]"
+                                            class="flex shrink-0 items-center justify-center overflow-hidden border border-neutral-200 bg-neutral-50 dark:border-white/[0.08] dark:bg-white/[0.02]"
                                             :class="viewClasses.logo">
                                             <template x-if="!application.logoDark">
                                                 <img class="size-full object-contain" :src="application.logo" alt="" />
@@ -182,10 +173,10 @@
 
                                     <div
                                         class="flex items-center gap-1.5" :class="viewClasses.footer">
-                                        <a class="icon-button" title="Documentation" aria-label="Documentation" :href="application.documentation" target="_blank"
-                                            rel="noopener noreferrer" @click.stop>
+                                        <x-ui.button variant="ghost" square label="Documentation" href="#" target="_blank"
+                                            x-bind:href="application.documentation" x-on:click.stop>
                                             <x-reicon name="documentation" class="size-4" />
-                                        </a>
+                                        </x-ui.button>
                                         <span class="button" :class="viewClasses.action">
                                             Configure
                                             <x-reicon name="arrow-right" class="size-3.5" />
@@ -202,7 +193,7 @@
                                     :class="viewClasses.item">
                                     <div class="flex min-w-0 items-start gap-3" :class="viewClasses.header">
                                         <div
-                                            class="flex shrink-0 items-center justify-center overflow-hidden border border-neutral-200 bg-neutral-50 dark:border-white/[0.08] dark:bg-white/[0.04]"
+                                            class="flex shrink-0 items-center justify-center overflow-hidden border border-neutral-200 bg-neutral-50 dark:border-white/[0.08] dark:bg-white/[0.02]"
                                             :class="viewClasses.logo">
                                             <img class="size-full object-contain" :src="application.logo" alt="" />
                                         </div>
@@ -220,10 +211,10 @@
 
                                     <div
                                         class="flex items-center gap-1.5" :class="viewClasses.footer">
-                                        <a class="icon-button" title="Documentation" aria-label="Documentation" :href="application.documentation" target="_blank"
-                                            rel="noopener noreferrer" @click.stop>
+                                        <x-ui.button variant="ghost" square label="Documentation" href="#" target="_blank"
+                                            x-bind:href="application.documentation" x-on:click.stop>
                                             <x-reicon name="documentation" class="size-4" />
-                                        </a>
+                                        </x-ui.button>
                                         <span class="button" :class="viewClasses.action">
                                             Configure
                                             <x-reicon name="arrow-right" class="size-3.5" />
@@ -254,7 +245,7 @@
                                     :class="viewClasses.item">
                                     <div class="flex min-w-0 items-center gap-3" :class="viewClasses.header">
                                         <div
-                                            class="flex shrink-0 items-center justify-center overflow-hidden border border-neutral-200 bg-neutral-50 dark:border-white/[0.08] dark:bg-white/[0.04]"
+                                            class="flex shrink-0 items-center justify-center overflow-hidden border border-neutral-200 bg-neutral-50 dark:border-white/[0.08] dark:bg-white/[0.02]"
                                             :class="viewClasses.logo">
                                             <template x-if="database.logo && database.logo.trim().startsWith('<')">
                                                 <span
@@ -287,14 +278,14 @@
 
                                     <div
                                         class="flex items-center gap-1.5" :class="viewClasses.footer">
-                                        <a :href="databaseDocsUrl(database)" target="_blank" rel="noopener noreferrer"
-                                            class="icon-button" title="Documentation" aria-label="Documentation" @click.stop>
+                                        <x-ui.button variant="ghost" square label="Documentation" href="#" target="_blank"
+                                            x-bind:href="databaseDocsUrl(database)" x-on:click.stop>
                                             <x-reicon name="documentation" class="size-4" />
-                                        </a>
-                                        <a :href="databaseWebsiteUrl(database)" target="_blank" rel="noopener noreferrer"
-                                            class="icon-button" title="Website" aria-label="Website" @click.stop>
+                                        </x-ui.button>
+                                        <x-ui.button variant="ghost" square label="Website" href="#" target="_blank"
+                                            x-bind:href="databaseWebsiteUrl(database)" x-on:click.stop>
                                             <x-reicon name="globe" class="size-4" />
-                                        </a>
+                                        </x-ui.button>
                                         <span class="button" :class="viewClasses.action">
                                             Configure
                                             <x-reicon name="arrow-right" class="size-3.5" />
@@ -339,7 +330,7 @@
                                 :class="viewClasses.item">
                                     <div class="flex min-w-0 items-start gap-3" :class="viewClasses.header">
                                         <div
-                                            class="flex shrink-0 items-center justify-center overflow-hidden border border-neutral-200 bg-neutral-50 dark:border-white/[0.08] dark:bg-white/[0.04]"
+                                            class="flex shrink-0 items-center justify-center overflow-hidden border border-neutral-200 bg-neutral-50 dark:border-white/[0.08] dark:bg-white/[0.02]"
                                         :class="viewClasses.logo">
                                             <img class="h-full w-full object-contain p-2" :src="service.logo"
                                                 x-on:error="if (!$el.dataset.cdnTried) { $el.dataset.cdnTried = 'true'; $el.src = service.logo_cdn_url; } else if (!$el.dataset.defaultTried) { $el.dataset.defaultTried = 'true'; $el.src = service.logo_default_url; }" />
@@ -363,15 +354,16 @@
 
                                     <div
                                         class="flex items-center gap-1.5" :class="viewClasses.footer">
-                                        <a :href="getDocLink(service) || coolifyDocsUrl(service)" target="_blank"
-                                            rel="noopener noreferrer" @mouseenter="resolveDocLink(service)" @click.stop
-                                            class="icon-button" title="Documentation" aria-label="Documentation" :class="{ 'opacity-60': docCheckInProgress[service.name] }">
+                                        <x-ui.button variant="ghost" square label="Documentation" href="#" target="_blank"
+                                            x-bind:href="getDocLink(service) || coolifyDocsUrl(service)"
+                                            x-on:mouseenter="resolveDocLink(service)" x-on:click.stop
+                                            x-bind:class="{ 'opacity-60': docCheckInProgress[service.name] }">
                                             <x-reicon name="documentation" class="size-4" />
-                                        </a>
-                                        <a x-show="service.website" :href="service.website"
-                                            target="_blank" rel="noopener noreferrer" class="icon-button" title="Website" aria-label="Website" @click.stop>
+                                        </x-ui.button>
+                                        <x-ui.button variant="ghost" square label="Website" href="#" target="_blank"
+                                            x-show="service.website" x-bind:href="service.website" x-on:click.stop>
                                             <x-reicon name="globe" class="size-4" />
-                                        </a>
+                                        </x-ui.button>
                                         <span class="button" :class="viewClasses.action">
                                             Configure
                                             <x-reicon name="arrow-right" class="size-3.5" />
@@ -422,7 +414,7 @@
                             if (this.viewMode === 'list') {
                                 return {
                                     container: 'flex flex-col divide-y divide-neutral-200 overflow-hidden rounded-[calc(0.5rem-1px)] dark:divide-white/[0.07]',
-                                    item: 'items-center gap-4 px-4 py-2.5 hover:bg-neutral-50 dark:hover:bg-white/[0.025]',
+                                    item: 'items-center gap-4 px-4 py-2.5 hover:bg-neutral-50 dark:hover:bg-white/[0.0125]',
                                     logo: 'size-8 rounded-lg',
                                     header: 'flex-1 items-center! lg:w-64 lg:flex-none',
                                     description: 'hidden min-w-0 flex-1 truncate lg:block',
@@ -433,7 +425,7 @@
 
                             return {
                                 container: 'grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3',
-                                item: 'min-h-48 flex-col rounded-xl border border-neutral-200 bg-white p-4 hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]',
+                                item: 'min-h-48 flex-col rounded-xl border border-neutral-200 bg-white p-4 hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]',
                                 logo: 'size-11 rounded-xl',
                                 header: '',
                                 description: 'mt-3 line-clamp-2',
@@ -704,9 +696,9 @@
             <div class="divide-y divide-neutral-200 dark:divide-white/[0.07]">
                 @forelse($servers as $server)
                     <button type="button" wire:click="setServer({{ $server->id }})"
-                        class="group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.025]">
+                        class="group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.0125]">
                         <span
-                            class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                            class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                             <x-reicon name="servers" class="size-4" />
                         </span>
                         <span class="min-w-0 flex-1">
@@ -725,8 +717,8 @@
                             description="Validate a reachable server before creating this resource."
                             icon-name="servers" size="sm">
                             <x-slot:actions>
-                                <a class="button" href="{{ route('server.index') }}" {{ wireNavigate() }}>Open
-                                    servers</a>
+                                <x-ui.button :href="route('server.index')" navigate>Open
+                                    servers</x-ui.button>
                             </x-slot:actions>
                         </x-empty>
                     @endif
@@ -735,7 +727,7 @@
                 @foreach($buildServers ?? [] as $buildServer)
                     <div class="flex min-h-14 items-center gap-3 px-4 py-3 opacity-55">
                         <span
-                            class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                            class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                             <x-reicon name="servers" class="size-4" />
                         </span>
                         <span class="min-w-0 flex-1">
@@ -745,8 +737,7 @@
                                 cannot host resources.</span>
                         </span>
                         <x-status-badge status="Build only" />
-                        <a href="{{ route('server.show', ['server_uuid' => $buildServer->uuid]) }}"
-                            {{ wireNavigate() }} class="button">Settings</a>
+                        <x-ui.button :href="route('server.general', ['server_uuid' => $buildServer->uuid])" navigate>Settings</x-ui.button>
                     </div>
                 @endforeach
             </div>
@@ -760,9 +751,9 @@
                 @if ($server->isSwarm())
                     @foreach ($swarmDockers as $swarmDocker)
                         <button type="button" wire:click="setDestination('{{ $swarmDocker->uuid }}')"
-                            class="group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.025]">
+                            class="group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.0125]">
                             <span
-                                class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                                class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                                 <x-reicon name="destinations" class="size-4" />
                             </span>
                             <span class="min-w-0 flex-1">
@@ -777,9 +768,9 @@
                 @else
                     @foreach ($standaloneDockers as $standaloneDocker)
                         <button type="button" wire:click="setDestination('{{ $standaloneDocker->uuid }}')"
-                            class="group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.025]">
+                            class="group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.0125]">
                             <span
-                                class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                                class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                                 <x-reicon name="destinations" class="size-4" />
                             </span>
                             <span class="min-w-0 flex-1">
@@ -803,30 +794,23 @@
                     needs bundled extensions.</p>
             </div>
             <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]"
                     :class="{ 'cursor-pointer': !selecting, 'cursor-not-allowed opacity-50': selecting }"
                     x-on:click="!selecting && (selecting = true, $wire.setDatabaseImage('postgres:18-alpine'))"
                     :disabled="selecting">
                     <div class="flex flex-col">
-                        <div class="text-[13px] font-semibold text-black dark:text-fg">PostgreSQL 18 <span
-                                class="ml-1 rounded-full bg-coollabs/10 px-2 py-0.5 text-[10px] font-medium text-coollabs dark:bg-brand/15 dark:text-brand-light">Default</span>
+                        <div class="text-[13px] font-semibold text-black dark:text-fg">PostgreSQL 18 <x-ui.badge variant="tag" tone="accent" class="ml-1">Default</x-ui.badge>
                         </div>
                         <div class="mt-1 pr-8 text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">
                             PostgreSQL is a powerful, open-source object-relational database system (no extensions).
                         </div>
                     </div>
-                    <a href="https://hub.docker.com/_/postgres/" target="_blank"
-                        @click.stop
-                        class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                        title="View documentation">
-                        <svg class="w-4 h-4 text-neutral-600 dark:text-neutral-400" fill="none"
-                            stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </a>
+                    <x-ui.button variant="ghost" square label="View documentation" href="https://hub.docker.com/_/postgres/" target="_blank"
+                        class="absolute top-2 right-2" x-on:click.stop>
+                        <x-reicon name="documentation" class="size-4" />
+                    </x-ui.button>
                 </div>
-                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]"
                     :class="{ 'cursor-pointer': !selecting, 'cursor-not-allowed opacity-50': selecting }"
                     x-on:click="!selecting && (selecting = true, $wire.setDatabaseImage('postgres:17-alpine'))"
                     :disabled="selecting">
@@ -836,18 +820,12 @@
                             PostgreSQL is a powerful, open-source object-relational database system (no extensions).
                         </div>
                     </div>
-                    <a href="https://hub.docker.com/_/postgres/" target="_blank"
-                        @click.stop
-                        class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                        title="View documentation">
-                        <svg class="w-4 h-4 text-neutral-600 dark:text-neutral-400" fill="none"
-                            stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </a>
+                    <x-ui.button variant="ghost" square label="View documentation" href="https://hub.docker.com/_/postgres/" target="_blank"
+                        class="absolute top-2 right-2" x-on:click.stop>
+                        <x-reicon name="documentation" class="size-4" />
+                    </x-ui.button>
                 </div>
-                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]"
                     :class="{ 'cursor-pointer': !selecting, 'cursor-not-allowed opacity-50': selecting }"
                     x-on:click="!selecting && (selecting = true, $wire.setDatabaseImage('postgres:16-alpine'))"
                     :disabled="selecting">
@@ -857,18 +835,12 @@
                             PostgreSQL is a powerful, open-source object-relational database system (no extensions).
                         </div>
                     </div>
-                    <a href="https://hub.docker.com/_/postgres/" target="_blank"
-                        @click.stop
-                        class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                        title="View documentation">
-                        <svg class="w-4 h-4 text-neutral-600 dark:text-neutral-400" fill="none"
-                            stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </a>
+                    <x-ui.button variant="ghost" square label="View documentation" href="https://hub.docker.com/_/postgres/" target="_blank"
+                        class="absolute top-2 right-2" x-on:click.stop>
+                        <x-reicon name="documentation" class="size-4" />
+                    </x-ui.button>
                 </div>
-                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]"
                     :class="{ 'cursor-pointer': !selecting, 'cursor-not-allowed opacity-50': selecting }"
                     x-on:click="!selecting && (selecting = true, $wire.setDatabaseImage('supabase/postgres:17.11.0.018'))"
                     :disabled="selecting">
@@ -878,18 +850,12 @@
                             Supabase is a modern, open-source alternative to PostgreSQL with lots of extensions.
                         </div>
                     </div>
-                    <a href="https://github.com/supabase/postgres" target="_blank"
-                        @click.stop
-                        class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                        title="View documentation">
-                        <svg class="w-4 h-4 text-neutral-600 dark:text-neutral-400" fill="none"
-                            stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </a>
+                    <x-ui.button variant="ghost" square label="View documentation" href="https://github.com/supabase/postgres" target="_blank"
+                        class="absolute top-2 right-2" x-on:click.stop>
+                        <x-reicon name="documentation" class="size-4" />
+                    </x-ui.button>
                 </div>
-                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]"
                     :class="{ 'cursor-pointer': !selecting, 'cursor-not-allowed opacity-50': selecting }"
                     x-on:click="!selecting && (selecting = true, $wire.setDatabaseImage('postgis/postgis:18-3.7-alpine'))"
                     :disabled="selecting">
@@ -901,18 +867,12 @@
                             PostGIS is a PostgreSQL extension for geographic objects.
                         </div>
                     </div>
-                    <a href="https://github.com/postgis/docker-postgis" target="_blank"
-                        @click.stop
-                        class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                        title="View documentation">
-                        <svg class="w-4 h-4 text-neutral-600 dark:text-neutral-400" fill="none"
-                            stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </a>
+                    <x-ui.button variant="ghost" square label="View documentation" href="https://github.com/postgis/docker-postgis" target="_blank"
+                        class="absolute top-2 right-2" x-on:click.stop>
+                        <x-reicon name="documentation" class="size-4" />
+                    </x-ui.button>
                 </div>
-                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]"
                     :class="{ 'cursor-pointer': !selecting, 'cursor-not-allowed opacity-50': selecting }"
                     x-on:click="!selecting && (selecting = true, $wire.setDatabaseImage('pgvector/pgvector:pg18'))"
                     :disabled="selecting">
@@ -922,18 +882,12 @@
                             PGVector is a PostgreSQL extension for vector data types.
                         </div>
                     </div>
-                    <a href="https://github.com/pgvector/pgvector" target="_blank"
-                        @click.stop
-                        class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                        title="View documentation">
-                        <svg class="w-4 h-4 text-neutral-600 dark:text-neutral-400" fill="none"
-                            stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </a>
+                    <x-ui.button variant="ghost" square label="View documentation" href="https://github.com/pgvector/pgvector" target="_blank"
+                        class="absolute top-2 right-2" x-on:click.stop>
+                        <x-reicon name="documentation" class="size-4" />
+                    </x-ui.button>
                 </div>
-                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]"
                     :class="{ 'cursor-pointer': !selecting, 'cursor-not-allowed opacity-50': selecting }"
                     x-on:click="!selecting && (selecting = true, $wire.setDatabaseImage('pgvector/pgvector:pg17'))"
                     :disabled="selecting">
@@ -943,16 +897,10 @@
                             PGVector is a PostgreSQL extension for vector data types.
                         </div>
                     </div>
-                    <a href="https://github.com/pgvector/pgvector" target="_blank"
-                        @click.stop
-                        class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                        title="View documentation">
-                        <svg class="w-4 h-4 text-neutral-600 dark:text-neutral-400" fill="none"
-                            stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </a>
+                    <x-ui.button variant="ghost" square label="View documentation" href="https://github.com/pgvector/pgvector" target="_blank"
+                        class="absolute top-2 right-2" x-on:click.stop>
+                        <x-reicon name="documentation" class="size-4" />
+                    </x-ui.button>
                 </div>
             </div>
         </div>
@@ -965,29 +913,22 @@
                     and configuration.</p>
             </div>
             <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]"
                     :class="{ 'cursor-pointer': !selecting, 'cursor-not-allowed opacity-50': selecting }"
                     x-on:click="!selecting && (selecting = true, $wire.setDatabaseImage('valkey/valkey:9-alpine'))"
                     :disabled="selecting">
                     <div class="flex flex-col">
-                        <div class="text-[13px] font-semibold text-black dark:text-fg">Valkey 9 <span
-                                class="ml-1 rounded-full bg-coollabs/10 px-2 py-0.5 text-[10px] font-medium text-coollabs dark:bg-brand/15 dark:text-brand-light">Default</span></div>
+                        <div class="text-[13px] font-semibold text-black dark:text-fg">Valkey 9 <x-ui.badge variant="tag" tone="accent" class="ml-1">Default</x-ui.badge></div>
                         <div class="mt-1 pr-8 text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">
                             An open-source (BSD) fork of Redis from the Linux Foundation. It works with all Redis clients.
                         </div>
                     </div>
-                    <a href="https://hub.docker.com/r/valkey/valkey/" target="_blank"
-                        @click.stop
-                        class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                        title="View documentation">
-                        <svg class="w-4 h-4 text-neutral-600 dark:text-neutral-400" fill="none"
-                            stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </a>
+                    <x-ui.button variant="ghost" square label="View documentation" href="https://hub.docker.com/r/valkey/valkey/" target="_blank"
+                        class="absolute top-2 right-2" x-on:click.stop>
+                        <x-reicon name="documentation" class="size-4" />
+                    </x-ui.button>
                 </div>
-                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                <div class="group relative flex min-h-24 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]"
                     :class="{ 'cursor-pointer': !selecting, 'cursor-not-allowed opacity-50': selecting }"
                     x-on:click="!selecting && (selecting = true, $wire.setDatabaseImage('redis:8'))"
                     :disabled="selecting">
@@ -997,16 +938,10 @@
                             The original in-memory key-value store.
                         </div>
                     </div>
-                    <a href="https://hub.docker.com/_/redis/" target="_blank"
-                        @click.stop
-                        class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                        title="View documentation">
-                        <svg class="w-4 h-4 text-neutral-600 dark:text-neutral-400" fill="none"
-                            stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </a>
+                    <x-ui.button variant="ghost" square label="View documentation" href="https://hub.docker.com/_/redis/" target="_blank"
+                        class="absolute top-2 right-2" x-on:click.stop>
+                        <x-reicon name="documentation" class="size-4" />
+                    </x-ui.button>
                 </div>
             </div>
         </div>

@@ -33,28 +33,16 @@
             </div>
         @endif
 
-        <div x-data="{
-            open: false,
-        }" x-effect="if ($wire.provider === 'self-hosted') open = true" class="rounded-lg border border-neutral-200 dark:border-white/[0.08]">
-            <button type="button" @click="open = !open"
-                class="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-50 dark:text-fg-dim dark:hover:bg-white/[0.03]">
-                Self-hosted Gitea or Forgejo
-                <svg class="size-3.5 transition-transform" :class="{ 'rotate-180': open }" viewBox="0 0 24 24"
-                    fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-            </button>
-            <div x-cloak x-show="open" x-collapse.duration.200ms class="border-t border-neutral-200 px-3 py-3 dark:border-white/[0.08]">
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <x-forms.input id="html_url" label="Instance URL" required
-                        helper="For self-hosted Gitea or Forgejo, enter your instance URL (e.g. https://git.example.com)." />
-                    <x-forms.input id="api_url" label="API URL" required
-                        helper="Usually your instance URL with /api/v1 appended." />
-                    <x-forms.input id="custom_user" label="Custom Git user" required />
-                    <x-forms.input id="custom_port" type="number" label="Custom Git port" required />
-                </div>
+        <x-ui.disclosure look="card" title="Self-hosted Gitea or Forgejo" x-effect="if ($wire.provider === 'self-hosted') open = true">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <x-forms.input id="html_url" label="Instance URL" required
+                    helper="For self-hosted Gitea or Forgejo, enter your instance URL (e.g. https://git.example.com)." />
+                <x-forms.input id="api_url" label="API URL" required
+                    helper="Usually your instance URL with /api/v1 appended." />
+                <x-forms.input id="custom_user" label="Custom Git user" required />
+                <x-forms.input id="custom_port" type="number" label="Custom Git port" required />
             </div>
-        </div>
+        </x-ui.disclosure>
 
         <x-forms.button class="mt-1 w-full justify-center" type="submit">
             Continue

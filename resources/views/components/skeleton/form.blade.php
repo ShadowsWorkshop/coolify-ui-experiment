@@ -8,8 +8,8 @@
     <span class="sr-only">{{ $label }}</span>
     @for ($i = 0; $i < (int) $fields; $i++)
         <div aria-hidden="true" class="flex flex-col gap-2">
-            <x-skeleton class="h-2.5 {{ $i % 2 === 0 ? 'w-24' : 'w-32' }} rounded-full" />
-            <x-skeleton class="h-9 w-full rounded-lg" />
+            <x-ui.skeleton class="h-2.5 {{ $i % 2 === 0 ? 'w-24' : 'w-32' }} rounded-full" />
+            <x-ui.skeleton class="h-9 w-full rounded-lg" />
         </div>
     @endfor
 </div>

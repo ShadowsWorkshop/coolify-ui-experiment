@@ -4,6 +4,7 @@ namespace App\Actions\Proxy;
 
 use App\Models\Server;
 use App\Services\ProxyPortParser;
+use App\Support\ProxyConfigFiles;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Symfony\Component\Yaml\Tag\TaggedValue;
@@ -15,7 +16,7 @@ class SaveProxyConfiguration
 
     private const MAX_BACKUPS = 10;
 
-    public function handle(Server $server, string $configuration): void
+    public function handle(Server $server, string $configuration, string $versionSummary = 'Saved docker-compose.yml'): void
     {
         try {
             ProxyPortParser::fromConfiguration($configuration);
@@ -65,6 +66,9 @@ class SaveProxyConfiguration
         $commands[] = "echo '$docker_compose_yml_base64' | base64 -d | tee $proxy_path/docker-compose.yml > /dev/null";
 
         instant_remote_process($commands, $server);
+
+        // Proxy › Config: a version of the files (only when they changed).
+        ProxyConfigFiles::record($server, $versionSummary);
     }
 
     /**

@@ -87,7 +87,7 @@
             canGate="update" :canResource="$service">
             <x-slot:content><span></span></x-slot:content>
 
-            <div x-data="{ activeSection: 'general' }" class="modal-flat-sections flex min-w-0 flex-col gap-6">
+            <div x-data="{ activeSection: 'general' }" class="flex min-w-0 flex-col gap-6">
                 <x-backup-tabs context="service-schedule" :parameters="$parameters" section="general" />
 
                 @foreach (['general', 'danger'] as $modalSection)
@@ -122,91 +122,62 @@
                         <livewire:project.service.import-backup :service="$service"
                             wire:key="service-import-backup-{{ $service->id }}" />
                     </x-modal-input>
-                    <div x-data="{ dropdownOpen: false }">
-                        <div class="relative" @click.outside="dropdownOpen = false">
-                            <x-forms.button class="button-highlighted" @click="dropdownOpen = !dropdownOpen"
-                                aria-haspopup="menu" x-bind:aria-expanded="dropdownOpen">
+                    <x-ui.menu hover label="Add backup" panel-class="w-52! min-w-52!">
+                        <x-slot:trigger>
+                            <x-ui.button variant="primary">
                                 <x-reicon name="plus" class="size-3.5" />
                                 Add backup
                                 <x-reicon name="chevron-down" class="size-3 opacity-55" />
-                            </x-forms.button>
-
-                            <div x-show="dropdownOpen" x-cloak role="menu" x-transition.origin.top.left
-                                class="listbox-panel left-0! right-auto! z-[90]! w-52! min-w-52! sm:left-auto! sm:right-0!">
-                            <x-modal-input title="New storage backup" :wireIgnore="false">
+                            </x-ui.button>
+                        </x-slot:trigger>
+                        <x-modal-input title="New storage backup" :wireIgnore="false">
+                            <x-slot:content>
+                                <x-ui.menu.item icon="storages">Storage backup</x-ui.menu.item>
+                            </x-slot:content>
+                            <livewire:project.service.volume-backup.create :service="$service"
+                                wire:key="create-volume-backup-{{ $service->id }}" />
+                        </x-modal-input>
+                        @if ($databaseTargets->isNotEmpty())
+                            <x-modal-input title="New database backup" :wireIgnore="false">
                                 <x-slot:content>
-                                    <button type="button" role="menuitem" @click="dropdownOpen = false"
-                                        class="listbox-option justify-start! gap-2.5!">
-                                        <x-reicon name="storages" class="size-3.5" />
-                                        Storage backup
-                                    </button>
+                                    <x-ui.menu.item icon="database">Database backup</x-ui.menu.item>
                                 </x-slot:content>
-                                <livewire:project.service.volume-backup.create :service="$service"
-                                    wire:key="create-volume-backup-{{ $service->id }}" />
+                                <livewire:project.database.create-scheduled-backup :service="$service"
+                                    wire:key="create-service-database-backup-{{ $service->id }}" />
                             </x-modal-input>
-                            @if ($databaseTargets->isNotEmpty())
-                                <x-modal-input title="New database backup" :wireIgnore="false">
-                                    <x-slot:content>
-                                        <button type="button" role="menuitem" @click="dropdownOpen = false"
-                                            class="listbox-option justify-start! gap-2.5!">
-                                            <x-reicon name="database" class="size-3.5" />
-                                            Database backup
-                                        </button>
-                                    </x-slot:content>
-                                    <livewire:project.database.create-scheduled-backup :service="$service"
-                                        wire:key="create-service-database-backup-{{ $service->id }}" />
-                                </x-modal-input>
-                            @endif
-                            </div>
-                        </div>
-                    </div>
+                        @endif
+                    </x-ui.menu>
                 </x-slot:actions>
             @endcan
 
-            <div class="grid gap-4 sm:grid-cols-3">
-                <div>
-                    <p class="text-xs font-medium text-neutral-500 dark:text-fg-dim">Schedules</p>
-                    <p class="mt-1 text-xl font-semibold tabular-nums text-neutral-950 dark:text-fg">
-                        {{ $backups->count() + $databaseBackups->count() }}
-                    </p>
-                </div>
-                <div>
-                    <p class="text-xs font-medium text-neutral-500 dark:text-fg-dim">Enabled</p>
-                    <p class="mt-1 text-xl font-semibold tabular-nums text-neutral-950 dark:text-fg">
-                        {{ $backups->where('enabled', true)->count() + $databaseBackups->where('enabled', true)->count() }}
-                    </p>
-                </div>
-                <div>
-                    <p class="text-xs font-medium text-neutral-500 dark:text-fg-dim">Total executions</p>
-                    <p class="mt-1 text-xl font-semibold tabular-nums text-neutral-950 dark:text-fg">
-                        {{ $backups->sum('executions_count') + $databaseBackups->sum('executions_count') }}
-                    </p>
-                </div>
-            </div>
+            <x-ui.stat.group>
+                <x-ui.stat label="Schedules" :value="$backups->count() + $databaseBackups->count()" />
+                <x-ui.stat label="Enabled"
+                    :value="$backups->where('enabled', true)->count() + $databaseBackups->where('enabled', true)->count()" />
+                <x-ui.stat label="Total executions"
+                    :value="$backups->sum('executions_count') + $databaseBackups->sum('executions_count')" />
+            </x-ui.stat.group>
         </x-application.settings-section>
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="relative w-full sm:max-w-sm">
-                <x-reicon name="search"
-                    class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                <input type="search" x-model="search" placeholder="Search backups" aria-label="Search backups"
-                    class="input h-8! w-full py-0! pr-8! pl-8!" />
-                <button x-cloak x-show="search" x-on:click="search = ''" type="button"
-                    class="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                    aria-label="Clear search">
-                    <span class="text-sm leading-none">×</span>
-                </button>
+                <x-ui.input type="search" icon="search" control-class="input h-(--ui-h-md)! py-0! pr-8!" x-model="search"
+                    placeholder="Search backups" aria-label="Search backups" />
+                <x-ui.button variant="ghost" size="sm" square label="Clear search" x-cloak x-show="search"
+                    x-on:click="search = ''" class="absolute! top-1/2 right-1 size-6! -translate-y-1/2">
+                    <x-reicon name="x" class="size-3.5" />
+                </x-ui.button>
             </div>
 
             <div class="flex items-center gap-2">
                 <x-table.dropdown panel-class="w-48!">
-                    <x-slot:trigger><button type="button" class="button" aria-haspopup="listbox" :aria-expanded="open">
+                    <x-slot:trigger><x-ui.button aria-haspopup="listbox" x-bind:aria-expanded="open">
                         <svg class="size-3.5 opacity-65" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="1.7"
                                 stroke-linecap="round" />
                         </svg>
                         Filter
-                    </button></x-slot:trigger>
+                    </x-ui.button></x-slot:trigger>
                         <template x-for="option in filterOptions" :key="option.value">
                             <button type="button"
                                 class="listbox-option"
@@ -224,8 +195,7 @@
         </div>
 
         <x-application.settings-section title="Schedules"
-            helper="Database, persistent volume, and directory backup schedules for this service."
-            :flush="$backups->isNotEmpty() || $databaseBackups->isNotEmpty()">
+            helper="Database, persistent volume, and directory backup schedules for this service.">
             <x-table.loading target="openSchedule" text="Loading schedule..." />
 
             <div x-cloak x-show="backups.length > 0 && filteredBackups.length === 0">
@@ -234,17 +204,19 @@
             </div>
 
             @if ($backups->isNotEmpty() || $databaseBackups->isNotEmpty())
-                <div class="data-table w-full overflow-x-auto" x-show="filteredBackups.length > 0">
-                    <div class="flex min-w-[64rem] flex-col">
-                    <div class="data-table-header backup-table-grid service-backup-table-grid">
-                        <x-table.sort-header label="Target" asc="target_asc" desc="target_desc" />
-                        <x-table.sort-header label="Type" asc="type_asc" desc="type_desc" />
-                        <x-table.sort-header label="Schedule" asc="schedule_asc" desc="schedule_desc" />
-                        <x-table.sort-header label="Status" asc="status_asc" desc="status_desc" />
-                        <x-table.sort-header label="S3" asc="s3_asc" desc="s3_desc" />
-                        <x-table.sort-header label="Last run" asc="lastrun_asc" desc="lastrun_desc" first="desc" />
-                        <span class="text-right">Actions</span>
-                    </div>
+                <x-ui.table :collapse="false" min-width="64rem" class="w-full" label="Backup schedules"
+                    x-show="filteredBackups.length > 0">
+                    <x-slot:head class="backup-table-grid service-backup-table-grid">
+                        <x-ui.table.th><x-ui.table.sort label="Target" asc="target_asc" desc="target_desc" /></x-ui.table.th>
+                        <x-ui.table.th><x-ui.table.sort label="Type" asc="type_asc" desc="type_desc" /></x-ui.table.th>
+                        <x-ui.table.th><x-ui.table.sort label="Schedule" asc="schedule_asc" desc="schedule_desc" /></x-ui.table.th>
+                        <x-ui.table.th><x-ui.table.sort label="Status" asc="status_asc" desc="status_desc" /></x-ui.table.th>
+                        <x-ui.table.th><x-ui.table.sort label="S3" asc="s3_asc" desc="s3_desc" /></x-ui.table.th>
+                        <x-ui.table.th><x-ui.table.sort label="Last run" asc="lastrun_asc" desc="lastrun_desc" first="desc" /></x-ui.table.th>
+                        <x-ui.table.th align="right">Actions</x-ui.table.th>
+                    </x-slot:head>
+                    {{-- Rows are sorted with CSS order: a flex column. --}}
+                    <div class="flex flex-col">
 
                     @foreach ($databaseBackups as $databaseBackup)
                         @php
@@ -266,12 +238,11 @@
                             $databaseS3s = ($databaseBackup->s3Storages->isNotEmpty() ? $databaseBackup->s3Storages : collect([$databaseBackup->s3])->filter())->where('team_id', $serviceTeamId);
                             $databaseS3Tooltip = ! $databaseBackup->save_s3 ? 'S3 storage: Not configured' : ($databaseS3s->isNotEmpty() ? 'S3 storage: '.$databaseS3s->map(fn ($s3) => $s3->name.' ('.($s3->isS3() ? 'bucket: '.$s3->bucket : $s3->type->label()).')')->join(', ') : 'S3 storage: Unavailable');
                         @endphp
-                        <div wire:key="database-backup-{{ $databaseBackup->uuid }}"
+                        <x-ui.table.row clickable wire:key="database-backup-{{ $databaseBackup->uuid }}"
                             x-show="isVisible(@js($databaseBackupId))"
                             x-bind:style="{ order: backupOrder(@js($databaseBackupId)) }"
                             wire:click="openSchedule('{{ $databaseBackup->uuid }}')"
-                            wire:keydown.enter="openSchedule('{{ $databaseBackup->uuid }}')" role="button" tabindex="0"
-                            class="data-table-row backup-table-grid cursor-pointer text-left text-[13px] text-neutral-700 service-backup-table-grid dark:text-fg-dim">
+                            class="backup-table-grid text-left text-neutral-700 service-backup-table-grid dark:text-fg-dim">
                             <span class="min-w-0 truncate font-medium text-neutral-950 dark:text-fg">
                                 {{ $databaseBackup->database->human_name ?: $databaseBackup->database->name }}
                             </span>
@@ -299,7 +270,7 @@
                                     </x-table.row-actions>
                                 @endcan
                             </span>
-                        </div>
+                        </x-ui.table.row>
                     @endforeach
 
                     @foreach ($backups as $backup)
@@ -321,12 +292,11 @@
                                 default => 'neutral',
                             };
                         @endphp
-                        <div wire:key="volume-backup-{{ $backup->uuid }}"
+                        <x-ui.table.row clickable wire:key="volume-backup-{{ $backup->uuid }}"
                             x-show="isVisible(@js('storage:'.$backup->id))"
                             x-bind:style="{ order: backupOrder(@js('storage:'.$backup->id)) }"
                             wire:click="openSchedule('{{ $backup->uuid }}')"
-                            wire:keydown.enter="openSchedule('{{ $backup->uuid }}')" role="button" tabindex="0"
-                            class="data-table-row backup-table-grid cursor-pointer text-left text-[13px] text-neutral-700 service-backup-table-grid dark:text-fg-dim">
+                            class="backup-table-grid text-left text-neutral-700 service-backup-table-grid dark:text-fg-dim">
                             <span class="min-w-0 truncate font-medium text-neutral-950 dark:text-fg"
                                 title="{{ $backup->targetName() }}">
                                 {{ $backup->targetName() }}
@@ -355,10 +325,10 @@
                                     </x-table.row-actions>
                                 @endcan
                             </span>
-                        </div>
+                        </x-ui.table.row>
                     @endforeach
                     </div>
-                </div>
+                </x-ui.table>
             @else
                 <x-empty size="sm" title="No scheduled backups"
                     description="Add a database, persistent volume, or directory backup schedule to protect service data."

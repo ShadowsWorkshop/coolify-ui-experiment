@@ -10,11 +10,11 @@
             </div>
             @can('createAnyResource')
                 <div class="flex w-fit shrink-0 items-center gap-2">
-                    <a class="button whitespace-nowrap" {{ wireNavigate() }}
-                        href="{{ route('project.clone-me', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}">
+                    <x-ui.button class="whitespace-nowrap" navigate
+                        :href="route('project.clone-me', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])">
                         <x-reicon name="layers" class="size-3.5 opacity-70" />
                         Clone environment
-                    </a>
+                    </x-ui.button>
                 </div>
             @endcan
         </header>
@@ -22,37 +22,24 @@
         <div class="flex flex-col gap-6">
         <form wire:submit="submit">
             <x-unsaved-bar action="submit" />
-            <section class="application-settings-section">
-                <div class="application-settings-section-header">
-                    <div>
-                        <h2>Environment details</h2>
-                        <p>Name and describe this environment inside {{ $project->name }}.</p>
-                    </div>
-                </div>
-                <div class="application-settings-section-body grid gap-4 sm:grid-cols-2">
+            <x-ui.section title="Environment details"
+                :description="'Name and describe this environment inside '.e($project->name).'.'">
+                <div class="grid gap-4 sm:grid-cols-2">
                     <x-forms.input label="Name" id="name" canGate="update" :canResource="$environment" />
                     <x-forms.input label="Description" id="description" canGate="update"
                         :canResource="$environment" />
                 </div>
-            </section>
+            </x-ui.section>
         </form>
 
         @can('delete', $environment)
-            <section
-                class="overflow-hidden rounded-[10px] border border-red-300 bg-red-50/80 dark:border-red-500/25 dark:bg-red-500/[0.06]">
-                <div class="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="min-w-0">
-                        <h2 class="text-sm font-semibold text-red-800 dark:text-red-300">Delete environment</h2>
-                        <p class="mt-1 max-w-2xl text-sm text-red-700/80 dark:text-red-200/70">
-                            Remove every resource before permanently deleting this environment.
-                        </p>
-                    </div>
-                    <div class="shrink-0 sm:pt-0.5">
-                        <livewire:project.delete-environment :disabled="! $environment->isEmpty()"
-                            :environment_id="$environment->id" />
-                    </div>
-                </div>
-            </section>
+            <x-ui.notice variant="row" tone="error" title="Delete environment"
+                detail="Remove every resource before permanently deleting this environment.">
+                <x-slot:action>
+                    <livewire:project.delete-environment :disabled="! $environment->isEmpty()"
+                        :environment_id="$environment->id" />
+                </x-slot:action>
+            </x-ui.notice>
         @endcan
         </div>
     </div>

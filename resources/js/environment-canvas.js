@@ -129,7 +129,7 @@ const contextGroups = nodes => {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(n);
   }
-  // Server view: the unmanaged containers group comes first, so it is not lost below many projects.
+  // Server view: container groups come first, so they are not lost below many projects.
   const unmanaged = ([, members]) => (members[0]?.type === 'container' ? 0 : 1);
   // Then by project, then production, staging, and development before the other environments.
   const project = ([name, members]) => members[0]?.project?.name ?? name;
@@ -596,7 +596,7 @@ export function fitView(bounds, area, readable = false) {
   return { z, x: x - bounds.minX * z, y: y - bounds.minY * z };
 }
 
-/** Resource cards per status tone ({ok, warn, bad, busy, idle}); unmanaged containers and placeholder cards are not counted. */
+/** Resource cards per status tone ({ok, warn, bad, busy, idle}); containers and placeholder cards are not counted. */
 export function statusSummary(nodes) {
   const out = { ok: 0, warn: 0, bad: 0, busy: 0, idle: 0 };
   for (const n of nodes || []) if (n.type !== 'container' && n.type !== 'empty' && !isSource(n)) out[statusTone(n.status)]++;
@@ -697,7 +697,7 @@ export function canLink(links, source, target) {
 
 // Application and service events go to the team channel; database events go to the user channel.
 export const STATUS_CHANNELS = [['team', ['ApplicationStatusChanged', 'ServiceStatusChanged']], ['user', ['DatabaseStatusChanged']]];
-export const TYPE_LABELS = { application: 'Application', service: 'Service', database: 'Database', container: 'Unmanaged container', variable: 'Shared variable', tag: 'Tag' };
+export const TYPE_LABELS = { application: 'Application', service: 'Service', database: 'Database', container: 'Container', variable: 'Shared variable', tag: 'Tag' };
 // Wording of the connect view, per data-mode (shared variables or tags).
 export const CONNECT_TEXT = {
   variables: {

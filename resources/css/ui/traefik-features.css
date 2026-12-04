@@ -1,0 +1,585 @@
+/* Proxy › Configuration for Traefik (resources/views/livewire/server/proxy/traefik-configuration.blade.php). */
+/* The forms of the features: the known services of a port, the example start options. */
+.tfc-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+.tfc-preset {
+    gap: 0.375rem;
+}
+.tfc-preset > img,
+.tfc-preset > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    object-fit: contain;
+}
+.tfc-example {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: 8px;
+    color: var(--card-fg);
+    font-size: 12.5px;
+    text-align: left;
+    transition: background 0.14s ease;
+}
+.tfc-example:hover {
+    background: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.05));
+}
+.tfc-example code {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ui-fg-3);
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* The settings forms with a sidebar: of Traefik (traefik-configuration.blade.php) and of a route (route-editor.blade.php). */
+.tfr-section {
+    display: grid;
+    gap: 1.25rem;
+    padding: 1.25rem var(--surface-pad-x, 1.5rem) 1.5rem;
+}
+.tfr-kinds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tfr-kinds .f2b-preset {
+    align-items: flex-start;
+}
+.tfr-sub {
+    margin-bottom: -0.25rem;
+    color: var(--card-fg);
+    font-size: 13px;
+    font-weight: 600;
+}
+.tfr-on {
+    display: flex;
+    align-items: center;
+    height: var(--ui-h-md, 2.25rem);
+    color: var(--card-fg-dim);
+    font-size: 13px;
+}
+/* Groups of a section: a dashed line between them, as between the rows of the Route check. A group that x-show hides
+   does not count. */
+.tfr-group {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+.tfr-section > .tfr-group:not([style*="display: none"]) ~ .tfr-group:not([style*="display: none"]) {
+    border-top: 1px dashed color-mix(in srgb, var(--ui-fg-3) 30%, transparent);
+    padding-top: 1.25rem;
+}
+/* Flow preview: the Route check of a server (.rc in connection.css), wider, gates neutral. */
+.tfr-flow .rc-circuit {
+    max-width: 36rem;
+}
+.tfr-flow .rc-tile > svg {
+    width: 58% !important;
+    height: auto !important;
+}
+.tfr-flow .usage-row-value {
+    margin-left: auto;
+    text-align: right;
+}
+@media (max-width: 720px) {
+    .tfr-kinds { grid-template-columns: 1fr; }
+}
+/* Flow preview: the fork of the path rules. Each branch hangs off the main wire with an elbow; the main wire stops at
+   the elbow of the last branch. */
+.tfr-fork {
+    --tfr-indent: 2.25rem;
+    position: relative;
+}
+.tfr-branch {
+    position: relative;
+    padding-left: var(--tfr-indent);
+}
+.tfr-branch::before,
+.tfr-branch::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+}
+.tfr-branch::before {
+    top: 0;
+    bottom: 0;
+    left: calc(var(--rc-mark) / 2 - 1px);
+    width: 2px;
+    background: repeating-linear-gradient(0deg, var(--rc-idle) 0 3px, transparent 3px 6px);
+}
+.tfr-branch[data-last]::before {
+    bottom: auto;
+    height: calc(var(--rc-gap) + var(--rc-mark) / 2 + 1px);
+}
+.tfr-branch::after {
+    top: calc(var(--rc-gap) + var(--rc-mark) / 2 - 1px);
+    left: calc(var(--rc-mark) / 2);
+    width: calc(var(--tfr-indent) - var(--rc-mark) / 2);
+    height: 2px;
+    background: repeating-linear-gradient(90deg, var(--rc-idle) 0 3px, transparent 3px 6px);
+}
+/* The dashed line between the rows reaches the branches too. */
+.tfr-branch > .rc-row:first-of-type::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: calc(var(--rc-mark) + 0.625rem);
+    border-top: 1px dashed color-mix(in srgb, var(--ui-fg-3) 30%, transparent);
+}
+/* Load balancer: the algorithms, and one row for each address with its weight and its share. */
+.tfr-strategies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tfr-strategies .f2b-preset {
+    align-items: flex-start;
+}
+.tfr-weight {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1.2fr) minmax(4rem, 1fr) 3rem 6rem;
+    align-items: center;
+    gap: 0.75rem;
+}
+.tfr-weight-mark {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 24%;
+}
+.tfr-weight-mark > svg {
+    width: 55% !important;
+    height: auto !important;
+}
+.tfr-weight-name {
+    overflow: hidden;
+    color: var(--card-fg);
+    font-size: 13px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tfr-weight-bar {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
+}
+.tfr-weight-bar > i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: light-dark(var(--color-coollabs, #6b16ed), var(--color-brand-light, #a78bfa));
+    transition: width 0.2s ease;
+}
+.tfr-weight-share {
+    color: var(--card-fg-dim);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+@media (max-width: 720px) {
+    .tfr-strategies { grid-template-columns: 1fr; }
+    .tfr-weight { grid-template-columns: 2rem minmax(0, 1fr) 3rem 5rem; }
+    .tfr-weight-bar { display: none; }
+}
+/* A row of fields in the settings forms: each field as wide as its value, as on the settings pages (a number is
+   short, a choice is medium, an address is long, a list takes the whole row). They wrap on a narrow dialog. */
+.tfr-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem 1.25rem;
+    min-width: 0;
+}
+.tfr-row > * {
+    flex: 0 1 15rem;
+    min-width: 0;
+}
+/* Not a preset (.ui-segmented): its Custom number is hidden, and the presets need their own width. */
+.tfr-row > :has(input[type="number"]):not(:has(.ui-segmented)) {
+    flex-basis: 9.5rem;
+}
+.tfr-row > :has(.ui-segmented) {
+    flex-basis: auto;
+}
+.tfr-row > :has(input[type="text"], input:not([type]), input[type="email"], input[type="url"]):not(:has(.ui-tag-input)) {
+    flex-basis: 18rem;
+}
+.tfr-row > :has(.ui-tag-input) {
+    flex: 1 1 100%;
+}
+/* A field alone in a group: not wider than a field of a row. */
+.tfr-group > .ui-field:has(.ui-select),
+.tfr-group > div > .ui-field:has(.ui-select) {
+    max-width: 18rem;
+}
+.tfr-group > .ui-field:has(input:not([type="number"])):not(:has(.ui-tag-input)) {
+    max-width: 30rem;
+}
+/* In the form of the certificates: the three ways to prove a domain, and how to use the resolver. */
+.tfc-challenges {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* The presets of the rate limit: two in a row, as the Login Guard presets. */
+.tfc-rates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tfc-challenges .f2b-preset {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.625rem;
+}
+.tfc-how {
+    display: grid;
+    gap: 0.5rem;
+    border-top: 1px dashed color-mix(in srgb, var(--ui-fg-3) 30%, transparent);
+    padding-top: 1rem;
+}
+
+/* ---- Proxy › Configuration for Traefik, in the layout of the Connection page (.cx-page in connection.css):
+   "Proxy type" and the sections of Traefik at the left, "Request flow" at the right, beside all of them. The part of
+   Traefik is a Livewire root with display: contents, so the selectors are descendant ones. */
+@media (min-width: 1280px) {
+    .tfp > .ui-section,
+    .tfp .cx-main {
+        grid-column: 1;
+    }
+    .tfp .cx-aside {
+        grid-column: 2;
+        /* Proxy type, the Traefik sections, Config versions. */
+        grid-row: 1 / span 3;
+    }
+}
+/* "Request flow": the Route check (.rc), for the saved settings. Lit while the proxy runs with them. */
+.tfw .rc-gate img {
+    width: 14px;
+    height: 14px;
+    object-fit: contain;
+}
+.tfw[data-live] .cx-sum-dot {
+    background: var(--cx-ok);
+    box-shadow: 0 0 0 4px rgb(16 185 129 / 0.16);
+}
+.tfw[data-live] .rc-wire[data-on]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent, light-dark(#fff, #d1fae5), transparent);
+    transform: translateY(-100%);
+    animation: rc-glint 4.2s linear infinite;
+    animation-delay: calc(var(--n) * 0.06s);
+}
+.tfw-switch {
+    justify-self: start;
+}
+.tfw .usage-row-value {
+    margin-left: auto;
+    text-align: right;
+}
+/* "Traefik features": one block for each kind, a dashed line between them; a feature is a card as the chosen
+   Connection type (.cxs-spot): its mark in a tile, the name, one line, and its actions at the right. */
+.tff {
+    display: grid;
+    gap: 1.25rem;
+}
+.tff-group {
+    display: grid;
+    gap: 0.625rem;
+    min-width: 0;
+}
+.tff-group + .tff-group {
+    border-top: 1px dashed color-mix(in srgb, var(--ui-fg-3) 30%, transparent);
+    padding-top: 1.25rem;
+}
+.tff-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--card-fg);
+    font-size: 13px;
+    font-weight: 600;
+}
+.tff-title span {
+    color: var(--card-fg-dim);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+.tff-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem;
+}
+.tff-card {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.5rem;
+    border: 1px solid var(--cx-line);
+    border-radius: 12px;
+    background: light-dark(rgb(0 0 0 / 0.015), rgb(255 255 255 / 0.02));
+}
+.tff-icon,
+.tfg-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 22%;
+}
+.tff-icon > svg,
+.tfg-icon > svg {
+    width: 18px !important;
+    height: 18px !important;
+}
+.tff-icon > img,
+.tfg-icon > img {
+    width: 62%;
+    height: 62%;
+    object-fit: contain;
+}
+.tff-text {
+    display: grid;
+    flex: 1;
+    gap: 0.0625rem;
+    min-width: 0;
+}
+.tff-name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--card-fg);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.tff-text p {
+    margin: 0;
+    overflow: hidden;
+    color: var(--card-fg-dim);
+    font-size: 12px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* The icons of the cards, the settings button, the cards of "Add features" and the steps of "Request flow": the colour
+   of the sidebar icons (--color-nav-text). The rings of the flow keep their state colours. */
+.tff-icon,
+.tff-settings,
+.tfg-icon,
+.tfg-card:not(:disabled) .tfg-state:not([data-on]),
+.tfw .rc-tile,
+.tfw .rc-gate {
+    color: var(--color-nav-text) !important;
+}
+.tff-settings {
+    flex: none;
+}
+.tff-settings:hover {
+    color: var(--card-fg);
+}
+/* A feature that was just added or changed: its card shows once. */
+.tff-new {
+    animation: tff-new 1.8s ease-out;
+}
+@keyframes tff-new {
+    0%, 35% { border-color: var(--cx-accent); }
+}
+/* "Add features": the dialog with a sidebar of categories and one card for each feature, as an integrations page. */
+.tfg {
+    --cx-line: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07));
+    --tfg-accent: light-dark(var(--color-coollabs, #6b16ed), var(--color-brand-light, #a78bfa));
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+/* The sidebar of this dialog is narrower than the shared 14.5rem: the names of the categories are short (the dialog is
+   teleported, so the panel gets the class through panel-class). */
+.ui-dialog-panel.tfg-panel[data-nav] {
+    grid-template-columns: 11rem minmax(0, 1fr) !important;
+}
+/* The search has its own row above the cards, with room on every side; it stays while the cards scroll. */
+.tfg-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem var(--surface-pad-x, 1.5rem) 0.875rem;
+}
+/* A logo that is a tile of its own fills its tile: no frame, no face, no space around it. */
+.cxm:has(> img.is-tile) {
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+.cxm > img.is-tile {
+    width: 100% !important;
+    height: 100% !important;
+}
+.tfg-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 var(--surface-pad-x, 1.5rem) 1.5rem;
+}
+.tfg-count {
+    margin-left: auto;
+    padding-left: 0.5rem;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.6;
+}
+.tfg-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.625rem;
+}
+.tfg-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1875rem;
+    min-width: 0;
+    min-height: 7.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--cx-line);
+    border-radius: 12px;
+    background: light-dark(rgb(0 0 0 / 0.015), rgb(255 255 255 / 0.02));
+    text-align: left;
+    transition: border-color 0.14s ease, background 0.14s ease;
+}
+.tfg-card:not(:disabled):hover {
+    border-color: light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.16));
+    background: light-dark(rgb(0 0 0 / 0.03), rgb(255 255 255 / 0.035));
+}
+.tfg-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+/* The plus (turns on at once) or the arrow (asks for values first): quiet, the accent when the pointer is on the card. */
+.tfg-state {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 99px;
+    color: var(--card-fg-dim);
+    transition: background 0.14s ease, color 0.14s ease;
+}
+.tfg-card:not(:disabled):hover .tfg-state {
+    background: var(--tfg-accent);
+    color: light-dark(#fff, #14121f) !important;
+}
+/* A feature that is added: the Added badge; its card is quieter and does not react. */
+.tfg-card[data-on],
+.tfg-card[data-unavailable] {
+    cursor: default;
+}
+.tfg-card[data-on] > :not(.tfg-top),
+.tfg-card[data-on] .tfg-icon,
+.tfg-card[data-unavailable] > :not(.tfg-top),
+.tfg-card[data-unavailable] .tfg-icon {
+    opacity: 0.6;
+}
+.tfg-added {
+    flex: none;
+}
+/* While a feature is added: a spinner in place of its plus. */
+.tfg-spin,
+.tfg-card[data-busy] .tfg-go {
+    display: none;
+}
+.tfg-card[data-busy] .tfg-spin {
+    display: block;
+}
+.tfg-card[data-busy] {
+    border-color: var(--tfg-accent);
+}
+.tfg-card b {
+    color: var(--card-fg);
+    font-size: 13px;
+    font-weight: 600;
+}
+.tfg-line {
+    color: var(--card-fg-dim);
+    font-size: 12px;
+    line-height: 1.4;
+}
+.tfg-none {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    color: var(--card-fg-dim);
+    font-size: 13px;
+}
+.tfg-none b {
+    color: var(--card-fg);
+    font-weight: 600;
+}
+@media (max-width: 900px) {
+    .tff-grid { grid-template-columns: 1fr; }
+    .tfg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+    .tfg-grid { grid-template-columns: 1fr; }
+}
+
+
+/* The forms of the features (traefik-configuration.blade.php, panel .tfd-panel: the dialog is moved to the body):
+   each field as wide as its value, at the size of the fields of the page (12rem). Short values (a number, a time, a
+   version) are shorter; an address, a module, a path or a start option is longer; a list takes the whole row. An
+   input id has a random end (x-forms.input), so the fields are found by its start. */
+.ui-dialog-panel.tfd-panel .tfr-row > :has(input, .ui-select) {
+    flex: 0 1 12rem;
+}
+.ui-dialog-panel.tfd-panel .tfr-row > :has(input[type="number"], [id^="form.read_timeout"], [id^="form.write_timeout"], [id^="form.idle_timeout"], [id^="form.version"]) {
+    flex-basis: 8.5rem;
+}
+.ui-dialog-panel.tfd-panel .tfr-row > :has([id^="form.email"], [id^="form.module"], [id^="form.ca_url"], [id^="form.value"]) {
+    flex-basis: 20rem;
+}
+.ui-dialog-panel.tfd-panel .tfr-row > :has(.ui-tag-input) {
+    flex: 1 1 100%;
+}
+
+/* What a feature without a form does on this server (its dialog): label and value rows. */
+.tfd-facts {
+    display: grid;
+    border: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08));
+    border-radius: 12px;
+}
+.tfd-facts > div {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+.tfd-facts > div + div {
+    border-top: 1px solid light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.06));
+}
+.tfd-facts dt {
+    color: var(--card-fg-dim);
+}
+.tfd-facts dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--card-fg);
+}
+.ui-dialog-panel.tfd-panel .tfr-row > :has([id^="form.source"], [id^="form.target"]) {
+    flex-basis: 14rem;
+}
+
+/* A start option is long text: the whole width of the form. */
+.ui-dialog-panel.tfd-panel .tfr-row > :has([id^="form.value"]) {
+    flex: 1 1 100%;
+}

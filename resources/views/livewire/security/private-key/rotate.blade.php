@@ -4,12 +4,10 @@
         <x-modal-input title="Rotate key" :buttonTitle="$hasServers || $isRunning ? 'Rotate key' : 'Rotation result'" :wireIgnore="false" wireOpen="open" :closeEvent="false"
             subtitle="Move the servers to a new key. Servers that fail stay on this key.">
             <div class="flex flex-col gap-3 text-sm">
-                <ul class="flex flex-col divide-y divide-neutral-200 dark:divide-white/[0.06]">
+                <x-ui.rows variant="list">
                     @foreach ($rows as $uuid => $row)
-                        <li wire:key="rotate-row-{{ $uuid }}" class="flex flex-col gap-0.5 py-2">
-                            <span class="flex items-center gap-2">
-                                <span>{{ data_get($row, 'name') }}</span>
-                                <span class="ml-auto">
+                        <x-ui.rows.row wire:key="rotate-row-{{ $uuid }}" :title="data_get($row, 'name')">
+                            <x-slot:actions>
                                     @switch(data_get($row, 'status'))
                                         @case('moved')
                                         @case('moved_old_pending')
@@ -39,16 +37,15 @@
                                                 <x-status-badge size="sm" label="Not reachable" type="warning" />
                                             @endif
                                     @endswitch
-                                </span>
-                            </span>
+                            </x-slot:actions>
                             @if (! in_array(data_get($row, 'status'), [null, 'moved'], true))
-                                <span class="text-xs text-neutral-500 dark:text-fg-dim">{{ data_get($row, 'message') }}</span>
+                                <div class="ui-row-description">{{ data_get($row, 'message') }}</div>
                             @elseif (data_get($row, 'status') === null && data_get($row, 'transferred'))
-                                <span class="text-xs text-neutral-500 dark:text-fg-dim">Another Coolify instance manages this server now.</span>
+                                <div class="ui-row-description">Another Coolify instance manages this server now.</div>
                             @endif
-                        </li>
+                        </x-ui.rows.row>
                     @endforeach
-                </ul>
+                </x-ui.rows>
 
                 @if (! $state)
                     <p class="text-xs text-neutral-500 dark:text-fg-dim">Rotation progress and logs will appear here.</p>

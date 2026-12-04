@@ -4,15 +4,12 @@
                     <x-slot:actions>
                         @can('view', $github_app)
                             @can('update', $github_app)
-                                <x-forms.button type="button" wire:click.prevent="checkPermissions">
-                                    <x-reicon name="refresh" class="size-3.5" />
-                                    Refetch
-                                </x-forms.button>
+                                <x-ui.button size="sm" square label="Refetch permissions" wire:click.prevent="checkPermissions" wire:loading.attr="disabled" wire:target="checkPermissions"><x-reicon name="refresh" variant="duotone" class="size-4" wire:loading.class="animate-spin" wire:target="checkPermissions" /></x-ui.button>
                             @endcan
-                            <a href="{{ getPermissionsPath($github_app) }}" class="button">
+                            <x-ui.button :href="getPermissionsPath($github_app)">
                                 Update on GitHub
                                 <x-external-link />
-                            </a>
+                            </x-ui.button>
                         @endcan
                     </x-slot:actions>
 
@@ -45,11 +42,10 @@
                             </ul>
                             @can('view', $github_app)
                                 <div class="mt-2">
-                                    <a href="{{ getPermissionsPath($github_app) }}" class="button" target="_blank"
-                                        rel="noopener noreferrer">
+                                    <x-ui.button :href="getPermissionsPath($github_app)" target="_blank">
                                         Update on GitHub
                                         <x-external-link />
-                                    </a>
+                                    </x-ui.button>
                                 </div>
                             @endcan
                         </x-callout>
@@ -82,11 +78,10 @@
                             </ul>
                             @can('view', $github_app)
                                 <div class="mt-2">
-                                    <a href="{{ getPermissionsPath($github_app) }}" class="button" target="_blank"
-                                        rel="noopener noreferrer">
+                                    <x-ui.button :href="getPermissionsPath($github_app)" target="_blank">
                                         Update on GitHub
                                         <x-external-link />
-                                    </a>
+                                    </x-ui.button>
                                 </div>
                             @endcan
                         </x-callout>

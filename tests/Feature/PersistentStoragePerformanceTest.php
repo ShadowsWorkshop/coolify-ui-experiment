@@ -126,7 +126,7 @@ it('batches volume backup meta and exposes forms for every volume', function () 
 
     expect($component->get('volumeBackupMeta'))->toHaveCount(5)
         ->and($component->get('forms'))->toHaveCount(5)
-        ->and($component->html())->toContain('volumes-col-backup')
+        ->and($component->html())->toContain('data-label="Backup"')
         ->toContain('Backups are saved to S3')
         ->toContain('Backups are stored locally only');
 

@@ -1,7 +1,8 @@
 <?php
 
 use App\Jobs\CoolifyTask;
-use App\Livewire\Server\CloudflareTunnel;
+use App\Livewire\Server\Connection;
+use App\Models\AuditEvent;
 use App\Models\InstanceSettings;
 use App\Models\PrivateKey;
 use App\Models\Server;
@@ -46,24 +47,29 @@ test('update pulls and recreates cloudflared from the compose file that older ve
     actingAsCloudflareTunnelUpdateUser($this->team, 'owner');
     Process::fake(['*' => Process::result(output: '/tmp/cloudflared')]);
 
-    Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-        ->call('updateCloudflareTunnel')
-        ->assertDispatched('cloudflare-tunnel-update-started');
+    $component = Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+        ->call('updateCloudflared')
+        ->assertNotDispatched('error')
+        ->assertDispatched('cloudflare-tunnel-log');
 
     Queue::assertPushed(CoolifyTask::class);
-    $command = RemoteProcessCommand::read(Activity::query()->latest('id')->firstOrFail());
-    expect($command)->toContain('cd /tmp/cloudflared')
+    $activity = Activity::query()->latest('id')->firstOrFail();
+    $component->assertDispatched('activityMonitor', $activity->id);
+    expect(RemoteProcessCommand::read($activity))->toContain('cd /tmp/cloudflared')
         ->toContain('docker compose pull')
-        ->toContain('nohup setsid sh -c');
+        ->toContain('nohup setsid sh -c')
+        ->and(AuditEvent::query()->where('event', 'ui.server.cloudflare_tunnel.update_started')->count())->toBe(1);
 });
 
 test('update stops with an error when the cloudflared compose file is missing', function () {
     actingAsCloudflareTunnelUpdateUser($this->team, 'owner');
     Process::fake(['*' => Process::result(output: '')]);
 
-    Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-        ->call('updateCloudflareTunnel')
-        ->assertNotDispatched('cloudflare-tunnel-update-started');
+    Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+        ->call('updateCloudflared')
+        ->assertDispatched('error')
+        ->assertNotDispatched('cloudflare-tunnel-log')
+        ->assertNotDispatched('activityMonitor');
 
     Queue::assertNothingPushed();
 });
@@ -72,9 +78,10 @@ test('members without update rights cannot update the tunnel', function () {
     actingAsCloudflareTunnelUpdateUser($this->team, 'member');
     Process::fake();
 
-    Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid])
-        ->call('updateCloudflareTunnel')
-        ->assertNotDispatched('cloudflare-tunnel-update-started');
+    Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
+        ->call('updateCloudflared')
+        ->assertNotDispatched('cloudflare-tunnel-log')
+        ->assertNotDispatched('activityMonitor');
 
     Process::assertNothingRan();
     Queue::assertNothingPushed();

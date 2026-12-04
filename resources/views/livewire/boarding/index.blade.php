@@ -22,7 +22,7 @@
                             ] as $onboardingItem)
                                 <div class="flex min-h-14 items-center gap-3 px-4 py-3">
                                     <span
-                                        class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                                        class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                                         <x-reicon :name="$onboardingItem['icon']" class="size-4" />
                                     </span>
                                     <span class="min-w-0">
@@ -40,19 +40,17 @@
                             Continue
                         </x-forms.button>
                         <div
-                            class="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.05]">
-                            <button type="button" wire:click="skipBoarding"
-                                class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-white hover:text-coollabs dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-brand-light">
+                            class="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.025]">
+                            <x-ui.button variant="ghost" size="sm" wire:click="skipBoarding">
                                 <x-reicon name="arrow-right" class="size-3.5 shrink-0" />
                                 Skip setup
-                            </button>
+                            </x-ui.button>
                             <x-modal-input title="Need Help?">
                                 <x-slot:content>
-                                    <button type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-white hover:text-coollabs dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-brand-light">
+                                    <x-ui.button variant="ghost" size="sm">
                                         <x-reicon name="feedback" class="size-3.5 shrink-0" />
                                         Contact support
-                                    </button>
+                                    </x-ui.button>
                                 </x-slot:content>
                                 <livewire:help />
                             </x-modal-input>
@@ -101,7 +99,7 @@
                                 <p class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Use this machine or connect a server you already manage.</p>
                                 <div class="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
                             <button
-                                class="group relative cursor-pointer min-h-36 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                                class="card-tile group relative cursor-pointer min-h-36 p-4 text-left"
                                 wire:target="setServerType('localhost')" wire:click="setServerType('localhost')">
                                 <span role="button" tabindex="0" aria-label="About this machine"
                                     data-tooltip="The machine running Coolify. Not recommended for production workloads due to resource contention."
@@ -125,7 +123,7 @@
 
 
                             <button
-                                class="group relative cursor-pointer min-h-36 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                                class="card-tile group relative cursor-pointer min-h-36 p-4 text-left"
                                 wire:target="setServerType('remote')" wire:click="setServerType('remote')">
                                 <span role="button" tabindex="0" aria-label="About remote servers"
                                     data-tooltip="Any SSH-accessible server, including cloud VPS, bare metal, and self-hosted infrastructure."
@@ -157,7 +155,7 @@
                                     <x-modal-input title="Connect a Hetzner Server" isFullWidth>
                                         <x-slot:content>
                                             <div
-                                                class="group relative cursor-pointer flex h-full min-h-36 flex-col rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
+                                                class="card-tile group relative cursor-pointer flex h-full min-h-36 flex-col p-4 text-left">
                                                 <div class="flex h-full flex-col gap-4 text-left">
                                                     <img src="{{ asset('svgs/hetzner.svg') }}" alt="Hetzner"
                                                         class="size-10 shrink-0">
@@ -175,7 +173,7 @@
                                     <x-modal-input title="Connect a Vultr Server" isFullWidth>
                                         <x-slot:content>
                                             <div
-                                                class="group relative cursor-pointer flex h-full min-h-36 flex-col rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
+                                                class="card-tile group relative cursor-pointer flex h-full min-h-36 flex-col p-4 text-left">
                                                 <div class="flex h-full flex-col gap-4 text-left">
                                                     <img src="https://www.vultr.com/media/logo_ondark.svg" alt="Vultr"
                                                         class="h-10 w-28 shrink-0 object-contain object-left">
@@ -193,7 +191,7 @@
                                     <x-modal-input title="Connect a DigitalOcean Server" isFullWidth>
                                         <x-slot:content>
                                             <div
-                                                class="group relative cursor-pointer flex h-full min-h-36 flex-col rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
+                                                class="card-tile group relative cursor-pointer flex h-full min-h-36 flex-col p-4 text-left">
                                                 <div class="flex h-full flex-col gap-4 text-left">
                                                     <x-digital-ocean-icon class="size-10 shrink-0" />
                                                     <div class="min-h-0 flex-1">
@@ -210,7 +208,7 @@
                                     <x-modal-input title="Connect a Hostinger Server" isFullWidth>
                                         <x-slot:content>
                                             <div
-                                                class="group relative cursor-pointer flex h-full min-h-36 flex-col rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]">
+                                                class="card-tile group relative cursor-pointer flex h-full min-h-36 flex-col p-4 text-left">
                                                 <div class="flex h-full flex-col gap-4 text-left">
                                                     <x-hostinger-icon class="size-10 shrink-0 text-[#673de6]" />
                                                     <div class="min-h-0 flex-1">
@@ -296,7 +294,7 @@
                             @endphp
                             <div class="w-full space-y-4">
                                 <div
-                                    class="rounded-[10px] border border-neutral-200 bg-neutral-50 p-4 dark:border-white/[0.08] dark:bg-white/[0.05]">
+                                    class="rounded-[10px] border border-neutral-200 bg-neutral-50 p-4 dark:border-white/[0.08] dark:bg-white/[0.025]">
                                     <form wire:submit="selectExistingPrivateKey"
                                         class="flex flex-col gap-3 sm:flex-row sm:items-end">
                                         <div class="min-w-0 flex-1">
@@ -321,10 +319,10 @@
                         @endif
                         <div class="grid w-full grid-cols-1 gap-3 lg:grid-cols-2">
                             <button type="button"
-                                class="group flex h-full min-h-28 items-start gap-3 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                                class="card-tile group flex h-full min-h-28 items-start gap-3 p-4 text-left"
                                 wire:target="setPrivateKey('own')" wire:click="setPrivateKey('own')">
                                 <span
-                                    class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                                    class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                                     <x-reicon name="keys" class="size-4" />
                                 </span>
                                 <span class="min-w-0">
@@ -335,10 +333,10 @@
                                 </span>
                             </button>
                             <button type="button"
-                                class="group flex h-full min-h-28 items-start gap-3 rounded-[10px] border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
+                                class="card-tile group flex h-full min-h-28 items-start gap-3 p-4 text-left"
                                 wire:target="setPrivateKey('create')" wire:click="setPrivateKey('create')">
                                 <span
-                                    class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                                    class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                                     <x-reicon name="plus" class="size-4" />
                                 </span>
                                 <span class="min-w-0">
@@ -387,25 +385,11 @@
                                     id="privateKey" rows="8" />
                             @endif
                             @if ($privateKeyType === 'create')
-                                <div class="p-4 bg-warning/10 border border-warning rounded-lg">
-                                    <div class="flex gap-3">
-                                        <svg class="size-5 text-warning flex-shrink-0 mt-0.5" xmlns="http://www.w3.org/2000/svg"
-                                            viewBox="0 0 20 20" fill="currentColor">
-                                            <path fill-rule="evenodd"
-                                                d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z"
-                                                clip-rule="evenodd" />
-                                        </svg>
-                                        <div>
-                                            <p class="font-bold text-warning mb-1">Action Required</p>
-                                            <p class="text-sm dark:text-white text-black">
-                                                Copy the public key above and add it to your server's
-                                                <code
-                                                    class="text-xs bg-coolgray-300 dark:bg-coolgray-400 px-1 py-0.5 rounded">~/.ssh/authorized_keys</code>
-                                                file.
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
+                                <x-ui.notice tone="warning" title="Action Required">
+                                    Copy the public key above and add it to your server's
+                                    <x-ui.code>~/.ssh/authorized_keys</x-ui.code>
+                                    file.
+                                </x-ui.notice>
                             @endif
                             <x-forms.button type="submit" class="w-full lg:w-auto">Save SSH Key</x-forms.button>
                         </form>
@@ -614,19 +598,17 @@
                             Deploy your first resource
                         </x-forms.button>
                         <div
-                            class="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.05]">
-                            <button type="button" wire:click="skipBoarding"
-                                class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-white hover:text-coollabs dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-brand-light">
+                            class="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.025]">
+                            <x-ui.button variant="ghost" size="sm" wire:click="skipBoarding">
                                 <x-reicon name="arrow-right" class="size-3.5 shrink-0" />
                                 Go to dashboard
-                            </button>
+                            </x-ui.button>
                             <x-modal-input title="Need Help?">
                                 <x-slot:content>
-                                    <button type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-white hover:text-coollabs dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-brand-light">
+                                    <x-ui.button variant="ghost" size="sm">
                                         <x-reicon name="feedback" class="size-3.5 shrink-0" />
                                         Contact support
-                                    </button>
+                                    </x-ui.button>
                                 </x-slot:content>
                                 <livewire:help />
                             </x-modal-input>
@@ -639,24 +621,21 @@
         @if ($currentState !== 'welcome' && $currentState !== 'create-resource')
             <div class="mx-auto mt-6 flex w-full max-w-3xl flex-col items-center gap-3">
                 <div
-                    class="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.05]">
-                    <button type="button" wire:click="skipBoarding"
-                        class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-white hover:text-coollabs dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-brand-light">
+                    class="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.025]">
+                    <x-ui.button variant="ghost" size="sm" wire:click="skipBoarding">
                         <x-reicon name="arrow-right" class="size-3.5 shrink-0" />
                         Skip setup
-                    </button>
-                    <button type="button" wire:click="restartBoarding"
-                        class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-white hover:text-coollabs dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-brand-light">
+                    </x-ui.button>
+                    <x-ui.button variant="ghost" size="sm" wire:click="restartBoarding">
                         <x-reicon name="restart" class="size-3.5 shrink-0" />
                         Restart
-                    </button>
+                    </x-ui.button>
                     <x-modal-input title="Need Help?">
                         <x-slot:content>
-                            <button type="button"
-                                class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-white hover:text-coollabs dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-brand-light">
+                            <x-ui.button variant="ghost" size="sm">
                                 <x-reicon name="feedback" class="size-3.5 shrink-0" />
                                 Contact support
-                            </button>
+                            </x-ui.button>
                         </x-slot:content>
                         <livewire:help />
                     </x-modal-input>

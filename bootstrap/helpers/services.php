@@ -59,7 +59,7 @@ function resource_logo_url(string $name): string
  * The logo of a resource, the same one shown on the "New resource" page: the database engine,
  * the service template, or how the application is built. Null when there is no specific logo.
  *
- * Applications with a domain also get the favicon URL of their first domain. The browser loads it
+ * An application with an uploaded icon shows that icon. Applications with a domain also get the favicon URL of their first domain. The browser loads it
  * and shows it in place of the logo when it loads. Coolify itself never requests it. Applications
  * behind HTTP basic auth get no favicon: the request makes the browser ask for the credentials.
  *
@@ -90,6 +90,10 @@ function resource_logo(Model $resource): ?array
     }
 
     if ($resource instanceof Application) {
+        // An icon uploaded on the General page wins over the build logo and the favicon.
+        if ($resource->icon_path) {
+            return ['src' => application_icon_url($resource), 'dark' => null, 'fallback' => null, 'padded' => false, 'favicon' => null];
+        }
         $logo = match (true) {
             $resource->build_pack === 'dockerimage' => $resourceLogo('docker-image'),
             $resource->build_pack === 'dockerfile' => $resourceLogo('dockerfile'),
@@ -112,7 +116,7 @@ function resource_logo(Model $resource): ?array
         'postgresql' => $resourceLogo('postgres'),
         'mysql' => $resourceLogo('mysql'),
         'mariadb' => $resourceLogo('mariadb'),
-        'mongodb' => $resourceLogo('mongodb'),
+        'mongodb' => $resourceLogo('mongodb', true),
         'redis' => $resourceLogo('redis'),
         'keydb' => $resourceLogo('keydb', true),
         'dragonfly' => $resourceLogo('dragonfly', true),

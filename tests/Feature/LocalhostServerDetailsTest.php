@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Server\Overview;
 use App\Livewire\Server\Show;
 use App\Models\InstanceSettings;
 use App\Models\PrivateKey;
@@ -66,7 +67,7 @@ it('shows a fetch server details action on localhost when metadata is missing', 
         'is_usable' => true,
     ]);
 
-    Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
+    Livewire::test(Overview::class, ['server_uuid' => $this->server->uuid])
         ->assertSee('Fetch server details')
         ->assertDontSee('Ubuntu 22.04.3 LTS');
 });
@@ -87,13 +88,13 @@ it('renders stored localhost server details instead of the fetch action', functi
     $this->server->rememberDockerVersion('29.4.3-ce');
     $this->server->rememberComposeVersion('v2.32.4');
 
-    Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
-        ->assertSee('Operating system')
+    $this->server->settings()->update(['is_reachable' => true, 'is_usable' => true]);
+
+    Livewire::test(Overview::class, ['server_uuid' => $this->server->uuid])
         ->assertSee('Ubuntu 22.04.3 LTS')
-        ->assertSee('x86_64')
-        ->assertSee('Docker version')
+        ->assertSee('Docker')
         ->assertSee('29.4.3')
-        ->assertSee('Compose version')
+        ->assertSee('Compose')
         ->assertSee('2.32.4')
         ->assertSee('Refresh details')
         ->assertDontSee('Fetch server details');
@@ -109,13 +110,12 @@ it('fetches localhost server details from the overview action', function () {
         '*' => Process::result(output: localhostMetadataProcessOutput(), exitCode: 0),
     ]);
 
-    Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
+    Livewire::test(Overview::class, ['server_uuid' => $this->server->uuid])
         ->call('refreshServerMetadata')
-        ->assertSee('Operating system')
         ->assertSee('Ubuntu 22.04.3 LTS')
-        ->assertSee('Docker version')
+        ->assertSee('Docker')
         ->assertSee('29.4.3')
-        ->assertSee('Compose version')
+        ->assertSee('Compose')
         ->assertSee('2.32.4');
 
     $server = $this->server->fresh();
@@ -163,9 +163,8 @@ it('refetches localhost compose version from the overview refresh action', funct
         '*' => Process::result(output: localhostMetadataProcessOutput(), exitCode: 0),
     ]);
 
-    Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
-        ->assertSee('Compose version')
-        ->assertSee('N/A')
+    Livewire::test(Overview::class, ['server_uuid' => $this->server->uuid])
+        ->assertDontSee('2.32.4')
         ->call('refreshServerMetadata')
         ->assertSee('2.32.4');
 
@@ -207,17 +206,16 @@ it('shows validation-only menus as disabled until the server is validated', func
         'is_usable' => false,
     ]);
 
+    // Registries is nested under Docker (shown when a Docker page is open); Docker itself opens Docker Cleanup.
     $validationOnlyRoutes = collect([
         'server.docker-cleanup',
-        'server.ca-certificate',
         'server.proxy',
         'server.resources',
-        'server.registries',
         'server.command',
     ])->map(fn (string $name): string => 'href="'.route($name, ['server_uuid' => $this->server->uuid]).'"');
 
     $component = Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
-        ->assertSee('Docker Cleanup')
+        ->assertSee('Docker')
         ->assertSee('aria-disabled="true"', false);
     $validationOnlyRoutes->each(fn (string $href) => $component->assertDontSee($href, false));
 
@@ -255,4 +253,43 @@ it('disables remote-only menus until a remote server is validated', function () 
 
     $component = Livewire::test(Show::class, ['server_uuid' => $remoteServer->uuid]);
     $remoteOnlyRoutes->each(fn (string $href) => $component->assertSee($href, false));
+});
+
+it('groups the Docker pages under one Docker item, with Volumes marked as coming soon', function () {
+    $this->server->settings()->update(['is_reachable' => true, 'is_usable' => true]);
+    $route = fn (string $name): string => 'href="'.route($name, ['server_uuid' => $this->server->uuid]).'"';
+
+    Livewire::test(\App\Livewire\Server\DockerCleanup::class, ['server_uuid' => $this->server->uuid])
+        ->assertSeeInOrder(['Docker', 'Cleanup', 'Images', 'Registries', 'Containers', 'Soon', 'Volumes', 'Soon'])
+        // Docker opens and closes its list; it is not a link.
+        ->assertSee('aria-controls="page-server-menu-docker"', false)
+        ->assertSee($route('server.docker-images'), false)
+        ->assertSee($route('server.registries'), false)
+        ->assertDontSee('Docker Cleanup</span>', false);
+});
+
+it('shows the server timezone with a country flag', function () {
+    $this->server->settings()->update(['server_timezone' => 'Europe/Berlin']);
+
+    $countries = Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
+        ->assertSee('Server timezone')
+        ->assertDontSee('Auto detect')
+        ->assertSeeInOrder(['Server timezone', 'Server role', 'Server mode'])
+        ->instance()->timezoneCountries;
+
+    expect($countries['Europe/Berlin'])->toBe('de')
+        ->and($countries['UTC'])->toBeNull();
+});
+
+it('keeps the server role of localhost read-only', function () {
+    $this->server->settings()->update(['is_reachable' => true, 'is_usable' => true, 'server_role' => 'both']);
+
+    Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
+        ->assertSee('Cannot be changed on the Coolify server.')
+        ->set('serverRole', 'deployment')
+        ->call('requestServerRoleChange')
+        ->assertSet('serverRole', 'both')
+        ->assertDispatched('error', 'The role of the Coolify server cannot be changed.');
+
+    expect($this->server->settings->fresh()->effectiveServerRole()->value)->toBe('both');
 });

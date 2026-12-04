@@ -59,11 +59,12 @@
     </p>
     @can('update', $private_key)
         <div x-cloak x-show="askPassword && !revealed" class="flex items-end gap-2">
-            <div class="flex-1">
-                <label class="text-[13px] font-medium">Enter your password to reveal the private key</label>
-                <input type="password" class="w-full input" x-model="password" autocomplete="current-password"
-                    x-on:keydown.enter.prevent="reveal()" placeholder="Enter your password">
-            </div>
+            <x-ui.field class="flex-1" label="Enter your password to reveal the private key"
+                for="reveal-private-key-password-{{ $private_key->id }}">
+                <x-ui.input type="password" :reveal="false" id="reveal-private-key-password-{{ $private_key->id }}"
+                    x-model="password" autocomplete="current-password"
+                    x-on:keydown.enter.prevent="reveal()" placeholder="Enter your password" />
+            </x-ui.field>
             <x-forms.button type="button" x-on:click="reveal()" x-bind:disabled="!password || revealing">
                 Reveal
             </x-forms.button>

@@ -12,50 +12,42 @@
                 </p>
             </div>
             @can('createAnyResource')
-                <div x-data="{ dropdownOpen: false }" class="relative w-fit shrink-0"
-                    @click.outside="dropdownOpen = false" @keydown.escape.window="dropdownOpen = false">
-                    <button type="button" @click="dropdownOpen = !dropdownOpen"
-                        class="button button-highlighted"
-                        aria-haspopup="menu" :aria-expanded="dropdownOpen">
-                        <x-reicon name="plus" class="size-3.5" />
-                        New source
-                        <x-reicon name="chevron-down" class="size-3 opacity-55" />
-                    </button>
-
-                    <div x-cloak x-show="dropdownOpen" x-transition.origin.top.right role="menu"
-                        class="listbox-panel left-auto! right-0! z-[90]! w-52! min-w-52!">
-                        <x-modal-input title="New GitHub App" :closeOutside="false">
-                            <x-slot:content>
-                                <button type="button" @click="dropdownOpen = false"
-                                    class="listbox-option justify-start! gap-2.5!" role="menuitem">
-                                    <x-git-icon class="size-3.5 shrink-0 opacity-70" git="App\Models\GithubApp" />
-                                    GitHub App
-                                </button>
-                            </x-slot:content>
-                            <livewire:source.github.create />
-                        </x-modal-input>
-                        <x-modal-input title="New GitLab App" :closeOutside="false">
-                            <x-slot:content>
-                                <button type="button" @click="dropdownOpen = false"
-                                    class="listbox-option justify-start! gap-2.5!" role="menuitem">
-                                    <x-git-icon class="size-3.5 shrink-0 opacity-70" git="App\Models\GitlabApp" />
-                                    GitLab App
-                                </button>
-                            </x-slot:content>
-                            <livewire:source.gitlab.create />
-                        </x-modal-input>
-                        <x-modal-input title="New Gitea / Forgejo App" :closeOutside="false">
-                            <x-slot:content>
-                                <button type="button" @click="dropdownOpen = false"
-                                    class="listbox-option justify-start! gap-2.5!" role="menuitem">
-                                    <x-git-icon class="size-3.5 shrink-0 opacity-70" git="App\Models\GiteaApp" />
-                                    Gitea / Forgejo App
-                                </button>
-                            </x-slot:content>
-                            <livewire:source.gitea.create />
-                        </x-modal-input>
-                    </div>
-                </div>
+                <x-ui.menu hover label="New source" class="w-fit shrink-0" panel-class="w-52 min-w-52">
+                    <x-slot:trigger>
+                        <x-ui.button variant="primary">
+                            <x-reicon name="plus" class="size-3.5" />
+                            New source
+                            <x-reicon name="chevron-down" class="size-3 opacity-55" />
+                        </x-ui.button>
+                    </x-slot:trigger>
+                    <x-modal-input title="New GitHub App" :closeOutside="false">
+                        <x-slot:content>
+                            <x-ui.menu.item class="gap-2.5!">
+                                <x-git-icon class="size-3.5 shrink-0 opacity-70" git="App\Models\GithubApp" />
+                                GitHub App
+                            </x-ui.menu.item>
+                        </x-slot:content>
+                        <livewire:source.github.create />
+                    </x-modal-input>
+                    <x-modal-input title="New GitLab App" :closeOutside="false">
+                        <x-slot:content>
+                            <x-ui.menu.item class="gap-2.5!">
+                                <x-git-icon class="size-3.5 shrink-0 opacity-70" git="App\Models\GitlabApp" />
+                                GitLab App
+                            </x-ui.menu.item>
+                        </x-slot:content>
+                        <livewire:source.gitlab.create />
+                    </x-modal-input>
+                    <x-modal-input title="New Gitea / Forgejo App" :closeOutside="false">
+                        <x-slot:content>
+                            <x-ui.menu.item class="gap-2.5!">
+                                <x-git-icon class="size-3.5 shrink-0 opacity-70" git="App\Models\GiteaApp" />
+                                Gitea / Forgejo App
+                            </x-ui.menu.item>
+                        </x-slot:content>
+                        <livewire:source.gitea.create />
+                    </x-modal-input>
+                </x-ui.menu>
             @endcan
         </header>
 
@@ -88,92 +80,36 @@
             @include('livewire.shared.list-search-controls', ['placeholder' => 'Search sources'])
             <div x-cloak x-show="viewMode === 'grid'" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ($sources as $source)
-                    @if ($source->getMorphClass() === 'App\Models\GithubApp')
-                        <a x-show="matches(@js([$source->name, 'GitHub', $source->organization, $source->isConnected() ? 'Connected' : 'Setup incomplete']))" class="group flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                            {{ wireNavigate() }}
-                            href="{{ route('source.github.show', ['github_app_uuid' => data_get($source, 'uuid')]) }}">
-                            <div class="flex items-start gap-3">
-                                <div
-                                    class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
-                                    <x-git-icon class="size-4" git="App\Models\GithubApp" />
-                                </div>
-                                <div class="min-w-0 flex-1">
-                                    <h2 class="truncate text-[13px]! leading-4! font-semibold! text-black dark:text-fg">
-                                        {{ $source->name }}
-                                    </h2>
-                                    <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">
-                                        {{ $source->organization ? "GitHub · {$source->organization}" : 'GitHub' }}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div class="mt-auto pt-4">
-                                @if ($source->isConnected())
-                                    <x-status-badge label="Connected" type="success" />
-                                @else
-                                    <x-status-badge label="Setup incomplete" type="warning" />
-                                @endif
-                            </div>
-                        </a>
-                    @elseif ($source->getMorphClass() === 'App\Models\GitlabApp')
-                        <a x-show="matches(@js([$source->name, 'GitLab', $source->group_name, $source->isConnected() ? 'Connected' : 'Setup incomplete']))" class="group flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                            {{ wireNavigate() }}
-                            href="{{ route('source.gitlab.show', ['gitlab_app_uuid' => data_get($source, 'uuid')]) }}">
-                            <div class="flex items-start gap-3">
-                                <div
-                                    class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
-                                    <x-git-icon class="size-4" git="App\Models\GitlabApp" />
-                                </div>
-                                <div class="min-w-0 flex-1">
-                                    <h2 class="truncate text-[13px]! leading-4! font-semibold! text-black dark:text-fg">
-                                        {{ $source->name }}
-                                    </h2>
-                                    <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">
-                                        {{ $source->group_name ? "GitLab · {$source->group_name}" : 'GitLab' }}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div class="mt-auto pt-4">
-                                @if ($source->isConnected())
-                                    <x-status-badge label="Connected" type="success" />
-                                @else
-                                    <x-status-badge label="Setup required" type="warning" />
-                                @endif
-                            </div>
-                        </a>
-                    @elseif ($source->getMorphClass() === 'App\Models\GiteaApp')
-                        <a x-show="matches(@js([$source->name, 'Gitea', 'Forgejo', $source->organization, $source->isConnected() ? 'Connected' : 'Setup incomplete']))" class="group flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                            {{ wireNavigate() }}
-                            href="{{ route('source.gitea.show', ['gitea_app_uuid' => data_get($source, 'uuid')]) }}">
-                            <div class="flex items-start gap-3">
-                                <div
-                                    class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
-                                    <x-git-icon class="size-4" git="App\Models\GiteaApp" />
-                                </div>
-                                <div class="min-w-0 flex-1">
-                                    <h2 class="truncate text-[13px]! leading-4! font-semibold! text-black dark:text-fg">
-                                        {{ $source->name }}
-                                    </h2>
-                                    <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">
-                                        {{ $source->organization ? "Gitea · {$source->organization}" : 'Gitea' }}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div class="mt-auto pt-4">
-                                @if ($source->isConnected())
-                                    <x-status-badge label="Connected" type="success" />
-                                @else
-                                    <x-status-badge label="Setup required" type="warning" />
-                                @endif
-                            </div>
-                        </a>
-                    @endif
+                    @php
+                        $morph = $source->getMorphClass();
+                        [$provider, $organization, $href, $searchTerms] = match ($morph) {
+                            'App\\Models\\GithubApp' => ['GitHub', $source->organization, route('source.github.show', ['github_app_uuid' => data_get($source, 'uuid')]), [$source->name, 'GitHub', $source->organization]],
+                            'App\\Models\\GiteaApp' => ['Gitea', $source->organization, route('source.gitea.show', ['gitea_app_uuid' => data_get($source, 'uuid')]), [$source->name, 'Gitea', 'Forgejo', $source->organization]],
+                            default => ['GitLab', $source->group_name, route('source.gitlab.show', ['gitlab_app_uuid' => data_get($source, 'uuid')]), [$source->name, 'GitLab', $source->group_name]],
+                        };
+                        $searchTerms[] = $source->isConnected() ? 'Connected' : 'Setup incomplete';
+                        $description = $organization ? "{$provider} · {$organization}" : $provider;
+                    @endphp
+                    <x-ui.card :name="$source->name" :href="$href"
+                        :description="$description"
+                        x-show="matches({{ \Illuminate\Support\Js::from($searchTerms) }})">
+                        <x-slot:avatar><x-git-icon class="size-4" :git="$morph" /></x-slot:avatar>
+                        <x-slot:pinned>
+                            @if ($source->isConnected())
+                                <x-status-badge label="Connected" type="success" />
+                            @else
+                                <x-status-badge :label="$morph === 'App\\Models\\GithubApp' ? 'Setup incomplete' : 'Setup required'" type="warning" />
+                            @endif
+                        </x-slot:pinned>
+                    </x-ui.card>
                 @endforeach
             </div>
-            <div x-show="viewMode === 'table'" class="overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
-                <div class="grid min-w-[620px] grid-cols-[minmax(0,1fr)_minmax(10rem,.7fr)_9rem] border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-faint"><div>Source</div><div>Provider</div><div>Status</div></div>
+            <x-ui.table x-show="viewMode === 'table'" columns="minmax(0,1fr) minmax(10rem,.7fr) 9rem" label="Sources" min-width="620px">
+                <x-slot:head>
+                    <x-ui.table.th>Source</x-ui.table.th>
+                    <x-ui.table.th>Provider</x-ui.table.th>
+                    <x-ui.table.th>Status</x-ui.table.th>
+                </x-slot:head>
                 @foreach ($sources as $source)
                     @php
                         [$provider, $organization, $href] = match ($source->getMorphClass()) {
@@ -182,13 +118,14 @@
                             default => ['GitLab', $source->group_name, route('source.gitlab.show', ['gitlab_app_uuid' => $source->uuid])],
                         };
                     @endphp
-                    <a x-show="matches(@js([$source->name, $provider, $organization, $source->isConnected() ? 'Connected' : 'Setup incomplete']))" {{ wireNavigate() }} href="{{ $href }}" class="grid min-h-14 min-w-[620px] grid-cols-[minmax(0,1fr)_minmax(10rem,.7fr)_9rem] items-center border-b border-neutral-200 px-4 py-2.5 text-[12px] transition-colors last:border-b-0 hover:bg-neutral-50 hover:no-underline dark:border-white/[0.07] dark:hover:bg-white/[0.025]">
-                        <div class="truncate font-semibold text-black dark:text-fg">{{ $source->name }}</div>
-                        <div class="truncate text-neutral-500 dark:text-fg-dim">{{ $organization ? "{$provider} · {$organization}" : $provider }}</div>
-                        <div><x-status-badge :label="$source->isConnected() ? 'Connected' : 'Setup incomplete'" :type="$source->isConnected() ? 'success' : 'warning'" /></div>
-                    </a>
+                    <x-ui.table.row :href="$href"
+                        x-show="matches({{ \Illuminate\Support\Js::from([$source->name, $provider, $organization, $source->isConnected() ? 'Connected' : 'Setup incomplete']) }})">
+                        <x-ui.table.cell label="Source" class="truncate font-semibold text-black dark:text-fg">{{ $source->name }}</x-ui.table.cell>
+                        <x-ui.table.cell label="Provider" class="truncate text-neutral-500 dark:text-fg-dim">{{ $organization ? "{$provider} · {$organization}" : $provider }}</x-ui.table.cell>
+                        <x-ui.table.cell label="Status"><x-status-badge :label="$source->isConnected() ? 'Connected' : 'Setup incomplete'" :type="$source->isConnected() ? 'success' : 'warning'" /></x-ui.table.cell>
+                    </x-ui.table.row>
                 @endforeach
-            </div>
+            </x-ui.table>
             @include('livewire.shared.list-search-empty', ['label' => 'sources'])
             </div>
         @endif

@@ -40,37 +40,16 @@
                     @if (! $backup->dump_all)
                         <div class="w-full" x-data="{
                             value: @entangle('databasesToBackup'),
-                            draft: '',
                             get databases() {
                                 return (this.value || '').split(',').map(name => name.trim()).filter(Boolean);
                             },
-                            addDatabase() {
-                                const names = this.draft.split(',').map(name => name.trim()).filter(Boolean);
-                                if (names.length === 0) return;
-                                this.value = [...new Set([...this.databases, ...names])].join(',');
-                                this.draft = '';
-                            },
-                            removeDatabase(index) {
-                                this.value = this.databases.filter((_, itemIndex) => itemIndex !== index).join(',');
+                            set databases(names) {
+                                this.value = [...new Set(names)].join(',');
                             },
                         }">
-                            <label class="mb-1.5 block text-sm font-medium">Databases to back up</label>
-                            <div class="chip-input">
-                                <template x-for="(database, index) in databases" :key="database">
-                                    <span class="chip font-mono">
-                                        <span x-text="database"></span>
-                                        <button type="button" @click="removeDatabase(index)"
-                                            class="chip-remove"
-                                            :aria-label="`Remove ${database}`">
-                                            <x-reicon name="x" class="size-3" />
-                                        </button>
-                                    </span>
-                                </template>
-                                <input x-model="draft" @keydown.enter.prevent="addDatabase()"
-                                    @keydown="if ($event.key === ',') { $event.preventDefault(); addDatabase(); }"
-                                    @blur="addDatabase()" type="text"
-                                    placeholder="Type a database and press Enter" />
-                            </div>
+                            <label for="databases-to-backup" class="mb-1.5 block text-sm font-medium">Databases to back up</label>
+                            <x-ui.tag-input id="databases-to-backup" x-model="databases" placeholder="Type a database and press Enter"
+                                :value="str($databasesToBackup ?? '')->explode(',')->map(fn ($name) => trim($name))->filter()->values()->all()" />
                             <p class="mt-1.5 text-xs text-neutral-500 dark:text-fg-dim">
                                 @if ($isServiceSqlDatabase)
                                     Add one or more database names. Leave empty to back up the database that the container env names.

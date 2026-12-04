@@ -21,6 +21,7 @@ When you add a model or a setting to the transfer, add it to this file too.
 | ➕ | Port | other than 22, if the VM allows it |
 | ✅ | Proxy: redirect | redirect enabled + target URL |
 | ✅ | Proxy: custom error page | custom HTML (`proxy_error_page`) |
+| ➕ | Proxy: custom 502, 504 and maintenance pages | custom HTML (`proxy_error_pages`) |
 | ➕ | Server role / build server | mark a second server as a build server |
 | ⚠️ | Cloud provider link | Hetzner/Vultr/DigitalOcean/Hostinger server ID + cloud provider token (needs a real cloud server) |
 | ⚠️ | Swarm | swarm manager / worker + swarm cluster + swarm destination (needs a swarm server) |

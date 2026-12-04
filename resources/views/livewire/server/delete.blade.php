@@ -11,7 +11,7 @@
 
         <div class="application-settings-form w-full">
             @if (! $server->is_coolify_host)
-                <x-application.settings-section id="server-danger-section" title="Delete server"
+                <x-ui.section id="server-danger-section" title="Delete server"
                     helper="Permanently remove this server and its configuration from Coolify."
                     class="server-danger-section">
                     <x-danger-zone title="This action cannot be undone">
@@ -84,7 +84,7 @@
                             shortConfirmationLabel="Server Name" />
                         </x-slot:action>
                     </x-danger-zone>
-                </x-application.settings-section>
+                </x-ui.section>
             @endif
         </div>
     </div>

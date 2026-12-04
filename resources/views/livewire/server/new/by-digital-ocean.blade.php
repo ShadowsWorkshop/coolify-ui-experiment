@@ -15,22 +15,20 @@
     @elseif ($current_step === 2)
         <div wire:init="loadDigitalOceanData">
             @if ($loading_data)
-                <x-application.settings-section title="Loading DigitalOcean"
+                <x-ui.section title="Loading DigitalOcean"
                     description="Fetching regions, sizes, images, and account resources.">
                     <x-skeleton.form :fields="6" label="Loading DigitalOcean data" />
-                </x-application.settings-section>
+                </x-ui.section>
             @elseif ($provider_data_error)
-                <x-application.settings-section title="Unable to load DigitalOcean"
+                <x-ui.section title="Unable to load DigitalOcean"
                     description="The selected token could not access the provider API.">
-                    <x-callout type="error" title="Provider request failed">
+                    <x-ui.notice tone="error" title="Provider request failed">
                         <pre class="mt-2 whitespace-pre-wrap break-words text-[11px]">{{ $provider_data_error }}</pre>
-                    </x-callout>
+                    </x-ui.notice>
                     <div class="mt-4">
-                        <a class="button"
-                            href="{{ route('server.create.type', ['type' => 'digital-ocean']) }}"
-                            {{ wireNavigate() }}>Select another token</a>
+                        <x-ui.button :href="route('server.create.type', ['type' => 'digital-ocean'])" navigate>Select another token</x-ui.button>
                     </div>
-                </x-application.settings-section>
+                </x-ui.section>
             @else
                 @php
                     $regionOptions = collect($regions)->map(fn ($region) => [
@@ -67,17 +65,15 @@
                 @endphp
 
                 <form wire:submit="submit" class="flex flex-col gap-6">
-                    <x-application.settings-section title="DigitalOcean Droplet"
+                    <x-ui.section title="DigitalOcean Droplet"
                         description="Choose the region, size, image, and Coolify SSH key.">
                         <x-slot:actions>
-                            <button type="submit"
-                                class="button button-highlighted"
-                                @disabled(!$private_key_id)>
+                            <x-ui.button type="submit" variant="primary" :disabled="!$private_key_id">
                                 Buy and create
                                 @if ($this->selectedDropletPrice)
                                     <span class="opacity-70">· {{ $this->selectedDropletPrice }}/mo</span>
                                 @endif
-                            </button>
+                            </x-ui.button>
                         </x-slot:actions>
 
                         <div class="grid gap-4 lg:grid-cols-2">
@@ -94,38 +90,32 @@
                                 :disabled="!$selected_size" placeholder="Select an image"
                                 :options="$imageOptions" />
                             @if ($private_keys->isEmpty())
-                                <div>
-                                    <label class="mb-1.5 flex w-fit items-center gap-1.5">Private key
-                                        <x-highlighted text="*" />
-                                    </label>
-                                    <div
-                                        class="flex min-h-8 items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2">
-                                        <span class="text-[11px] text-neutral-600 dark:text-fg-dim">A private key is required.</span>
-                                        <x-modal-input title="New Private Key">
-                                            <x-slot:content>
-                                                <button type="button" class="button">Create key</button>
-                                            </x-slot:content>
-                                            <livewire:security.private-key.create :modal_mode="true" from="server" />
-                                        </x-modal-input>
-                                    </div>
-                                </div>
+                                <x-ui.field label="Private key" required>
+                                    <x-ui.notice variant="row" tone="warning" title="A private key is required.">
+                                        <x-slot:action>
+                                            <x-modal-input title="New Private Key">
+                                                <x-slot:content>
+                                                    <x-ui.button size="sm">Create key</x-ui.button>
+                                                </x-slot:content>
+                                                <livewire:security.private-key.create :modal_mode="true" from="server" />
+                                            </x-modal-input>
+                                        </x-slot:action>
+                                    </x-ui.notice>
+                                </x-ui.field>
                             @else
                                 <x-forms.listbox id="private_key_id" label="Private key" required
                                     placeholder="Select a private key" :options="$privateKeyOptions"
                                     helper="This key is added to the Droplet automatically." />
                             @endif
                         </div>
-                    </x-application.settings-section>
+                    </x-ui.section>
 
-                    <x-application.settings-section title="Advanced options"
+                    <x-ui.section title="Advanced options"
                         description="Provider SSH keys, networking, monitoring, and cloud-init.">
                         @if (count($this->advancedDigitalOceanOptionsSummary) > 0)
                             <div class="mb-4 flex flex-wrap gap-1.5">
                                 @foreach ($this->advancedDigitalOceanOptionsSummary as $summaryItem)
-                                    <span
-                                        class="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600 dark:bg-white/[0.06] dark:text-fg-dim">
-                                        {{ $summaryItem }}
-                                    </span>
+                                    <x-ui.badge variant="tag">{{ $summaryItem }}</x-ui.badge>
                                 @endforeach
                             </div>
                         @endif
@@ -145,17 +135,17 @@
 
                             <div class="border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
                                 @if (!$show_cloud_init_script && blank($cloud_init_script) && blank($selected_cloud_init_script_id))
-                                    <button type="button" class="button" wire:click="showCloudInitScript">
-                                        <x-reicon name="plus" class="size-3.5" />
+                                    <x-ui.button wire:click="showCloudInitScript">
+                                        <x-ui.icon name="plus" :size="14" />
                                         Add cloud-init script
-                                    </button>
+                                    </x-ui.button>
                                 @else
                                     <div class="flex flex-col gap-4">
                                         <div class="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
                                             <x-forms.listbox id="selected_cloud_init_script_id"
                                                 label="Saved cloud-init script" live :options="$scriptOptions" />
-                                            <button type="button" class="button"
-                                                wire:click="clearCloudInitScript">Clear</button>
+                                            <x-ui.button
+                                                wire:click="clearCloudInitScript">Clear</x-ui.button>
                                         </div>
                                         <x-forms.textarea id="cloud_init_script" label="Cloud-init script"
                                             rows="8" monospace />
@@ -170,7 +160,7 @@
                                 @endif
                             </div>
                         </div>
-                    </x-application.settings-section>
+                    </x-ui.section>
                     @include('livewire.server.new.partials.image-scanning')
                 </form>
             @endif

@@ -75,22 +75,16 @@
                                 <x-application.settings-section title="Complete GitHub installation"
                                     description="Choose which repositories this GitHub App can access before using it as a source.">
                                     <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-                                        <div class="flex items-start gap-3">
-                                            <div
-                                                class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
-                                                <x-reicon name="alert-triangle" class="size-4" />
-                                            </div>
-                                            <p class="max-w-xl text-[12px] leading-5 text-neutral-500 dark:text-fg-dim">
-                                                Repository access has not been installed yet. Complete this step before attaching the
-                                                source to an application.
-                                            </p>
-                                        </div>
+                                        <x-ui.notice tone="warning" class="max-w-xl">
+                                            Repository access has not been installed yet. Complete this step before attaching the
+                                            source to an application.
+                                        </x-ui.notice>
                                         @can('update', $github_app)
-                                        <a class="button shrink-0 button-highlighted"
-                                            href="{{ getInstallationPath($github_app) }}">
+                                        <x-ui.button variant="primary" class="shrink-0"
+                                            :href="getInstallationPath($github_app)">
                                             Install repositories
                                             <x-external-link />
-                                        </a>
+                                        </x-ui.button>
                                         @endcan
                                     </div>
                                 </x-application.settings-section>
@@ -125,14 +119,14 @@
                                             Sync name
                                         </x-forms.button>
                                         @can('update', $github_app)
-                                            <a href="{{ $this->getGithubAppNameUpdatePath() }}" class="button">
+                                            <x-ui.button :href="$this->getGithubAppNameUpdatePath()">
                                                 Rename
                                                 <x-external-link />
-                                            </a>
-                                            <a href="{{ getInstallationPath($github_app) }}" class="button">
+                                            </x-ui.button>
+                                            <x-ui.button :href="getInstallationPath($github_app)">
                                                 Repositories
                                                 <x-external-link />
-                                            </a>
+                                            </x-ui.button>
                                         @endcan
                                     </x-slot:actions>
 
@@ -308,11 +302,9 @@
                                 </p>
                             @endif
 
-                            <div
-                                class="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[12px] leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-dim">
-                                <p class="font-medium text-black dark:text-fg">Mandatory permissions</p>
-                                <p class="mt-1">Contents: read · Metadata: read · Email: read</p>
-                            </div>
+                            <x-ui.notice tone="info" title="Mandatory permissions">
+                                Contents: read · Metadata: read · Email: read
+                            </x-ui.notice>
 
                             <x-forms.listbox id="preview_deployment_permissions"
                                 label="Preview deployment access" :options="[
@@ -338,11 +330,10 @@
                                     ? 'Adds the organization Self-hosted runners (write) and Actions (read) permissions and the Workflow job webhook event.'
                                     : 'Only GitHub Apps that belong to an organization can run workflow jobs. Delete this source and create a new one with an organization.'" />
 
-                            <button type="button"
-                                class="button mt-auto w-full justify-center button-highlighted"
+                            <x-ui.button variant="primary" class="mt-auto w-full justify-center"
                                 x-on:click.prevent="createGithubApp(webhookEndpoint, useCustomWebhookEndpoint, customWebhookEndpoint, $wire.preview_deployment_permissions, $wire.deployment_status_permissions, {{ Illuminate\Support\Js::from($administration) }}, $wire.github_runners)">
                                 Register with GitHub
-                            </button>
+                            </x-ui.button>
                         </div>
                     </x-application.settings-section>
                 </div>
@@ -356,18 +347,17 @@
 
                         <div class="flex min-h-[24rem] flex-1 flex-col">
                             <div
-                                class="flex size-10 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                                class="flex size-10 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                                 <x-reicon name="settings" class="size-5" />
                             </div>
                             <p class="mt-4 max-w-md text-[12px] leading-5 text-neutral-500 dark:text-fg-dim">
                                 Use this path when the automated GitHub manifest flow is unavailable or you need
                                 complete control over the App configuration.
                             </p>
-                            <button type="button" class="button mt-auto w-fit"
-                                wire:click.prevent="createGithubAppManually">
+                            <x-ui.button class="mt-auto w-fit" wire:click.prevent="createGithubAppManually">
                                 Continue manually
                                 <x-reicon name="arrow-right" class="size-3.5" />
-                            </button>
+                            </x-ui.button>
                         </div>
                     </x-application.settings-section>
                 </div>

@@ -5,6 +5,7 @@ namespace App\Livewire\ImageScan;
 use App\Actions\ImageScan\ScanImage;
 use App\Actions\ImageScan\SetServerImageScanning;
 use App\Jobs\PrepareImageScannerJob;
+use App\Jobs\ServerManagerJob;
 use App\Models\Server;
 use App\Models\ServerSetting;
 use App\Services\ImageScan\ImageRef;
@@ -12,6 +13,7 @@ use App\Services\ImageScan\ImageScanningRefused;
 use App\Services\ImageScan\ScannerCommands;
 use App\Traits\ListensToTeamChannel;
 use Carbon\CarbonImmutable;
+use Cron\CronExpression;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -32,6 +34,8 @@ class ServerImageScanning extends Component
     public string $scannerGrypeTimeout = '';
 
     public string $scannerCpus = '';
+
+    public string $scannerUpdateTime = '';
 
     public function getListeners()
     {
@@ -58,10 +62,24 @@ class ServerImageScanning extends Component
 
         return [
             'scannerMemoryMb' => ['image_scan_memory_mb', $strings(ScannerCommands::memoryOptionsMb($this->server)), 'image_scanner_memory_changed', 'Scanner memory limit saved. It applies to the next scan.'],
-            'scannerSyftTimeout' => ['image_scan_syft_timeout', $strings(ServerSetting::IMAGE_SCAN_TIMEOUT_OPTIONS_SECONDS), 'image_scanner_syft_timeout_changed', 'Syft time limit saved. It applies to the next scan.'],
-            'scannerGrypeTimeout' => ['image_scan_grype_timeout', $strings(ServerSetting::IMAGE_SCAN_TIMEOUT_OPTIONS_SECONDS), 'image_scanner_grype_timeout_changed', 'Grype time limit saved. It applies to the next scan.'],
+            'scannerSyftTimeout' => ['image_scan_syft_timeout', $strings(ServerSetting::IMAGE_SCAN_TIMEOUT_OPTIONS_SECONDS), 'image_scanner_syft_timeout_changed', 'Package list time limit saved. It applies to the next scan.'],
+            'scannerGrypeTimeout' => ['image_scan_grype_timeout', $strings(ServerSetting::IMAGE_SCAN_TIMEOUT_OPTIONS_SECONDS), 'image_scanner_grype_timeout_changed', 'Vulnerability check time limit saved. It applies to the next scan.'],
             'scannerCpus' => ['image_scan_cpus', $strings(ScannerCommands::cpuOptions($this->server)), 'image_scanner_cpus_changed', 'Scanner CPU limit saved. It applies to the next scan.'],
+            'scannerUpdateTime' => ['image_scan_time', $this->updateTimes(), 'image_scanner_update_time_changed', 'Update time saved. The vulnerability database updates and the images are scanned again at this time every day.'],
         ];
+    }
+
+    /**
+     * Times of the daily database update in steps of 30 minutes, plus the current time when it is not one of them.
+     *
+     * @return list<string>
+     */
+    private function updateTimes(): array
+    {
+        return collect(range(0, 47))
+            ->map(fn (int $i) => sprintf('%02d:%02d', intdiv($i, 2), ($i % 2) * 30))
+            ->push(ServerManagerJob::imageRescanTime($this->server))
+            ->unique()->sort()->values()->all();
     }
 
     /**
@@ -87,6 +105,8 @@ class ServerImageScanning extends Component
         foreach ($this->scannerLimits() as $property => [$column]) {
             $this->{$property} = (string) $this->server->settings->{$column};
         }
+        // No saved time: the stable per-server default.
+        $this->scannerUpdateTime = ServerManagerJob::imageRescanTime($this->server);
     }
 
     public function updatedScannerMemoryMb()
@@ -107,6 +127,11 @@ class ServerImageScanning extends Component
     public function updatedScannerCpus()
     {
         return $this->saveScannerLimit('scannerCpus');
+    }
+
+    public function updatedScannerUpdateTime()
+    {
+        return $this->saveScannerLimit('scannerUpdateTime');
     }
 
     private function saveScannerLimit(string $property)
@@ -147,7 +172,7 @@ class ServerImageScanning extends Component
         try {
             SetServerImageScanning::run($this->server, true);
             $this->auditImageScanning('image_scanning_enabled');
-            $this->dispatch('success', 'Image scanning turned on. Coolify is getting the scanner.');
+            $this->dispatch('success', 'Scanner turned on. Coolify is downloading the scanner tools.');
         } catch (ImageScanningRefused $e) {
             $this->dispatch('error', message: $e->getMessage());
         } catch (\Throwable $e) {
@@ -157,18 +182,29 @@ class ServerImageScanning extends Component
 
     public function prepareScanner()
     {
+        return $this->startPreparation('Coolify is downloading the scanner tools and the vulnerability database.');
+    }
+
+    /** Gets the latest vulnerability database now (the preparation updates it after it checks the scanner images). */
+    public function updateDatabase()
+    {
+        return $this->startPreparation('Coolify is updating the vulnerability database.');
+    }
+
+    private function startPreparation(string $message)
+    {
         $this->authorize('update', $this->server);
 
         try {
             SetServerImageScanning::ensureManagedHere($this->server);
             if (! $this->server->settings->refresh()->is_image_scan_enabled) {
-                $this->dispatch('error', message: 'Turn on image scanning first.');
+                $this->dispatch('error', message: 'Turn on the scanner first.');
 
                 return;
             }
 
             SetServerImageScanning::prepareScanner($this->server);
-            $this->dispatch('success', 'Coolify is getting the scanner.');
+            $this->dispatch('success', $message);
         } catch (\Throwable $e) {
             return handleError($e, $this);
         }
@@ -181,7 +217,7 @@ class ServerImageScanning extends Component
         try {
             SetServerImageScanning::run($this->server, false);
             $this->auditImageScanning('image_scanning_disabled');
-            $this->dispatch('success', 'Image scanning turned off.');
+            $this->dispatch('success', 'Scanner turned off.');
         } catch (\Throwable $e) {
             return handleError($e, $this);
         }
@@ -228,6 +264,14 @@ class ServerImageScanning extends Component
         $builtAt = Cache::get(PrepareImageScannerJob::builtAtCacheKey($this->server));
         $failedStep = Cache::get(PrepareImageScannerJob::failedStepCacheKey($this->server));
         $diskUsed = PrepareImageScannerJob::diskUsedBytes($this->server);
+        // The daily rescan updates the database first (ImageRescanJob), at the time of ServerManagerJob::imageRescanCron().
+        $timezone = data_get($this->server->settings, 'server_timezone') ?: (instanceSettings()->instance_timezone ?: config('app.timezone'));
+        if (validate_timezone($timezone) === false) {
+            $timezone = config('app.timezone');
+        }
+        $nextUpdateAt = CarbonImmutable::instance(
+            (new CronExpression(ServerManagerJob::imageRescanCron($this->server)))->getNextRunDate(now($timezone))
+        )->setTimezone($timezone);
 
         return view('livewire.image-scan.server-image-scanning', [
             'enabled' => (bool) $this->server->settings->is_image_scan_enabled,
@@ -238,7 +282,7 @@ class ServerImageScanning extends Component
                 fn (int $mb): string => formatBytes($mb * 1024 * 1024, 0),
             ),
             'timeoutOptions' => array_map(
-                fn (int $seconds) => ['value' => (string) $seconds, 'label' => ($seconds / 60).' minutes'],
+                fn (int $seconds) => ['value' => (string) $seconds, 'label' => ($seconds / 60).' minutes each'],
                 ServerSetting::IMAGE_SCAN_TIMEOUT_OPTIONS_SECONDS,
             ),
             'cpuOptions' => self::listboxOptions(
@@ -259,6 +303,8 @@ class ServerImageScanning extends Component
                 ->map(fn (string $name, string $tool) => $name.' '.config("constants.image_scan.images.{$tool}.version"))
                 ->implode(', '),
             'builtAt' => is_string($builtAt) ? CarbonImmutable::parse($builtAt) : null,
+            'nextUpdateAt' => $nextUpdateAt,
+            'updateTimeOptions' => array_map(fn (string $time) => ['value' => $time, 'label' => $time], $this->updateTimes()),
             'cpuLimit' => ScannerCommands::cpus($this->server),
         ]);
     }

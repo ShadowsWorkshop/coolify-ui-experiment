@@ -10,14 +10,14 @@
         <div aria-hidden="true"
             class="flex min-h-48 flex-col rounded-xl border border-neutral-200 p-4 dark:border-white/[0.08]">
             <div class="flex items-center gap-3">
-                <x-skeleton class="size-11 shrink-0 rounded-xl" />
+                <x-ui.skeleton class="size-11 shrink-0 rounded-xl" />
                 <div class="flex flex-1 flex-col gap-2">
-                    <x-skeleton class="h-3 w-1/2 rounded-full" />
-                    <x-skeleton class="h-2.5 w-1/4 rounded-full" />
+                    <x-ui.skeleton class="h-3 w-1/2 rounded-full" />
+                    <x-ui.skeleton class="h-2.5 w-1/4 rounded-full" />
                 </div>
             </div>
-            <x-skeleton class="mt-4 h-2.5 w-full rounded-full" />
-            <x-skeleton class="mt-2 h-2.5 w-3/4 rounded-full" />
+            <x-ui.skeleton class="mt-4 h-2.5 w-full rounded-full" />
+            <x-ui.skeleton class="mt-2 h-2.5 w-3/4 rounded-full" />
         </div>
     @endfor
 </div>

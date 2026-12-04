@@ -91,37 +91,19 @@
                 </div>
 
                 {{-- Adjust Server Limit Modal --}}
-                <template x-teleport="body" wire:ignore>
-                    <div x-show="showModal"
-                        class="fixed top-0 left-0 z-99 flex items-center justify-center w-screen h-screen p-4" x-cloak>
-                        <div x-show="showModal" class="absolute inset-0 w-full h-full bg-black/20 backdrop-blur-xs"
-                            @click="closeAdjust()">
-                        </div>
-                        <div x-show="showModal" x-trap.inert.noscroll="showModal"
-                            x-transition:enter="ease-out duration-100"
-                            x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                            x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                            x-transition:leave="ease-in duration-100"
-                            x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                            x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                            class="application-settings-section application-settings-form relative flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col shadow-modal">
-                            <div class="flex min-h-11 shrink-0 items-center justify-between px-4">
-                                <h3 class="text-[13px]! font-semibold!">Adjust server limit</h3>
-                                <button type="button" @click="closeAdjust()"
-                                    class="flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg">
-                                    <x-reicon name="x" class="size-3.5" />
-                                </button>
-                            </div>
-                            <div class="application-settings-section-body relative w-auto space-y-4 overflow-y-auto p-4">
+                {{-- wire:ignore keeps Livewire from morphing the open dialog (as the old teleported modal did). --}}
+                <div wire:ignore>
+                    <x-ui.dialog.panel show="showModal" close="closeAdjust()" title="Adjust server limit"
+                        body-class="space-y-4">
                                 {{-- Server count input --}}
-                                <div>
-                                    <label class="mb-1.5 block">Paid servers</label>
+                                <x-ui.field label="Paid servers" for="adjust-server-limit">
                                     <div class="flex items-center gap-3">
-                                        <input type="number" min="{{ $minServerLimit }}" max="{{ $maxServerLimit }}" step="1"
-                                            x-model.number="qty"
-                                            @input="preview = null"
-                                            @change="qty = Math.min({{ $maxServerLimit }}, Math.max({{ $minServerLimit }}, qty || {{ $minServerLimit }}))"
-                                            class="h-8! w-24 rounded-lg! border-neutral-200! bg-white! px-2! py-0! text-center! text-[13px]! font-semibold! shadow-none! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.04]! dark:text-fg!">
+                                        <div class="w-32">
+                                            <x-ui.input type="number" id="adjust-server-limit" min="{{ $minServerLimit }}" max="{{ $maxServerLimit }}" step="1"
+                                                x-model.number="qty"
+                                                x-on:input="preview = null"
+                                                x-on:change="qty = Math.min({{ $maxServerLimit }}, Math.max({{ $minServerLimit }}, qty || {{ $minServerLimit }}))" />
+                                        </div>
                                         <x-forms.button
                                             isHighlighted
                                             x-bind:disabled="!hasChanged || loading"
@@ -129,11 +111,11 @@
                                             Calculate Price
                                         </x-forms.button>
                                     </div>
-                                </div>
+                                </x-ui.field>
 
                                 {{-- Loading --}}
                                 <div x-show="loading" x-cloak>
-                                    <x-loading text="Loading price preview..." />
+                                    <x-ui.progress variant="spinner" text="Loading price preview..." />
                                 </div>
 
                                 {{-- Price Preview --}}
@@ -196,10 +178,8 @@
                                         Reducing below your active server count will deactivate excess servers.
                                     </x-callout>
                                 </div>
-                            </div>
-                        </div>
-                    </div>
-                </template>
+                    </x-ui.dialog.panel>
+                </div>
             </div>
         </x-application.settings-section>
 

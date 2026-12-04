@@ -45,11 +45,8 @@
 
     $hasData = $countryRows->isNotEmpty();
     $globeId = ($chartId ?? 'traffic').'-globe';
-    $viewButton = 'h-7 rounded-md px-2.5 text-[12px] font-medium transition-colors';
-    $viewButtonActive = 'bg-white text-black shadow-sm ring-1 ring-neutral-200 dark:bg-white/[0.09] dark:text-fg dark:ring-white/[0.08]';
-    $viewButtonInactive = 'text-neutral-500 hover:text-black dark:text-fg-faint dark:hover:text-fg';
     $listClass = 'max-h-[320px] overflow-y-auto pr-1 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-neutral-300 dark:scrollbar-thumb-white/10';
-    $rowClass = 'group flex min-h-10 items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.03]';
+    $rowClass = 'group flex min-h-10 items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.015]';
 @endphp
 
 <x-application.settings-section id="analytics-country-section" title="Locations"
@@ -69,16 +66,10 @@
     }">
     <x-slot:actions>
         @if ($hasData)
-        <div wire:key="geo-view-{{ $globeId }}"
-            class="inline-flex items-center gap-0.5 rounded-lg bg-neutral-100 p-1 dark:bg-white/[0.04]"
-            role="group" aria-label="Location detail">
-            @foreach (['countries' => 'Countries', 'cities' => 'Cities'] as $viewKey => $viewLabel)
-                <button type="button" @click="setView('{{ $viewKey }}')"
-                    :aria-pressed="view === '{{ $viewKey }}' ? 'true' : 'false'"
-                    class="{{ $viewButton }}"
-                    :class="view === '{{ $viewKey }}' ? '{{ $viewButtonActive }}' : '{{ $viewButtonInactive }}'">{{ $viewLabel }}</button>
-            @endforeach
-        </div>
+        {{-- x-model keeps `view` in step; setView() also stores the choice. --}}
+        <x-ui.segmented wire:key="geo-view-{{ $globeId }}" aria-label="Location detail" x-model="view"
+            x-init="$watch('value', (next) => setView(next))"
+            :options="[['value' => 'countries', 'label' => 'Countries'], ['value' => 'cities', 'label' => 'Cities']]" />
         @endif
     </x-slot:actions>
 
@@ -156,7 +147,7 @@
                                 <span class="min-w-0 flex-1 truncate text-[12px] text-black dark:text-fg">
                                     {{ $isUnknown ? 'Unknown' : countryName($row['value']) }}
                                 </span>
-                                <div class="hidden h-1 w-16 shrink-0 overflow-hidden rounded-full bg-neutral-100 sm:block dark:bg-white/[0.06]">
+                                <div class="hidden h-1 w-16 shrink-0 overflow-hidden rounded-full bg-neutral-100 sm:block dark:bg-white/[0.03]">
                                     <div class="h-full rounded-full bg-[var(--chart-status-3xx)]" style="width: {{ $width }}%;"></div>
                                 </div>
                                 <span class="w-12 shrink-0 text-right text-[12px] font-medium tabular-nums text-black dark:text-fg"
@@ -190,7 +181,7 @@
                                         <span class="hidden shrink-0 text-[11px] text-neutral-400 md:inline dark:text-fg-faint">{{ $row['detail'] }}</span>
                                     @endif
                                 </span>
-                                <div class="hidden h-1 w-16 shrink-0 overflow-hidden rounded-full bg-neutral-100 sm:block dark:bg-white/[0.06]">
+                                <div class="hidden h-1 w-16 shrink-0 overflow-hidden rounded-full bg-neutral-100 sm:block dark:bg-white/[0.03]">
                                     <div class="h-full rounded-full bg-[var(--chart-status-3xx)]" style="width: {{ $width }}%;"></div>
                                 </div>
                                 <span class="w-12 shrink-0 text-right text-[12px] font-medium tabular-nums text-black dark:text-fg"

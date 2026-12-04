@@ -1,0 +1,96 @@
+/* Top bar ("Slash"): the team, the path and the current page. Slanted hairline separators, a round gradient team
+   avatar, quiet earlier crumbs with their icons, the current page in full ink, the status as a pill tinted by its
+   state, a faint star, and on server pages the live usage rings. Hooks: .topbar-team, .crumb-sep, .crumb-item,
+   .crumb-pill, .crumb-icon, .crumb-entity (the server crumb), .crumb-section-wrap, .topbar-rings. */
+.app-topbar-bar {
+    --tb-ink: oklch(20% 0 0);
+    --tb-muted: oklch(50% 0 0);
+    --tb-line: rgb(0 0 0 / 0.16);
+    --tb-line-soft: rgb(0 0 0 / 0.07);
+    --tb-accent-hi: var(--color-accent);
+    --tb-tone: oklch(60% 0 0);
+}
+.dark .app-topbar-bar {
+    --tb-ink: oklch(96% 0 0);
+    --tb-muted: oklch(70% 0 0);
+    --tb-line: rgb(255 255 255 / 0.16);
+    --tb-line-soft: rgb(255 255 255 / 0.07);
+    --tb-accent-hi: color-mix(in oklab, var(--color-accent) 50%, white);
+}
+/* Actions at the right end of the bar (#resource-action-hud-slot, desktop): the same space right of the last button
+   as above and below it. The bar is 40px high and a button 30px, so 5px; without actions the bar keeps its pr-4. */
+@media (min-width: 1280px) {
+    .app-topbar-bar:has(> #resource-action-hud-slot > *) {
+        padding-right: 0.3125rem;
+    }
+}
+/* Status chips (server and resource pages): the color comes from the chip's own dot. */
+.app-topbar-bar div.relative.shrink-0 > button:has(> span.rounded-full.size-1\.5):has(> .bg-success) { --tb-tone: #10b981; }
+.app-topbar-bar div.relative.shrink-0 > button:has(> span.rounded-full.size-1\.5):has(> .bg-warning) { --tb-tone: #f59e0b; }
+.app-topbar-bar div.relative.shrink-0 > button:has(> span.rounded-full.size-1\.5):has(> .bg-error) { --tb-tone: #f43f5e; }
+
+.app-topbar-bar .crumb-sep {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1px;
+    height: 16px;
+    margin: 0 6px;
+    padding: 0;
+    font-size: 0;
+    background: var(--tb-line);
+    transform: rotate(20deg);
+}
+
+.topbar-team .team-crumb-link > span:first-child {
+    border-radius: 999px;
+    color: white;
+    font-size: 10px;
+    background: linear-gradient(135deg, var(--tb-accent-hi), var(--color-accent));
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2), 0 1px 3px color-mix(in oklab, var(--color-accent) 40%, transparent);
+}
+/* The team is not the current page: quiet, like the other earlier crumbs. */
+.topbar-team .team-crumb-link > span:nth-child(2) { font-weight: 500; color: var(--tb-muted); }
+
+/* Earlier crumbs: quiet. The current page: full ink. */
+.app-topbar-bar .crumb-pill { opacity: 1; }
+.app-topbar-bar .crumb-pill .font-semibold { font-weight: 500; color: var(--tb-muted); }
+.app-topbar-bar .crumb-icon { color: var(--tb-muted); opacity: 0.85; }
+:is(.crumb-entity .crumb-pill, .app-topbar-bar:not(:has(.crumb-entity)) .topbar-crumbs > .crumb-item:not(:has(~ .crumb-item)) .crumb-pill, .app-topbar-bar:not(:has(.crumb-entity)) .topbar-crumbs:not(:has(> .crumb-item)) .crumb-section-wrap .crumb-pill) .font-semibold { font-weight: 600; color: var(--tb-ink); }
+:is(.crumb-entity .crumb-pill, .app-topbar-bar:not(:has(.crumb-entity)) .topbar-crumbs > .crumb-item:not(:has(~ .crumb-item)) .crumb-pill, .app-topbar-bar:not(:has(.crumb-entity)) .topbar-crumbs:not(:has(> .crumb-item)) .crumb-section-wrap .crumb-pill) .crumb-icon { color: var(--tb-ink); opacity: 1; }
+
+/* Status: a pill tinted by its state, with a soft glowing dot. */
+.app-topbar-bar div.relative.shrink-0 > button:has(> span.rounded-full.size-1\.5) {
+    height: 24px;
+    padding: 0 8px 0 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    color: color-mix(in oklab, var(--tb-tone) 70%, var(--tb-ink));
+    background: color-mix(in oklab, var(--tb-tone) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tb-tone) 22%, transparent);
+}
+.app-topbar-bar div.relative.shrink-0 > button:has(> span.rounded-full.size-1\.5) > span:first-child { box-shadow: 0 0 0 3px color-mix(in oklab, var(--tb-tone) 25%, transparent), 0 0 8px var(--tb-tone); }
+.app-topbar-bar button:is([aria-label="Star"], [aria-label="Unstar"]) { opacity: 0.45; transition: opacity 0.15s; }
+.app-topbar-bar button:is([aria-label="Star"], [aria-label="Unstar"]):hover, .app-topbar-bar button:is([aria-label="Star"], [aria-label="Unstar"])[aria-label="Unstar"] { opacity: 1; }
+
+/* Server pages: the live usage rings, after a soft divider. */
+.app-topbar-bar .topbar-rings {
+    margin-left: 6px;
+    padding-left: 12px;
+    border-left: 1px solid var(--tb-line-soft);
+    flex-shrink: 0;
+}
+
+/* Each part of a crumb (the name link and the switch arrow) is its own rounded hover target. */
+.app-topbar-bar :is(.crumb-pill > a, .crumb-pill > button, .team-crumb-link, .team-crumb button[aria-label="Switch team"]) {
+    border-radius: 6px;
+}
+.app-topbar-bar :is(.crumb-pill > a, .team-crumb-link) {
+    padding-right: 8px;
+}
+
+
+/* Narrow windows: the rings drop their names (the tooltip keeps them), so the crumb names are not cut. */
+@media (max-width: 1365px) {
+    .app-topbar-bar .topbar-rings .ui-ring small { display: none; }
+}

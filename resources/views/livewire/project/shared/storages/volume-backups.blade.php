@@ -5,7 +5,7 @@
     @if ($actionsInHeader && $backup)
         @can('update', $resource)
             @teleport('#resource-action-hud-slot')
-                <div class="order-first mr-1 hidden items-center gap-1 xl:flex">
+                <div class="order-first hidden items-center gap-1 xl:flex">
                     @if ($enabled)
                         <x-forms.button type="button" wire:click="toggleEnabled">Disable backup</x-forms.button>
                     @else

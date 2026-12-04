@@ -1,31 +1,16 @@
-<div wire:key="team-member-row-{{ $member->id }}"
-    x-cloak x-show="isMemberVisible({{ $member->id }})"
-    x-bind:style="{ order: memberOrder({{ $member->id }}) }"
-    @class([
-        'data-table-row team-members-table-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]',
-        'team-members-table-grid-2fa' => auth()->user()?->can('manageMembers', currentTeam()),
-    ])>
-    <div>
+<x-ui.table.row wire:key="team-member-row-{{ $member->id }}" x-cloak x-show="isMemberVisible({{ $member->id }})"
+    x-bind:style="{ order: memberOrder({{ $member->id }}) }">
+    <x-ui.table.cell label="Name">
         <div class="flex items-center gap-2">
-            @if ($member->avatar_path)
-                <img src="{{ profile_avatar_url($member) }}" alt="{{ $member->name }}"
-                    class="size-7 shrink-0 rounded-lg object-cover">
-            @else
-                <div
-                    class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-[11px] font-semibold text-neutral-600 dark:bg-white/[0.06] dark:text-fg-dim">
-                    {{ Str::upper(Str::substr($member->name ?: $member->email, 0, 1)) }}
-                </div>
-            @endif
+            <x-ui.avatar :name="$member->name ?: $member->email" :src="$member->avatar_path ? profile_avatar_url($member) : null"
+                :size="28" shape="square" />
             <span class="truncate text-[13px] font-medium text-black dark:text-fg">{{ $member->name }}</span>
             @if ($member->id === Auth::id())
-                <span
-                    class="rounded-full bg-coollabs/10 px-1.5 py-0.5 text-[10px] font-medium text-coollabs dark:bg-brand/15 dark:text-brand-light">
-                    You
-                </span>
+                <x-ui.badge variant="tag" tone="accent">You</x-ui.badge>
             @endif
         </div>
-    </div>
-    <div class="min-w-0">
+    </x-ui.table.cell>
+    <x-ui.table.cell label="Email" class="min-w-0">
         <div class="truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ $member->email }}</div>
         @can('manageMembers', currentTeam())
             @if (data_get($member, 'pivot.role') === 'member')
@@ -35,21 +20,21 @@
                 </div>
             @endif
         @endcan
-    </div>
-    <div>
+    </x-ui.table.cell>
+    <x-ui.table.cell label="Role">
         <button type="button"
-            class="table-filter-value table-filter-badge inline-flex rounded-full border border-transparent bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-600 dark:bg-white/[0.06] dark:text-fg-dim"
+            class="table-filter-value table-filter-badge inline-flex rounded-full border border-transparent bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-600 dark:bg-white/[0.03] dark:text-fg-dim"
             title="Filter by {{ data_get($member, 'pivot.role') }}"
             x-on:click="roleFilter = roleFilter === @js(data_get($member, 'pivot.role')) ? 'all' : @js(data_get($member, 'pivot.role')); page = 1">
             {{ data_get($member, 'pivot.role') }}
         </button>
-    </div>
+    </x-ui.table.cell>
     @can('manageMembers', currentTeam())
-        <div class="flex items-center">
+        <x-ui.table.cell label="2FA" class="flex items-center">
             <x-two-factor-badge :enabled="filled($member->two_factor_confirmed_at)" />
-        </div>
+        </x-ui.table.cell>
     @endcan
-    <div class="flex justify-end">
+    <x-ui.table.actions>
         @can('manageMembers', currentTeam())
             @if ($member->id !== Auth::id())
                 @if (data_get($member, 'pivot.role') === 'owner' && ! Auth::user()->isOwner())
@@ -58,11 +43,10 @@
                         :confirmWithText="false" :confirmWithPassword="false"
                         step2ButtonText="Remove member">
                         <x-slot:trigger>
-                            <button type="button"
-                                class="icon-button shrink-0 text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300"
-                                title="Remove member" aria-label="Remove {{ $member->name }}">
-                                <x-reicon name="trash" class="size-3.5" />
-                            </button>
+                            <x-ui.button variant="ghost" square danger class="shrink-0"
+                                label="Remove {{ $member->name }}">
+                                <x-ui.icon name="trash" :size="14" />
+                            </x-ui.button>
                         </x-slot:trigger>
                     </x-modal-confirmation>
                 @else
@@ -104,5 +88,5 @@
                 @endif
             @endif
         @endcan
-    </div>
-</div>
+    </x-ui.table.actions>
+</x-ui.table.row>

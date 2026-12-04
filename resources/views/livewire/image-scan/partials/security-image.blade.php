@@ -5,7 +5,6 @@
     $muted = 'text-[11px] text-neutral-500 dark:text-fg-faint';
     $note = 'text-[13px] leading-5 text-neutral-600 dark:text-fg-dim';
     $link = 'font-medium text-neutral-800 underline decoration-neutral-400/40 underline-offset-4 transition-colors hover:text-neutral-950 hover:decoration-current dark:text-fg dark:decoration-white/25 dark:hover:text-white dark:hover:decoration-current';
-    $motion = 'transition-transform duration-[180ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none';
     $refLength = strlen($row['ref']);
     $startsWithRef = $refLength > 0 && str_starts_with($row['sentence'], $row['ref']);
     $whyTitle = $row['status'] === 'no_fix' ? 'Not fixed yet' : 'Fixed by this update';
@@ -138,21 +137,16 @@
         @php
             $otherCount = count($row['others']) + $row['moreActions'];
         @endphp
-        <details class="group/others">
-            <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-[12px] font-medium text-neutral-600 hover:text-neutral-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coollabs dark:text-fg-dim dark:hover:text-fg dark:focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
-                <x-reicon name="chevron-down" class="size-3.5 shrink-0 -rotate-90 group-open/others:rotate-0 {{ $motion }}" />
-                {{ number_format($otherCount) }} other {{ $otherCount === 1 ? 'fix' : 'fixes' }}
-            </summary>
-            <div class="mt-2 flex flex-col divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-white/[0.06] dark:border-white/[0.08]">
-                @foreach ($row['others'] as $other)
-                    <div class="px-3 py-2.5">
-                        @include('livewire.image-scan.partials.security-action', ['action' => $other, 'primary' => false, 'withSentence' => true, 'keyPrefix' => $row['key']])
-                    </div>
-                @endforeach
-            </div>
+        <x-ui.disclosure :title="number_format($otherCount).' other '.($otherCount === 1 ? 'fix' : 'fixes')"
+            class="gap-2" content-class="flex flex-col divide-y divide-neutral-200 p-0! dark:divide-white/[0.06]">
+            @foreach ($row['others'] as $other)
+                <div class="px-3 py-2.5">
+                    @include('livewire.image-scan.partials.security-action', ['action' => $other, 'primary' => false, 'withSentence' => true, 'keyPrefix' => $row['key']])
+                </div>
+            @endforeach
             @if ($row['moreActions'] > 0)
-                <p class="mt-2 {{ $muted }} text-[12px]!">and {{ number_format($row['moreActions']) }} more</p>
+                <p class="px-3 py-2.5 {{ $muted }} text-[12px]!">and {{ number_format($row['moreActions']) }} more</p>
             @endif
-        </details>
+        </x-ui.disclosure>
     @endif
 </div>

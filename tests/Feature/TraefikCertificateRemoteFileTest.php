@@ -4,6 +4,7 @@ use App\Actions\Development\SeedDevelopmentTraefikCertificates;
 use App\Actions\Proxy\DeleteTraefikCertificate;
 use App\Actions\Proxy\GetTraefikCertificates;
 use App\Enums\ProxyTypes;
+use App\Jobs\RestartProxyJob;
 use App\Livewire\Server\Proxy\Certificates;
 use App\Models\Application;
 use App\Models\AuditEvent;
@@ -18,6 +19,7 @@ use App\Models\User;
 use App\Services\TraefikAcmeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -116,6 +118,26 @@ it('shows the restart warning after deleting a certificate from the proxy page',
         ->assertSee('Restart the proxy to apply TLS certificate changes.');
 });
 
+it('renews a certificate: acme.json without it, a backup, and a proxy restart', function () {
+    Queue::fake();
+    $this->withoutDefer();
+    actingAsTraefikCertificateUser($this->server->team, 'admin');
+    $certificate = GetTraefikCertificates::run($this->server)[0];
+
+    Livewire::test(Certificates::class, ['server' => $this->server])
+        // No route uses the test certificate: Renew is off, with the reason.
+        ->assertSee('No route uses this domain, so Traefik would not request a new certificate.')
+        ->call('renewTraefikCertificate', $certificate['id'])
+        ->assertDispatched('success');
+
+    Queue::assertPushed(RestartProxyJob::class);
+    // The acme.json that went back to the server no longer has the certificate.
+    $mains = collect(json_decode((string) $this->uploadedContents, true))->flatMap(fn ($resolver) => collect($resolver['Certificates'] ?? [])->pluck('domain.main'))->all();
+    expect($mains)->not->toBeEmpty()
+        ->and($mains)->not->toContain($certificate['main_domain'])
+        ->and(AuditEvent::query()->where('event', 'ui.proxy.certificate_renewed')->sole()->metadata)->toMatchArray(['domain' => $certificate['main_domain']]);
+});
+
 function actingAsTraefikCertificateUser(Team $team, string $role): User
 {
     InstanceSettings::forceCreate(['id' => 0]);
@@ -151,8 +173,7 @@ it('lets a member list certificates but not delete them', function () {
     $certificateId = GetTraefikCertificates::run($this->server)[0]['id'];
 
     Livewire::test(Certificates::class, ['server' => $this->server])
-        ->call('loadTraefikCertificates')
-        ->assertSet('traefikCertificates', fn (array $certificates): bool => count($certificates) === 40)
+        ->assertViewHas('certificates', fn (array $certificates): bool => count($certificates) === 40)
         ->assertDontSeeHtml('deleteTraefikCertificate(')
         ->call('deleteTraefikCertificate', $certificateId)
         ->assertDispatched('error')
@@ -168,8 +189,7 @@ it('does not show or delete certificates of another team', function () {
     $certificateId = app(TraefikAcmeService::class)->certificates($this->acmeContents)[0]['id'];
 
     Livewire::test(Certificates::class, ['server' => $this->server])
-        ->call('loadTraefikCertificates')
-        ->assertSet('traefikCertificates', [])
+        ->assertViewHas('certificates', [])
         ->assertDontSee('app1.example.com')
         ->call('deleteTraefikCertificate', $certificateId)
         ->assertDispatched('error');
@@ -268,7 +288,6 @@ it('lets an admin delete all unused certificates in one write', function () {
     actingAsTraefikCertificateUser($this->server->team, 'admin');
 
     Livewire::test(Certificates::class, ['server' => $this->server])
-        ->call('loadTraefikCertificates')
         ->assertSee('Delete unused (39)')
         ->assertSee('Not used')
         ->call('deleteUnusedTraefikCertificates')
@@ -286,7 +305,6 @@ it('does not let a member or another team delete unused certificates', function 
     actingAsTraefikCertificateUser($ownTeam ? $this->server->team : Team::factory()->create(), $role);
 
     Livewire::test(Certificates::class, ['server' => $this->server])
-        ->call('loadTraefikCertificates')
         ->assertDontSeeHtml('deleteUnusedTraefikCertificates')
         ->call('deleteUnusedTraefikCertificates')
         ->assertDispatched('error')

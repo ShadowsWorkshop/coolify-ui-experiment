@@ -2,7 +2,6 @@
      sentence for the other actions; the primary action's sentence is part of the image sentence. $keyPrefix (the
      image row) keeps keys unique when two images have the same action. --}}
 @php
-    $code = 'max-w-full truncate rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 font-mono text-[12px] text-neutral-800 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg';
     $button = $action['button'];
 @endphp
 
@@ -19,17 +18,17 @@
                 :confirmWithPassword="false" :step2ButtonText="$button['label']">
                 <x-slot:trigger>
                     @if ($primary)
-                        <x-forms.button isHighlighted class="normal-case!">{{ $button['label'] }}</x-forms.button>
+                        <x-forms.button isHighlighted >{{ $button['label'] }}</x-forms.button>
                     @else
-                        <button type="button" class="button normal-case!">{{ $button['label'] }}</button>
+                        <x-ui.button >{{ $button['label'] }}</x-ui.button>
                     @endif
                 </x-slot:trigger>
             </x-modal-confirmation>
         </div>
     @elseif (filled($action['copy']))
         <div class="flex min-w-0 shrink-0 items-center gap-1">
-            <code class="{{ $code }}" title="{{ $action['copy'] }}">{{ $action['copy'] }}</code>
-            <x-copy-button :value="$action['copy']" :label="'Copy '.$action['copy']" />
+            <x-ui.code class="max-w-full truncate" :title="$action['copy']">{{ $action['copy'] }}</x-ui.code>
+            <x-ui.clipboard :value="$action['copy']" :label="'Copy '.$action['copy']" />
         </div>
     @endif
 </div>

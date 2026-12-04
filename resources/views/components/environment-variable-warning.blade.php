@@ -30,8 +30,8 @@
         return `Recommendation: ${config.recommendation}`;
     }
 }" x-if="showWarning">
-    <x-callout type="warning" title="Caution">
+    <x-ui.notice tone="warning" title="Caution">
         <div class="text-sm" x-text="warningMessage"></div>
         <div class="text-sm" x-text="recommendation"></div>
-    </x-callout>
+    </x-ui.notice>
 </template>

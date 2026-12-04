@@ -11,14 +11,14 @@
 
         <div class="application-settings-form flex w-full flex-col gap-6">
             @if ($this->isLocalhost)
-                <x-application.settings-section id="server-transfer-section" title="Transfer server"
+                <x-ui.section id="server-transfer-section" title="Transfer server"
                     helper="Move this server’s control-plane config to another Coolify instance (same physical host).">
-                    <x-callout type="warning" title="Localhost cannot be transferred">
+                    <x-ui.notice tone="warning" title="Localhost cannot be transferred">
                         The Coolify host (localhost) cannot be transferred between instances.
-                    </x-callout>
-                </x-application.settings-section>
+                    </x-ui.notice>
+                </x-ui.section>
             @else
-                <x-application.settings-section id="server-transfer-section" title="Transfer server"
+                <x-ui.section id="server-transfer-section" title="Transfer server"
                     helper="Move this server’s control-plane config to another Coolify instance (same physical host).">
                     <x-slot:actions>
                         @php
@@ -35,12 +35,12 @@
 
                     <div class="flex flex-col gap-4">
                         @if (! $server->isTransferredAway() && ($markerConflict = data_get($server->server_metadata, 'transfer.owner_marker_conflict')))
-                            <x-callout type="warning" title="Another instance may claim this server" data-testid="owner-marker-conflict">
+                            <x-ui.notice tone="warning" title="Another instance may claim this server" data-testid="owner-marker-conflict">
                                 The owner file on the server names a claim of
                                 {{ data_get($markerConflict, 'instance_url') ?: 'an unknown instance' }}, but it is older than the
                                 claim of this instance or its URL is not valid, so this instance keeps managing the server.
                                 If you did not transfer the server, check who can write files on it.
-                            </x-callout>
+                            </x-ui.notice>
                         @endif
                         @if ($server->isTransferredAway())
                             <div>
@@ -86,12 +86,12 @@
                                 </x-modal-confirmation>
                             </div>
                             @if ($transferBackAt = data_get($server->server_metadata, 'transfer.transfer_back.requested_at'))
-                                <x-callout type="info" title="Transfer back started">
+                                <x-ui.notice tone="info" title="Transfer back started">
                                     {{ data_get($server->server_metadata, 'transfer.transfer_back.from') }} started the transfer back at
                                     {{ \Illuminate\Support\Carbon::parse($transferBackAt)->format('H:i') }}. Reload this page in a minute.
                                     When the transfer finishes, this instance manages the server again. If it does not, read
                                     the transfer log of the server on the other instance.
-                                </x-callout>
+                                </x-ui.notice>
                             @endif
                         @else
                         <div>
@@ -133,32 +133,32 @@
                         @php $migration = $this->migration; @endphp
                         @if (data_get($migration, 'status') === 'running')
                             <div wire:poll.5s="refreshMigration">
-                                <x-callout type="info" title="Transfer in progress">
+                                <x-ui.notice tone="info" title="Transfer in progress">
                                     The server is being transferred to {{ data_get($migration, 'target_url') }}. You can
                                     leave this page; the transfer continues in the background.
-                                </x-callout>
+                                </x-ui.notice>
                             </div>
                         @elseif (data_get($migration, 'status') === 'failed')
-                            <x-callout type="danger"
+                            <x-ui.notice tone="danger"
                                 :title="data_get($migration, 'phase') === 'checks' ? 'A check failed. The transfer did not start.' : 'Transfer failed'">
                                 @if (count((array) data_get($migration, 'log', [])) > 0)
                                     See the transfer log below for details.
                                 @else
                                     {{ data_get($migration, 'error') }}
                                 @endif
-                            </x-callout>
+                            </x-ui.notice>
                         @elseif (data_get($migration, 'status') === 'unknown')
-                            <x-callout type="warning" title="Transfer result unknown">
+                            <x-ui.notice tone="warning" title="Transfer result unknown">
                                 The transfer stopped before this instance could confirm the result. Check whether
                                 {{ data_get($migration, 'target_url') }} manages this server. If it does, call
-                                <code>POST /api/v1/servers/{{ $server->uuid }}/transfer/complete</code> on this instance.
+                                <x-ui.code>POST /api/v1/servers/{{ $server->uuid }}/transfer/complete</x-ui.code> on this instance.
                                 If it does not, transfer again.
-                            </x-callout>
+                            </x-ui.notice>
                         @elseif (data_get($migration, 'status') === 'succeeded')
-                            <x-callout type="success" title="Transfer finished">
+                            <x-ui.notice tone="success" title="Transfer finished">
                                 {{ data_get($migration, 'target_url') }} now manages this server. Automations are
                                 disabled on this instance.
-                            </x-callout>
+                            </x-ui.notice>
                             @php $checklist = $this->postTransferChecklist; @endphp
                             @if (count($checklist) > 0 || data_get($migration, 'target_server_url'))
                                 <div data-testid="post-transfer-checklist">
@@ -182,36 +182,28 @@
                             @endif
                         @endif
                         @if (count((array) data_get($migration, 'log', [])) > 0)
-                            <div>
-                                <h3 class="text-sm font-semibold text-neutral-950 dark:text-fg">Transfer log</h3>
-                                <ol class="mt-2 flex flex-col gap-1 rounded-lg border border-neutral-200 bg-neutral-50 p-3 font-mono text-xs dark:border-coolgray-300 dark:bg-coolgray-100"
-                                    data-testid="transfer-log">
-                                    @foreach ((array) data_get($migration, 'log', []) as $entry)
-                                        <li wire:key="transfer-log-{{ $loop->index }}-{{ data_get($entry, 'at') }}" @class([
-                                            'flex gap-3',
-                                            'text-success' => data_get($entry, 'level') === 'success',
-                                            'text-error' => data_get($entry, 'level') === 'error',
-                                            'text-warning' => data_get($entry, 'level') === 'warning',
-                                            'text-neutral-600 dark:text-fg-dim' => data_get($entry, 'level') === 'info',
-                                        ])>
-                                            <span class="shrink-0 text-neutral-400">{{ \Illuminate\Support\Carbon::parse(data_get($entry, 'at'))->format('H:i:s') }}</span>
-                                            <span class="break-words">{{ data_get($entry, 'message') }}</span>
-                                        </li>
-                                    @endforeach
-                                </ol>
-                            </div>
+                            <x-ui.logs label="Transfer log" wrap data-testid="transfer-log"
+                                :lines="collect((array) data_get($migration, 'log', []))->map(fn ($entry) => [
+                                    'time' => \Illuminate\Support\Carbon::parse(data_get($entry, 'at'))->format('H:i:s'),
+                                    'level' => match (data_get($entry, 'level')) {
+                                        'error' => 'error',
+                                        'warning' => 'warn',
+                                        default => 'info',
+                                    },
+                                    'text' => data_get($entry, 'message'),
+                                ])->all()" />
                         @endif
                         @if (count($lastWarnings) > 0)
-                            <x-callout type="warning" title="Warnings">
+                            <x-ui.notice tone="warning" title="Warnings">
                                 <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
                                     @foreach ($lastWarnings as $warning)
                                         <li>{{ $warning }}</li>
                                     @endforeach
                                 </ul>
-                            </x-callout>
+                            </x-ui.notice>
                         @endif
                     </div>
-                </x-application.settings-section>
+                </x-ui.section>
 
             @endif
         </div>

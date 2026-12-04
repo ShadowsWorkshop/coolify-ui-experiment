@@ -2,19 +2,17 @@
     <x-slot:title>
         {{ data_get_str($project, 'name')->limit(10) }} > Environments | Coolify
     </x-slot>
-    <div x-data="projectEnvironments()" class="w-full">
+    <div x-data="projectEnvironments()" x-keep-on-back="viewMode sortBy page pageSize search" class="w-full">
         <header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
                 <div class="flex min-w-0 items-center gap-1.5">
                     <h1 class="truncate text-[24px]! leading-7! font-semibold! tracking-tight!">{{ $project->name }}</h1>
                     @can('update', $project)
-                        <a href="{{ route('project.edit', ['project_uuid' => $project->uuid]) }}"
-                            {{ wireNavigate() }}
-                            class="flex size-7 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                            title="Project settings"
-                            aria-label="Open settings for {{ $project->name }}">
+                        <x-ui.button variant="ghost" square size="sm" navigate
+                            :href="route('project.edit', ['project_uuid' => $project->uuid])"
+                            tooltip="Project settings" aria-label="Open settings for {{ $project->name }}">
                             <x-reicon name="settings" class="size-4" />
-                        </a>
+                        </x-ui.button>
                     @endcan
                 </div>
                 <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
@@ -28,11 +26,10 @@
                 <div class="flex w-fit shrink-0 items-center gap-2">
                     <x-modal-input title="New Environment">
                         <x-slot:content>
-                            <button type="button"
-                                class="button button-highlighted">
+                            <x-ui.button variant="primary">
                                 <x-reicon name="plus" class="size-3.5" />
                                 New environment
-                            </button>
+                            </x-ui.button>
                         </x-slot:content>
 
                         @include('livewire.project.partials.new-environment-form')
@@ -48,23 +45,19 @@
         @else
             <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="relative w-full sm:max-w-sm">
-                    <x-reicon name="search"
-                        class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                    <input x-model.debounce.150ms="search" x-on:input="page = 1" type="search"
-                        placeholder="Search environments"
-                        class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-8! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint">
-                    <button x-cloak x-show="search" x-on:click="search = ''; page = 1" type="button"
-                        class="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                        aria-label="Clear search">
-                        <span class="text-sm leading-none">×</span>
-                    </button>
+                    <x-ui.input type="search" icon="search" x-model.debounce.150ms="search" x-on:input="page = 1"
+                        placeholder="Search environments" aria-label="Search environments" class="pr-7!" />
+                    <x-ui.button variant="ghost" square size="sm" label="Clear search" x-cloak x-show="search"
+                        x-on:click="search = ''; page = 1" class="absolute! top-1/2 right-1 size-6! -translate-y-1/2">
+                        <x-ui.icon name="x" :size="12" />
+                    </x-ui.button>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
                     <div :class="viewMode === 'grid' ? '' : 'min-[641px]:hidden'">
                         <x-table.dropdown panel-class="w-48!">
                             <x-slot:trigger>
-                                <button type="button" class="button" aria-haspopup="listbox" :aria-expanded="open">
+                                <x-ui.button aria-haspopup="listbox" x-bind:aria-expanded="open">
                                 <svg class="size-3.5 opacity-65" viewBox="0 0 24 24" fill="none"
                                     aria-hidden="true">
                                     <path d="M8 5v14m0 0-3-3m3 3 3-3M16 19V5m0 0-3 3m3-3 3 3"
@@ -72,7 +65,7 @@
                                         stroke-linejoin="round" />
                                 </svg>
                                 Sort
-                                </button>
+                                </x-ui.button>
                             </x-slot:trigger>
                                 <template x-for="option in sortOptions" :key="option.value">
                                     <button type="button"
@@ -99,13 +92,13 @@
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <template x-for="environment in paginatedEnvironments" :key="environment.uuid">
                         <article
-                            class="group relative flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
+                            class="card-tile group relative flex min-h-28 flex-col p-3">
                             <a :href="environment.href" {{ wireNavigate() }} class="absolute inset-0 rounded-xl"
                                 :aria-label="`Open ${environment.name}`"></a>
 
                             <div class="flex items-start gap-3">
                                 <div
-                                    class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
+                                    class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-fg-dim">
                                     <x-reicon name="layers" class="size-4" />
                                 </div>
                                 <div class="min-w-0 flex-1">
@@ -123,90 +116,71 @@
                                 </p>
 
                                 <div class="relative z-10 flex shrink-0 items-center gap-0.5">
-                                    <a x-show="environment.addResourceHref" :href="environment.addResourceHref"
-                                        {{ wireNavigate() }}
-                                        class="flex size-7.5 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                        title="Add resource" :aria-label="`Add resource to ${environment.name}`">
+                                    <x-ui.button variant="ghost" square size="sm" navigate href="#" x-show="environment.addResourceHref"
+                                        x-bind:href="environment.addResourceHref" tooltip="Add resource"
+                                        x-bind:aria-label="`Add resource to ${environment.name}`">
                                         <x-reicon name="plus" class="size-3" />
-                                    </a>
-                                    <a x-show="environment.settingsHref" :href="environment.settingsHref"
-                                        {{ wireNavigate() }}
-                                        class="flex size-7.5 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                        title="Environment settings"
-                                        :aria-label="`Open settings for ${environment.name}`">
+                                    </x-ui.button>
+                                    <x-ui.button variant="ghost" square size="sm" navigate href="#" x-show="environment.settingsHref"
+                                        x-bind:href="environment.settingsHref" tooltip="Environment settings"
+                                        x-bind:aria-label="`Open settings for ${environment.name}`">
                                         <x-reicon name="settings" class="size-3" />
-                                    </a>
+                                    </x-ui.button>
                                 </div>
                             </div>
                         </article>
                     </template>
                 </div>
-                <x-client-pagination total="filteredEnvironments.length" x-show="filteredEnvironments.length > 0" class="mt-3 rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]"
+                <x-client-pagination total="filteredEnvironments.length" x-show="filteredEnvironments.length > 0" class="mt-3 rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.025]"
                     summary="`${rangeStart}-${rangeEnd} of ${filteredEnvironments.length}`" page-size-model="pageSize"
                     storage-key="coolify.page-size.project-environments" :options="[12, 24, 48, 96]" />
             </div>
 
-            <div x-show="viewMode === 'table'"
-                class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
-                <div
-                    class="environments-table-grid border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-faint">
-                    <x-table.sort-header label="Environment" asc="name-asc" desc="name-desc" then="page = 1" />
-                    <x-table.sort-header label="Resources" asc="resources-asc" desc="resources-desc" first="desc" then="page = 1"
-                        class="environment-resource-count" />
-                    <x-table.sort-header label="Description" asc="description-asc" desc="description-desc" then="page = 1"
-                        class="environment-description" />
-                    <span class="text-right">Actions</span>
-                </div>
+            <x-ui.table x-show="viewMode === 'table'" :collapse="false" label="Environments">
+                <x-slot:head class="environments-table-grid">
+                    <x-ui.table.th><x-table.sort-header label="Environment" asc="name-asc" desc="name-desc" then="page = 1" /></x-ui.table.th>
+                    <x-ui.table.th class="environment-resource-count"><x-table.sort-header label="Resources" asc="resources-asc" desc="resources-desc" first="desc" then="page = 1" /></x-ui.table.th>
+                    <x-ui.table.th class="environment-description"><x-table.sort-header label="Description" asc="description-asc" desc="description-desc" then="page = 1" /></x-ui.table.th>
+                    <x-ui.table.th align="right">Actions</x-ui.table.th>
+                </x-slot:head>
 
                 <template x-for="environment in paginatedEnvironments" :key="environment.uuid">
-                    <div
-                        class="environments-table-grid group relative min-h-14 items-center border-b border-neutral-200 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.07] dark:hover:bg-white/[0.025]">
+                    <x-ui.table.row class="environments-table-grid group relative">
                         <a :href="environment.href" {{ wireNavigate() }} class="absolute inset-0"
                             :aria-label="`Open ${environment.name}`"></a>
-                        <div class="flex min-w-0 items-center gap-3">
+                        <x-ui.table.cell class="flex items-center gap-3">
                             <div
-                                class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                                class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                                 <x-reicon name="layers" class="size-4" />
                             </div>
                             <a :href="environment.href" {{ wireNavigate() }}
                                 class="relative truncate text-[13px] font-semibold text-black hover:underline dark:text-fg"
                                 x-text="environment.name"></a>
-                        </div>
-
-                        <div class="environment-resource-count text-[12px] text-neutral-600 dark:text-fg-dim"
-                            x-text="environment.resourceCount"></div>
-                        <p class="environment-description truncate text-[12px] text-neutral-500 dark:text-fg-dim"
-                            x-text="environment.description || '-'"></p>
-
-                        <div class="relative flex items-center justify-end gap-0.5">
-                            <a x-show="environment.addResourceHref" :href="environment.addResourceHref"
-                                {{ wireNavigate() }}
-                                class="flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                title="Add resource" :aria-label="`Add resource to ${environment.name}`">
+                        </x-ui.table.cell>
+                        <x-ui.table.cell class="environment-resource-count text-[12px] text-neutral-600 dark:text-fg-dim"
+                            x-text="environment.resourceCount"></x-ui.table.cell>
+                        <x-ui.table.cell class="environment-description truncate text-[12px] text-neutral-500 dark:text-fg-dim"
+                            x-text="environment.description || '-'"></x-ui.table.cell>
+                        <x-ui.table.actions class="relative">
+                            <x-ui.button variant="ghost" square size="sm" navigate href="#" x-show="environment.addResourceHref"
+                                x-bind:href="environment.addResourceHref" tooltip="Add resource"
+                                x-bind:aria-label="`Add resource to ${environment.name}`">
                                 <x-reicon name="plus" class="size-3.5" />
-                            </a>
-                            <a x-show="environment.settingsHref" :href="environment.settingsHref" {{ wireNavigate() }}
-                                class="flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                title="Environment settings"
-                                :aria-label="`Open settings for ${environment.name}`">
+                            </x-ui.button>
+                            <x-ui.button variant="ghost" square size="sm" navigate href="#" x-show="environment.settingsHref"
+                                x-bind:href="environment.settingsHref" tooltip="Environment settings"
+                                x-bind:aria-label="`Open settings for ${environment.name}`">
                                 <x-reicon name="settings" class="size-3.5" />
-                            </a>
-                        </div>
-                    </div>
+                            </x-ui.button>
+                        </x-ui.table.actions>
+                    </x-ui.table.row>
                 </template>
                 <x-client-pagination total="filteredEnvironments.length" x-show="filteredEnvironments.length > 0"
                     summary="`${rangeStart}-${rangeEnd} of ${filteredEnvironments.length}`" page-size-model="pageSize"
                     storage-key="coolify.page-size.project-environments" :options="[12, 24, 48, 96]" />
-            </div>
+            </x-ui.table>
 
-            <div x-show="filteredEnvironments.length === 0"
-                class="flex min-h-52 flex-col items-center justify-center rounded-xl border border-neutral-200 bg-white px-6 text-center dark:border-white/[0.08] dark:bg-white/[0.05]">
-                <x-reicon name="search" class="mb-3 size-6 text-neutral-300 dark:text-fg-faint" />
-                <p class="text-[13px] font-medium">No matching environments</p>
-                <p class="mt-1 text-[12px] text-neutral-500 dark:text-fg-dim">
-                    Try a different search.
-                </p>
-            </div>
+            <x-ui.empty x-show="filteredEnvironments.length === 0" title="No matching environments" description="Try a different search." icon="search" size="sm" />
         @endif
     </div>
 </div>

@@ -7,6 +7,10 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
+/**
+ * Terminal access of a server (settings.is_terminal_enabled): a field in the Configuration section of its General
+ * page. A change asks for the server name and the password first. Only admins change it.
+ */
 class TerminalAccess extends Component
 {
     use AuthorizesRequests;
@@ -18,6 +22,9 @@ class TerminalAccess extends Component
     #[Validate(['boolean'])]
     public bool $isTerminalEnabled = false;
 
+    /** The value of the select: on or off. It goes back to the saved value until the change is confirmed. */
+    public string $terminalAccess = 'off';
+
     public function mount(string $server_uuid)
     {
         try {
@@ -28,6 +35,17 @@ class TerminalAccess extends Component
 
         } catch (\Throwable) {
             return redirect()->route('server.index');
+        }
+    }
+
+    /** The select changed: put it back and ask to confirm the change. */
+    public function requestTerminalChange(): void
+    {
+        $this->authorize('update', $this->server);
+        $changed = $this->terminalAccess !== ($this->isTerminalEnabled ? 'on' : 'off');
+        $this->terminalAccess = $this->isTerminalEnabled ? 'on' : 'off';
+        if ($changed) {
+            $this->dispatch('open-terminal-access-confirmation');
         }
     }
 
@@ -46,7 +64,7 @@ class TerminalAccess extends Component
             $this->server->settings->save();
 
             // Update the local property
-            $this->isTerminalEnabled = $this->server->settings->is_terminal_enabled;
+            $this->syncData();
 
             $status = $this->isTerminalEnabled ? 'enabled' : 'disabled';
             auditLog("ui.server.terminal_access.{$status}", [
@@ -69,6 +87,7 @@ class TerminalAccess extends Component
             // No other fields to sync for terminal access
         } else {
             $this->isTerminalEnabled = $this->server->settings->is_terminal_enabled;
+            $this->terminalAccess = $this->isTerminalEnabled ? 'on' : 'off';
         }
     }
 

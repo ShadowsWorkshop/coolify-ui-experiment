@@ -38,6 +38,9 @@ class Previews extends Component
 
     public ?string $manualDockerTag = null;
 
+    /** The "Deploy a preview" dialog of a Docker image application. */
+    public bool $manualPreviewDialog = false;
+
     protected $rules = [
         'previewDockerTags.*' => 'string|nullable',
         'manualPullRequestId' => 'integer|min:1|nullable',

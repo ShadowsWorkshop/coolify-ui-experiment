@@ -142,25 +142,14 @@ it('saves application name description and ports from the general form', functio
     $page->assertSee('General')
         ->fill('name', $updatedName)
         ->fill('description', 'Updated via browser test')
-        ->click('#internal-access-section button:has-text("Edit networking")')
         ->fill('portsExposes', '8080')
         ->fill('customNetworkAliases', 'api.internal')
         ->screenshot(filename: 'application-general-before-save');
 
     $page->click('form button[type="submit"]:visible:has-text("Save")')
-        ->assertScript(<<<'JS'
-            () => [...document.querySelectorAll('#internal-access-section label')]
-                .find((label) => label.textContent.trim() === 'Network aliases')
-                ?.parentElement.querySelector('input')?.value === 'api.internal'
-            JS)
+        ->assertValue('customNetworkAliases', 'api.internal')
         ->assertValue('name', $updatedName)
-        ->assertScript(<<<'JS'
-            () => [...document.querySelectorAll('#internal-access-section label')]
-                .find((label) => label.textContent.trim() === 'Exposed ports')
-                ?.parentElement.querySelector('input')?.value === '8080'
-            JS)
-        ->wait(0.5)
-        ->assertScript("() => document.querySelector('input[name=portsExposes]')?.checkVisibility() === false")
+        ->assertValue('portsExposes', '8080')
         ->assertNoJavaScriptErrors()
         ->screenshot(filename: 'application-general-after-save');
 

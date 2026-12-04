@@ -16,7 +16,7 @@ class ProjectIconController extends Controller
         abort_if($contents === null, 404);
 
         return response($contents, 200, [
-            'Content-Type' => 'image/jpeg',
+            'Content-Type' => ProjectIconStorageService::imageType($contents),
             'Cache-Control' => 'private, max-age=31536000, immutable',
         ]);
     }

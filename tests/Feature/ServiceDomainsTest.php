@@ -155,12 +155,12 @@ it('groups configured domains and shows redirect settings in the table', functio
         ->toContain('class="min-w-0 flex-1 truncate text-[13px]')
         ->toContain('class="listbox-trigger"')
         ->toContain('application-settings-section-body is-flush overflow-visible')
-        ->toContain('dark:bg-white/[0.04]')
-        ->toContain('<span>Domain</span>')
-        ->toContain('<span>DNS status</span>')
-        ->not->toContain('<span>Last checked</span>')
+        ->toContain('dark:bg-white/[0.02]')
+        ->toContain('ui-table-th">Domain</div>')
+        ->toContain('ui-table-th">DNS status</div>')
+        ->not->toContain('ui-table-th">Last checked</div>')
         ->not->toContain("service-domain-group-{$this->webApp->id}")
-        ->and(substr_count($html, '<span>Domain</span>'))->toBe(1)
+        ->and(substr_count($html, 'ui-table-th">Domain</div>'))->toBe(1)
         ->and(substr_count($html, "id=\"service-domain-group-{$this->apiApp->id}\""))->toBe(1);
 });
 

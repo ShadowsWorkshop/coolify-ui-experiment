@@ -10,14 +10,13 @@
         @endphp
 
         <form wire:submit="submit">
-            <x-application.settings-section title="Connect a server"
+            <x-ui.section title="Connect a server"
                 description="Add an existing Linux server using its SSH connection details.">
                 <x-slot:actions>
-                    <button type="submit"
-                        class="button button-highlighted">
+                    <x-ui.button type="submit" variant="primary">
                         Continue
-                        <x-reicon name="arrow-right" class="size-3.5" />
-                    </button>
+                        <x-ui.icon name="arrow-right" :size="14" />
+                    </x-ui.button>
                 </x-slot:actions>
 
                 <div class="mb-5">
@@ -32,41 +31,27 @@
                                 placeholder="Select a private key" :options="$privateKeyOptions" />
                         </div>
                         @can('create', App\Models\PrivateKey::class)
-                            <div x-data="{ dropdownOpen: false }" class="relative shrink-0"
-                                @click.outside="dropdownOpen = false"
-                                @keydown.escape.window="dropdownOpen = false">
-                                <button type="button" class="button" @click="dropdownOpen = !dropdownOpen"
-                                    aria-haspopup="menu" :aria-expanded="dropdownOpen">
-                                    <x-reicon name="plus" class="size-3.5" />
-                                    New key
-                                    <x-reicon name="chevron-down" class="size-3 opacity-55" />
-                                </button>
-                                <div x-cloak x-show="dropdownOpen" x-transition.origin.top.right role="menu"
-                                    class="listbox-panel left-auto! right-0! z-[90]! w-52! min-w-52!">
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        wire:click="generatePrivateKey('ed25519')"
-                                        @click="dropdownOpen = false" role="menuitem">
-                                        <x-reicon name="keys" class="size-3.5 shrink-0 opacity-70" />
-                                        Generate ED25519
-                                    </button>
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        wire:click="generatePrivateKey('rsa')" @click="dropdownOpen = false"
-                                        role="menuitem">
-                                        <x-reicon name="keys" class="size-3.5 shrink-0 opacity-70" />
-                                        Generate RSA
-                                    </button>
-                                    <x-modal-input title="Add Private Key Manually">
-                                        <x-slot:content>
-                                            <button type="button" @click="dropdownOpen = false"
-                                                class="listbox-option justify-start! gap-2.5!" role="menuitem">
-                                                <x-reicon name="plus" class="size-3.5 shrink-0 opacity-70" />
-                                                Add manually
-                                            </button>
-                                        </x-slot:content>
-                                        <livewire:security.private-key.create :modal_mode="true" from="server" />
-                                    </x-modal-input>
-                                </div>
-                            </div>
+                            <x-ui.menu hover label="New key" class="shrink-0" panel-class="w-52">
+                                <x-slot:trigger>
+                                    <x-ui.button>
+                                        <x-ui.icon name="plus" :size="14" />
+                                        New key
+                                        <x-ui.icon name="chevron-down" :size="12" class="opacity-55" />
+                                    </x-ui.button>
+                                </x-slot:trigger>
+                                <x-ui.menu.item icon="keys" wire:click="generatePrivateKey('ed25519')">
+                                    Generate ED25519
+                                </x-ui.menu.item>
+                                <x-ui.menu.item icon="keys" wire:click="generatePrivateKey('rsa')">
+                                    Generate RSA
+                                </x-ui.menu.item>
+                                <x-modal-input title="Add Private Key Manually">
+                                    <x-slot:content>
+                                        <x-ui.menu.item icon="plus">Add manually</x-ui.menu.item>
+                                    </x-slot:content>
+                                    <livewire:security.private-key.create :modal_mode="true" from="server" />
+                                </x-modal-input>
+                            </x-ui.menu>
                         @endcan
                     </div>
                 </div>
@@ -76,7 +61,7 @@
                     <x-forms.input id="description" label="Description" />
                 </div>
 
-                <x-forms.collapsible class="mt-5 border-t border-neutral-200 pt-4 dark:border-white/[0.08]"
+                <x-ui.disclosure title="Advanced settings" class="mt-5 border-t border-neutral-200 pt-4 dark:border-white/[0.08]"
                     content-class="flex flex-col gap-4">
                     <div class="grid gap-4 lg:grid-cols-2">
                         <x-forms.input id="user" label="User" required
@@ -90,8 +75,8 @@
                             ['value' => 'build', 'label' => 'Builds only', 'description' => 'Builds images for other servers and runs GitHub Actions runners.'],
                             ['value' => 'both', 'label' => 'Deployments and builds', 'description' => 'Builds and runs your resources on this server. Can also run GitHub Actions runners.'],
                         ]" />
-                </x-forms.collapsible>
-            </x-application.settings-section>
+                </x-ui.disclosure>
+            </x-ui.section>
             @include('livewire.server.new.partials.image-scanning')
         </form>
     @endif

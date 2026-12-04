@@ -8,12 +8,14 @@
     $showBuildtime = !$is_redis_credential && !$isMagicVariable && !$isSharedVariable;
     $showRuntime = !$is_redis_credential && !$isMagicVariable && !$isSharedVariable;
 @endphp
-<div class="env-table-item" data-env-key="{{ $env->key }}"
-    @if ($isSharedVariable) :style="`order: ${sharedSort === 'alphabetical' ? {{ $tableAlphabeticalOrder }} : {{ $tableCreationOrder }}}`" @endif
-    x-show="(typeof envFilter === 'undefined' || envFilter === 'all' || envFilter === '{{ $rowScope }}')
-        && (typeof sharedSearch === 'undefined' || @js(mb_strtolower($env->key . ' ' . ($comment ?? '') . ' ' . $rowScopeLabel)).includes(sharedSearch.trim().toLowerCase()))">
-    <div class="data-table-row {{ $isSharedVariable ? 'env-table-grid-shared' : 'env-table-grid' }} {{ ! $isSharedVariable && ! $showEnvironmentType ? 'env-table-grid-no-type' : '' }}">
-        <div class="flex min-w-0 items-center gap-2">
+@php
+    // The row of the shared variables is ordered and filtered by the page around it.
+    $rowOrder = $isSharedVariable ? "`order: \${sharedSort === 'alphabetical' ? {$tableAlphabeticalOrder} : {$tableCreationOrder}}`" : '{}';
+    $rowVisible = "(typeof envFilter === 'undefined' || envFilter === 'all' || envFilter === '{$rowScope}')
+        && (typeof sharedSearch === 'undefined' || ".\Illuminate\Support\Js::from(mb_strtolower($env->key.' '.($comment ?? '').' '.$rowScopeLabel)).'.includes(sharedSearch.trim().toLowerCase()))';
+@endphp
+<x-ui.table.row data-env-key="{{ $env->key }}" :x-bind:style="$rowOrder" :x-show="$rowVisible">
+        <x-ui.table.cell label="Name"  class="flex min-w-0 items-center gap-2">
             @if ($isLocked)
                 <svg class="size-3.5 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24"
                     xmlns="http://www.w3.org/2000/svg">
@@ -34,65 +36,65 @@
                 <x-helper :helper="e($comment)" />
             @endif
             @if ($is_really_required)
-                <span class="table-badge table-badge-danger shrink-0">Required</span>
+                <x-ui.badge variant="tag" tone="error" class="shrink-0">Required</x-ui.badge>
             @endif
             @if ($composeInfo)
-                <span class="table-badge shrink-0"
-                    title="Used by Compose services: {{ implode(', ', $composeInfo['services']) }}">Used by Compose</span>
+                <x-ui.badge variant="tag" class="shrink-0"
+                    title="Used by Compose services: {{ implode(', ', $composeInfo['services']) }}">Used by Compose</x-ui.badge>
             @endif
-        </div>
+        </x-ui.table.cell>
         @if (! $isSharedVariable)
             @if ($isMagicVariable)
-                <span class="env-managed-desktop data-table-cell-check">
+                <x-ui.table.cell label="Managed" align="center"  class="data-table-cell-check">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
                         stroke="currentColor" class="size-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                     </svg>
-                </span>
+                </x-ui.table.cell>
             @else
-                <span class="env-managed-desktop data-table-cell-dash">-</span>
+                <x-ui.table.cell label="Managed" align="center"  class="data-table-cell-dash">-</x-ui.table.cell>
             @endif
         @endif
         @if ($showEnvironmentType)
-            <div class="env-type-desktop text-[13px] text-neutral-500 dark:text-fg-dim">{{ $rowScopeLabel }}</div>
+            <x-ui.table.cell label="Type"  class="text-[13px] text-neutral-500 dark:text-fg-dim">{{ $rowScopeLabel }}</x-ui.table.cell>
         @endif
         @if ($isSharedVariable)
-            <div class="min-w-0 truncate text-[13px] text-neutral-500 dark:text-fg-dim"
-                @if ($comment) title="{{ $comment }}" @endif>
+            <x-ui.table.cell label="Comment"  class="min-w-0 truncate text-[13px] text-neutral-500 dark:text-fg-dim"
+                :title="$comment ?: null">
                 {{ $comment ?: '-' }}
-            </div>
+            </x-ui.table.cell>
         @endif
         @if ($isSharedVariable)
             @if ($is_multiline)
-                <span class="data-table-cell-check">
+                <x-ui.table.cell label="Multiline" align="center"  class="data-table-cell-check">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
                         stroke="currentColor" class="size-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                     </svg>
-                </span>
+                </x-ui.table.cell>
             @else
-                <span class="data-table-cell-dash">-</span>
+                <x-ui.table.cell label="Multiline" align="center"  class="data-table-cell-dash">-</x-ui.table.cell>
             @endif
         @else
-            @foreach ([$is_literal, $is_multiline, $is_buildtime && !$is_redis_credential, $is_runtime && !$is_redis_credential] as $flag)
+            @foreach ([$is_literal, $is_multiline, $is_buildtime && !$is_redis_credential, $is_runtime && !$is_redis_credential] as $flagIndex => $flag)
                 @if ($flag)
-                    <span class="data-table-cell-check">
+                    <x-ui.table.cell :label="['Literal', 'Multiline', 'Buildtime', 'Runtime'][$flagIndex]" align="center"  class="data-table-cell-check">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
                             stroke="currentColor" class="size-4">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                         </svg>
-                    </span>
+                    </x-ui.table.cell>
                 @else
-                    <span class="data-table-cell-dash">-</span>
+                    <x-ui.table.cell :label="['Literal', 'Multiline', 'Buildtime', 'Runtime'][$flagIndex]" align="center"  class="data-table-cell-dash">-</x-ui.table.cell>
                 @endif
             @endforeach
         @endif
-        <div class="flex items-center justify-end gap-0.5 justify-self-end">
+        <x-ui.table.actions>
             @if ($this->connectLink)
-                <a href="{{ $this->connectLink }}" class="icon-button shrink-0"
-                    title="Connect {{ $key }} to resources" aria-label="Connect {{ $key }} to resources">
+                <x-ui.button variant="ghost" size="sm" square href="{{ $this->connectLink }}" class="shrink-0"
+                    label="Connect {{ $key }} to resources">
                     <x-reicon name="link" class="size-3.5" />
-                </a>
+                </x-ui.button>
             @endif
             @if (! $isLocked && ! $isValueHidden)
                 <x-copy-button resolve="$wire.copyValue()" label="Copy value" />
@@ -102,10 +104,10 @@
                 wireOpen="editorOpen"
                 @environment-variable-updated.window="if ($event.detail.envId === {{ (int) $env->id }}) modalOpen = false">
                 <x-slot:content>
-                    <button type="button" wire:click="loadValues" data-env-settings-trigger class="icon-button shrink-0"
-                        title="Edit environment variable" aria-label="Edit environment variable">
+                    <x-ui.button variant="ghost" size="sm" square wire:click="loadValues" data-env-settings-trigger class="shrink-0"
+                        label="Edit environment variable">
                         <x-reicon name="settings" class="size-3.5" />
-                    </button>
+                    </x-ui.button>
                 </x-slot:content>
 
                 <form wire:submit="submit" class="flex w-full flex-col gap-4"
@@ -120,11 +122,7 @@
 
                     <div>
                         @if ($isValueHidden)
-                            <div class="w-full">
-                                <label class="mb-1 flex items-center gap-1 text-sm font-medium">Value</label>
-                                <input disabled type="text" value="Hidden (only admins can view)"
-                                    class="input w-full italic !text-neutral-500 dark:!text-neutral-500" />
-                            </div>
+                            <x-forms.input label="Value" value="Hidden (only admins can view)" disabled class="italic" />
                         @elseif ($isLocked)
                             <x-forms.input id="newLockedValue" type="password" label="Value" :copyable="false"
                                 placeholder="Hidden after locking. Enter a new value to replace it."
@@ -301,6 +299,5 @@
                     @endif
                 </form>
             </x-modal-input>
-        </div>
-    </div>
-</div>
+        </x-ui.table.actions>
+    </x-ui.table.row>

@@ -59,11 +59,10 @@
                                                     {{ $domainCount }} domains set.
                                                 @endif
                                             </p>
-                                            <a class="button shrink-0" href="{{ route('project.service.domains', $parameters) }}"
-                                                {{ wireNavigate() }}>
+                                            <x-ui.button class="shrink-0" href="{{ route('project.service.domains', $parameters) }}" navigate>
                                                 <x-reicon name="globe" class="size-4" />
                                                 Manage domains
-                                            </a>
+                                            </x-ui.button>
                                         </div>
                                     </div>
                                 @endif
@@ -117,56 +116,33 @@
 
                     @if ($showPortWarningModal)
                         <div x-data="{ modalOpen: true }" x-init="$nextTick(() => { modalOpen = true })"
-                            @keydown.escape.window="modalOpen = false; $wire.call('cancelRemovePort')"
                             :class="{ 'z-40': modalOpen }" class="relative">
-                            <template x-teleport="body">
-                                <div x-show="modalOpen"
-                                    class="fixed inset-0 z-99 flex min-h-full items-center justify-center overflow-y-auto p-4" x-cloak>
-                                    <div x-show="modalOpen" class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"></div>
-                                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen" x-transition:enter="ease-out duration-100"
-                                        x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                                        x-transition:leave="ease-in duration-100"
-                                        x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                                        x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                                        class="application-settings-form application-settings-section relative w-full lg:min-w-[36rem] lg:max-w-2xl"
-                                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-modal)">
-                                        <header>
-                                            <h3>Use a different port?</h3>
-                                            <button @click="modalOpen = false; $wire.call('cancelRemovePort')"
-                                                class="flex size-7 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg">
-                                                <x-reicon name="x" class="size-4" />
-                                            </button>
-                                        </header>
-                                        <div class="application-settings-section-body">
-                                            <x-callout type="warning" title="Port requirement" class="mb-4">
-                                                This service requires port <strong>{{ $requiredPort }}</strong> to function correctly.
-                                                One or more of your domains use port <strong>{{ $requestedPort }}</strong>.
-                                            </x-callout>
+                            <x-ui.dialog.panel show="modalOpen" close="modalOpen = false; $wire.call('cancelRemovePort')"
+                                title="Use a different port?" size="lg">
+                                <x-callout type="warning" title="Port requirement" class="mb-4">
+                                    This service requires port <strong>{{ $requiredPort }}</strong> to function correctly.
+                                    One or more of your domains use port <strong>{{ $requestedPort }}</strong>.
+                                </x-callout>
 
-                                            <x-callout type="danger" title="What will happen if you continue?" class="mb-4">
-                                                <ul class="mt-2 ml-4 list-disc">
-                                                    <li>The service may become unreachable</li>
-                                                    <li>The proxy may not be able to route traffic correctly</li>
-                                                    <li>Environment variables may not be generated properly</li>
-                                                    <li>The service may fail to start or function</li>
-                                                </ul>
-                                            </x-callout>
+                                <x-callout type="danger" title="What will happen if you continue?">
+                                    <ul class="mt-2 ml-4 list-disc">
+                                        <li>The service may become unreachable</li>
+                                        <li>The proxy may not be able to route traffic correctly</li>
+                                        <li>Environment variables may not be generated properly</li>
+                                        <li>The service may fail to start or function</li>
+                                    </ul>
+                                </x-callout>
 
-                                            <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                                <x-forms.button wire:click="confirmRemovePort" @click="modalOpen = false" class="w-auto"
-                                                    isError>
-                                                    Use port {{ $requestedPort }} anyway
-                                                </x-forms.button>
-                                                <x-forms.button @click="modalOpen = false; $wire.call('cancelRemovePort')"
-                                                    class="w-auto">
-                                                    Keep port {{ $requiredPort }}
-                                                </x-forms.button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </template>
+                                <x-slot:footer>
+                                    <x-forms.button @click="modalOpen = false; $wire.call('cancelRemovePort')" class="w-auto">
+                                        Keep port {{ $requiredPort }}
+                                    </x-forms.button>
+                                    <x-forms.button wire:click="confirmRemovePort" @click="modalOpen = false" class="w-auto"
+                                        isError>
+                                        Use port {{ $requestedPort }} anyway
+                                    </x-forms.button>
+                                </x-slot:footer>
+                            </x-ui.dialog.panel>
                         </div>
                     @endif
             @elseif ($resourceType === 'database')

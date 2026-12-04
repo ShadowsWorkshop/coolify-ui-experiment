@@ -59,7 +59,7 @@ function serverSettingsQueriesDuring(Closure $callback): array
     return $queries;
 }
 
-it('loads every settings column except the patch result and matches each settings row to its server', function () {
+it('loads every settings column except the patch and exposure results and matches each settings row to its server', function () {
     $first = createBulkLoadServer($this->team, ['docker_cleanup_frequency' => '0 1 * * *', 'patch_check_result' => $this->patchResult]);
     $second = createBulkLoadServer($this->team, ['docker_cleanup_frequency' => '0 2 * * *', 'patch_check_frequency' => 'daily']);
 
@@ -71,7 +71,7 @@ it('loads every settings column except the patch result and matches each setting
 
     foreach ([$first, $second] as $server) {
         $full = ServerSetting::query()->where('server_id', $server->id)->firstOrFail()->getAttributes();
-        unset($full['patch_check_result']);
+        unset($full['patch_check_result'], $full['exposure_check_result']);
 
         expect($servers[$server->id]->settings->getAttributes())->toBe($full);
     }

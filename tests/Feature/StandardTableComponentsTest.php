@@ -34,3 +34,34 @@ it('renders the standard table toolbar controls', function () {
         ->toContain('wire:click="clearFilters"')
         ->toContain('Sort');
 });
+
+it('renders the Columns menu and the column visibility hooks of x-ui.table', function () {
+    $html = Blade::render(<<<'BLADE'
+        <x-ui.table.columns table="demo-table" />
+        <x-ui.table columns="minmax(10rem,1fr) 6rem 6rem 3rem" label="Demo" persist="demo-table">
+            <x-slot:head>
+                <x-ui.table.th column="name">Name</x-ui.table.th>
+                <x-ui.table.th column="cpu" type="number">CPU</x-ui.table.th>
+                <x-ui.table.th column="disk" type="number">Disk</x-ui.table.th>
+                <x-ui.table.th align="right" :hideable="false">Actions</x-ui.table.th>
+            </x-slot:head>
+            <x-ui.table.row>
+                <x-ui.table.cell>web-1</x-ui.table.cell>
+                <x-ui.table.cell>3</x-ui.table.cell>
+                <x-ui.table.cell>4</x-ui.table.cell>
+                <x-ui.table.cell>…</x-ui.table.cell>
+                <x-ui.table.cell span="cpu disk">No usage</x-ui.table.cell>
+            </x-ui.table.row>
+        </x-ui.table>
+    BLADE);
+
+    expect($html)
+        ->toContain("x-data=\"uiTableColumns('demo-table')\"")
+        ->toContain('role="menuitemcheckbox"')
+        ->toContain('x-on:click="toggleColumn(column.key)"')
+        ->toContain('Show all columns')
+        ->toContain('data-ui-table="demo-table"')
+        ->toContain('data-hideable="false"')
+        ->toContain('data-span="cpu disk"')
+        ->not->toContain('data-col-hidden');
+});

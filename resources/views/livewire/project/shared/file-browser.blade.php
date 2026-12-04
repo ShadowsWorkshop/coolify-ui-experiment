@@ -49,7 +49,7 @@
 
             <div class="min-w-0">
     <x-application.settings-section title="Files"
-        helper="Browse and manage files inside the running container." :flush="true">
+        helper="Browse and manage files inside the running container.">
 
         <x-slot:badges>
             <x-beta-badge />
@@ -73,60 +73,45 @@
                     Upload
                 </x-forms.button>
 
-                <div x-data="{ creationMenuOpen: false }" @keydown.escape.window="creationMenuOpen = false">
-                    <x-forms.button type="button" x-ref="newTrigger"
-                        @click="creationMenuOpen = !creationMenuOpen" x-bind:aria-expanded="creationMenuOpen"
-                        canGate="canAccessTerminal" :canResource="$resource">
-                        New
-                        <x-reicon name="chevron-down" class="size-3.5" />
-                    </x-forms.button>
-                    <template x-teleport="body">
-                        <div x-show="creationMenuOpen" x-cloak x-transition.opacity.duration.120ms
-                            x-anchor.bottom-end.fixed.offset.4="$refs.newTrigger"
-                            @click.outside="creationMenuOpen = false"
-                            class="listbox-panel min-w-36! w-36! z-50!">
-                            <x-modal-input title="New file">
-                                <x-slot:content>
-                                    <button type="button" class="listbox-option" @click="creationMenuOpen = false">
-                                        <x-reicon name="file" class="size-3.5 shrink-0" />
-                                        <span class="flex-1 text-left">New file</span>
-                                    </button>
-                                </x-slot:content>
-                                <form x-data="{ name: '' }"
-                                    @submit.prevent="run('Creating file...', () => $wire.createFile(name)); name=''; $dispatch('close-modal')"
-                                    class="flex flex-col gap-4">
-                                    <x-forms.input id="newFileName" label="File name" x-model="name"
-                                        placeholder="config.yml" required />
-                                    <div class="flex justify-end">
-                                        <x-forms.button type="submit" isHighlighted canGate="canAccessTerminal" :canResource="$resource">Create file</x-forms.button>
-                                    </div>
-                                </form>
-                            </x-modal-input>
+                <x-ui.menu hover label="New" panel-class="min-w-36! w-36!">
+                    <x-slot:trigger>
+                        <x-forms.button type="button" canGate="canAccessTerminal" :canResource="$resource">
+                            New
+                            <x-reicon name="chevron-down" class="size-3.5" />
+                        </x-forms.button>
+                    </x-slot:trigger>
+                    <x-modal-input title="New file">
+                        <x-slot:content>
+                            <x-ui.menu.item icon="file">New file</x-ui.menu.item>
+                        </x-slot:content>
+                        <form x-data="{ name: '' }"
+                            @submit.prevent="run('Creating file...', () => $wire.createFile(name)); name=''; $dispatch('close-modal')"
+                            class="flex flex-col gap-4">
+                            <x-forms.input id="newFileName" label="File name" x-model="name"
+                                placeholder="config.yml" required />
+                            <div class="flex justify-end">
+                                <x-forms.button type="submit" isHighlighted canGate="canAccessTerminal" :canResource="$resource">Create file</x-forms.button>
+                            </div>
+                        </form>
+                    </x-modal-input>
 
-                            <x-modal-input title="New folder">
-                                <x-slot:content>
-                                    <button type="button" class="listbox-option" @click="creationMenuOpen = false">
-                                        <x-reicon name="folder" class="size-3.5 shrink-0" />
-                                        <span class="flex-1 text-left">New folder</span>
-                                    </button>
-                                </x-slot:content>
-                                <form x-data="{ name: '' }"
-                                    @submit.prevent="run('Creating folder...', () => $wire.createDirectory(name)); name=''; $dispatch('close-modal')"
-                                    class="flex flex-col gap-4">
-                                    <x-forms.input id="newFolderName" label="Folder name" x-model="name"
-                                        placeholder="plugins" required />
-                                    <div class="flex justify-end">
-                                        <x-forms.button type="submit" isHighlighted canGate="canAccessTerminal" :canResource="$resource">Create folder</x-forms.button>
-                                    </div>
-                                </form>
-                            </x-modal-input>
-                        </div>
-                    </template>
-                </div>
+                    <x-modal-input title="New folder">
+                        <x-slot:content>
+                            <x-ui.menu.item icon="folder">New folder</x-ui.menu.item>
+                        </x-slot:content>
+                        <form x-data="{ name: '' }"
+                            @submit.prevent="run('Creating folder...', () => $wire.createDirectory(name)); name=''; $dispatch('close-modal')"
+                            class="flex flex-col gap-4">
+                            <x-forms.input id="newFolderName" label="Folder name" x-model="name"
+                                placeholder="plugins" required />
+                            <div class="flex justify-end">
+                                <x-forms.button type="submit" isHighlighted canGate="canAccessTerminal" :canResource="$resource">Create folder</x-forms.button>
+                            </div>
+                        </form>
+                    </x-modal-input>
+                </x-ui.menu>
 
-                <x-forms.button type="button" @click="run('Loading files...', () => $wire.refresh())" title="Refresh this folder">
-                    Refresh
-                </x-forms.button>
+                <x-ui.button size="sm" square label="Refresh this folder" x-on:click="run('Loading files...', () => $wire.refresh())" wire:loading.attr="disabled" wire:target="refresh"><x-reicon name="refresh" variant="duotone" class="size-4" wire:loading.class="animate-spin" wire:target="refresh" /></x-ui.button>
             @elseif (! $filesLoaded && ! $loadFailed)
                 {{-- Disabled placeholders keep the header at its loaded height. --}}
                 <x-forms.button type="button" disabled>Upload</x-forms.button>
@@ -134,7 +119,7 @@
                     New
                     <x-reicon name="chevron-down" class="size-3.5" />
                 </x-forms.button>
-                <x-forms.button type="button" disabled>Refresh</x-forms.button>
+                <x-ui.button size="sm" square label="Refresh this folder" disabled><x-reicon name="refresh" variant="duotone" class="size-4" /></x-ui.button>
             @endif
         </x-slot:actions>
 
@@ -208,37 +193,37 @@
                         </x-slot:icon>
                     </x-empty>
                 @else
-                    <div class="data-table w-full">
-                        <div class="data-table-header file-table-grid">
-                            <span></span>
-                            <span>Name</span>
-                            <span>Perms</span>
-                            <span>Owner</span>
-                            <span>Group</span>
-                            <span class="text-right">Size</span>
-                            <span>Modified</span>
-                            <span class="text-right">Actions</span>
-                        </div>
+                    <x-ui.table :collapse="false" label="Files">
+                        <x-slot:head class="file-table-grid">
+                            <x-ui.table.th><span class="sr-only">Type</span></x-ui.table.th>
+                            <x-ui.table.th>Name</x-ui.table.th>
+                            <x-ui.table.th>Perms</x-ui.table.th>
+                            <x-ui.table.th>Owner</x-ui.table.th>
+                            <x-ui.table.th>Group</x-ui.table.th>
+                            <x-ui.table.th align="right">Size</x-ui.table.th>
+                            <x-ui.table.th>Modified</x-ui.table.th>
+                            <x-ui.table.th align="right">Actions</x-ui.table.th>
+                        </x-slot:head>
                         @foreach ($entries as $entry)
-                            <div wire:key="entry-{{ $entry['name'] }}" class="data-table-row file-table-grid">
-                                <div class="flex items-center">
+                            <x-ui.table.row wire:key="entry-{{ $entry['name'] }}" class="file-table-grid">
+                                <x-ui.table.cell class="flex items-center">
                                     <x-reicon :name="$entry['type'] === 'dir' ? 'folder-filled' : 'file'"
                                         class="size-4 {{ $entry['type'] === 'dir' ? 'text-coollabs dark:text-neutral-200' : 'text-coollabs-subtle opacity-70' }}" />
-                                </div>
-                                <div class="min-w-0">
+                                </x-ui.table.cell>
+                                <x-ui.table.cell class="min-w-0">
                                     @if ($entry['type'] === 'dir')
                                         <button type="button" x-on:click="run('Loading files...', () => $wire.open(@js($entry['name'])))"
                                             class="block w-full cursor-pointer truncate text-left font-medium hover:text-coollabs hover:underline dark:hover:text-white">{{ $entry['name'] }}</button>
                                     @else
                                         <span class="block truncate">{{ $entry['name'] }}</span>
                                     @endif
-                                </div>
+                                </x-ui.table.cell>
                                 {{-- Permissions (click to chmod) --}}
-                                <div class="min-w-0">
+                                <x-ui.table.cell class="min-w-0">
                                     <x-modal-input title="Change permissions">
                                         <x-slot:content>
                                             <button type="button" title="Edit permissions"
-                                                class="cursor-pointer rounded-md px-1.5 py-0.5 font-mono text-xs text-coollabs-subtle hover:bg-black/5 hover:text-current dark:hover:bg-white/[0.06]">
+                                                class="cursor-pointer rounded-md px-1.5 py-0.5 font-mono text-xs text-coollabs-subtle hover:bg-black/5 hover:text-current dark:hover:bg-white/[0.03]">
                                                 {{ $entry['perms'] ?: '-' }}
                                             </button>
                                         </x-slot:content>
@@ -256,24 +241,24 @@
                                             </div>
                                         </form>
                                     </x-modal-input>
-                                </div>
-                                <div class="min-w-0 truncate text-coollabs-subtle">
+                                </x-ui.table.cell>
+                                <x-ui.table.cell class="min-w-0 truncate text-coollabs-subtle">
                                     {{ $entry['owner'] ?: '-' }}
-                                </div>
-                                <div class="min-w-0 truncate text-coollabs-subtle">
+                                </x-ui.table.cell>
+                                <x-ui.table.cell class="min-w-0 truncate text-coollabs-subtle">
                                     {{ $entry['group'] ?: '-' }}
-                                </div>
-                                <div class="text-right text-coollabs-subtle tabular-nums">
+                                </x-ui.table.cell>
+                                <x-ui.table.cell align="right" class="text-coollabs-subtle tabular-nums">
                                     {{ $entry['type'] === 'dir' ? '-' : formatBytes($entry['size']) }}
-                                </div>
-                                <div class="text-coollabs-subtle tabular-nums">
+                                </x-ui.table.cell>
+                                <x-ui.table.cell class="text-coollabs-subtle tabular-nums">
                                     {{ $entry['mtime'] ? \Illuminate\Support\Carbon::createFromTimestamp($entry['mtime'])->toDateTimeString() : '-' }}
-                                </div>
+                                </x-ui.table.cell>
                                 {{-- The entry name lives in this row's x-data as a JS
                                      string so the menu can call $wire.* with it directly -
                                      passing @js() through a component attribute
                                      double-encodes the quotes and breaks the handler. --}}
-                                <div class="flex items-center justify-end"
+                                <div role="cell" data-align="right" class="ui-table-cell flex items-center justify-end"
                                     x-data="{ name: @js($entry['name']), isDir: @js($entry['type'] === 'dir') }">
                                     <x-table.row-actions label="File actions">
                                         @if ($entry['type'] !== 'dir')
@@ -320,9 +305,9 @@
                                         </x-slot:danger>
                                     </x-table.row-actions>
                                 </div>
-                            </div>
+                            </x-ui.table.row>
                         @endforeach
-                    </div>
+                    </x-ui.table>
                 @endif
             </div>
             </div>
@@ -337,7 +322,7 @@
                     <div class="flex items-center justify-between gap-2">
                         <p class="truncate font-mono text-xs text-coollabs-subtle">{{ $editingPath }}</p>
                         @if ($editorLanguage)
-                            <span class="shrink-0 rounded-md bg-coollabs/10 px-1.5 py-0.5 font-mono text-[11px] text-coollabs dark:bg-white/[0.08] dark:text-neutral-200">{{ $editorLanguage }}</span>
+                            <span class="shrink-0 rounded-md bg-coollabs/10 px-1.5 py-0.5 font-mono text-[11px] text-coollabs dark:bg-white/[0.04] dark:text-neutral-200">{{ $editorLanguage }}</span>
                         @endif
                     </div>
                     {{-- Monaco editor, kept mounted across opens (wire:ignore) and

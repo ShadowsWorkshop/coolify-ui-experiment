@@ -79,7 +79,7 @@ describe('GetLogs Livewire action validation', function () {
             ->assertSet('numberOfLines', -1)
             ->assertReturned('all logs');
 
-        Process::assertRan(fn ($process) => str_contains(remoteProcessScript($process), 'docker logs -n all -t test-container'));
+        Process::assertRan(fn ($process) => str_contains(remoteProcessScript($process), 'docker logs --since 15m -n all -t test-container'));
     });
 
     test('getLogs marks ANSI-colored output truncated based on raw bytes', function () {
@@ -192,7 +192,7 @@ describe('GetLogs browser-rendered output', function () {
             ->assertReturned("2026-09-28T10:00:01Z first\n2026-09-28T10:00:02Z second");
 
         expect($component->instance())->not->toHaveProperty('outputs');
-        Process::assertRan(fn ($process) => str_contains(remoteProcessScript($process), 'docker logs -n 100 -t test-container'));
+        Process::assertRan(fn ($process) => str_contains(remoteProcessScript($process), 'docker logs --since 15m -n 100 -t test-container'));
     });
 
     test('getLogs only requests new lines when streaming from a timestamp', function () {
@@ -231,8 +231,7 @@ describe('GetLogs browser-rendered output', function () {
             'container' => 'test-container',
         ])->call('getLogs', $since);
 
-        Process::assertRan(fn ($process) => str_contains(remoteProcessScript($process), 'docker logs -n 100 -t test-container')
-            && ! str_contains(remoteProcessScript($process), '--since'));
+        Process::assertRan(fn ($process) => str_contains(remoteProcessScript($process), 'docker logs --since 15m -n 100 -t test-container'));
     })->with([
         'command substitution' => ['2026-09-28T10:00:02Z$(id)'],
         'shell separator' => ['2026-09-28T10:00:02Z; id'],
@@ -251,7 +250,7 @@ describe('GetLogs browser-rendered output', function () {
             ->call('copyLogs')
             ->assertReturned("zeta\nalpha");
 
-        Process::assertRan(fn ($process) => str_contains(remoteProcessScript($process), 'docker logs -n 100 test-container'));
+        Process::assertRan(fn ($process) => str_contains(remoteProcessScript($process), 'docker logs --since 15m -n 100 test-container'));
     });
 
     test('copyLogs returns empty for unauthorized server', function () {
@@ -275,8 +274,6 @@ describe('GetLogs browser-rendered output', function () {
             'container' => 'coolify-sentinel',
             'collapsible' => false,
         ])
-            ->call('toggleStreamLogs')
-            ->assertSet('streamLogs', true)
             ->call('getLogs')
             ->assertDontSeeHtml('wire:poll')
             ->assertDontSee('secret-looking line');

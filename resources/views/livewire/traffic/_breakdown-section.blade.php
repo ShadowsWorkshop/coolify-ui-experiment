@@ -16,21 +16,19 @@
     $helper = $helper ?? 'Top '.strtolower($label).' by request count for the selected range.';
     $maxRequests = max(1, (int) collect($rows)->max('requests'));
 @endphp
-<x-application.settings-section id="analytics-{{ $dimension }}-section" :title="$label" :helper="$helper" flush>
+<x-application.settings-section id="analytics-{{ $dimension }}-section" :title="$label" :helper="$helper">
     @if (collect($rows)->isEmpty())
         <x-empty size="sm" title="No data"
             :description="'No '.strtolower($label).' data for the selected range.'" icon-name="network" />
     @else
         {{-- Keyed so the lazy-load morph does not reuse the placeholder skeleton nodes. --}}
-        <div wire:key="analytics-{{ $dimension }}-table" x-data="trafficTable()">
-            <div class="flex items-center gap-3 px-4 py-2 text-[11px] font-medium text-neutral-500 dark:text-fg-dim">
-                @include('livewire.traffic._sort-header', ['column' => 'name', 'label' => 'Name', 'text' => true, 'class' => 'min-w-0 flex-1'])
-                <span class="hidden w-16 shrink-0 sm:inline" aria-hidden="true"></span>
-                @include('livewire.traffic._sort-header', ['column' => 'requests', 'label' => 'Requests', 'class' => 'w-16 shrink-0'])
-                @include('livewire.traffic._sort-header', ['column' => 'bytesOut', 'label' => 'Bandwidth', 'class' => 'hidden w-16 shrink-0 sm:inline-flex', 'title' => 'Total response data sent'])
-            </div>
-            <div class="flex flex-col">
-            @foreach ($rows as $row)
+        <x-ui.table label="{{ $label }}" columns="minmax(9rem,1fr) 8rem 5.5rem" wire:key="analytics-{{ $dimension }}-table" x-data="trafficTable()">
+<x-slot:head>
+<x-ui.table.th>@include('livewire.traffic._sort-header', ['column' => 'name', 'label' => 'Name', 'text' => true])</x-ui.table.th>
+<x-ui.table.th align="right">@include('livewire.traffic._sort-header', ['column' => 'requests', 'label' => 'Requests'])</x-ui.table.th>
+<x-ui.table.th align="right">@include('livewire.traffic._sort-header', ['column' => 'bytesOut', 'label' => 'Bandwidth', 'title' => 'Total response data sent'])</x-ui.table.th>
+</x-slot:head>
+@foreach ($rows as $row)
                 @php
                     $value = (string) ($row['value'] ?? '');
                     $isOther = $value === '__other__';
@@ -48,34 +46,29 @@
                     $bytesOut = (int) ($row['bytesOut'] ?? 0);
                     $width = min(100, round(($requests / $maxRequests) * 100, 1));
                 @endphp
-                <div wire:key="analytics-{{ $dimension }}-{{ md5($value) }}"
-                    data-row="{{ json_encode(['name' => $display, 'requests' => $requests, 'bytesOut' => $bytesOut]) }}" @if ($isOther) data-pinned @endif @if ($isHidable) data-hidable @endif
-                    x-show="shown($el)"
-                    class="flex min-h-11 items-center gap-3 border-t border-neutral-200 px-4 py-2 transition-colors hover:bg-neutral-50 dark:border-white/[0.07] dark:hover:bg-white/[0.03]">
-                    @if ($dimension === 'referer' && $host)
+                <x-ui.table.row wire:key="analytics-{{ $dimension }}-{{ md5($value) }}"
+                    data-row="{{ json_encode(['name' => $display, 'requests' => $requests, 'bytesOut' => $bytesOut]) }}" :data-pinned="$isOther ? '' : null" :data-hidable="$isHidable ? '' : null"
+                    x-show="shown($el)">
+<x-ui.table.cell label="Name" class="flex min-w-0 items-center gap-2">@if ($dimension === 'referer' && $host)
                         <img src="{{ refererFaviconUrl($host) }}" alt="" loading="lazy" width="16" height="16"
                             class="size-4 shrink-0 rounded-sm" onerror="this.style.visibility='hidden'">
                         <a href="https://{{ $host }}" target="_blank" rel="noopener noreferrer nofollow"
                             class="min-w-0 flex-1 truncate text-[12px] text-black hover:underline dark:text-fg">{{ $display }}</a>
                     @else
                         <span class="min-w-0 flex-1 truncate text-[12px] text-black dark:text-fg" title="{{ $display }}">{{ $display }}</span>
-                    @endif
-                    <div class="hidden h-1 w-16 shrink-0 overflow-hidden rounded-full bg-neutral-100 sm:block dark:bg-white/[0.06]">
-                        <div class="h-full rounded-full bg-[var(--chart-status-3xx)]" style="width: {{ $width }}%;"></div>
-                    </div>
-                    <span class="w-16 shrink-0 text-right text-[12px] font-medium tabular-nums text-black dark:text-fg"
-                        title="{{ number_format($requests) }} requests">{{ compactNumber($requests) }}</span>
-                    <span class="hidden w-16 shrink-0 text-right text-[11px] tabular-nums text-neutral-400 sm:inline dark:text-fg-faint">{{ formatBytes($bytesOut) }}</span>
-                </div>
+                    @endif</x-ui.table.cell>
+<x-ui.table.cell align="right" label="Requests" class="flex items-center justify-end gap-3"><div class="h-1 w-[4.5rem] shrink-0 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/[0.03]" title="Request volume relative to the busiest row in this list"><div class="h-full rounded-full bg-[var(--chart-status-3xx)]" style="width: {{ $width }}%;"></div></div><span class="min-w-[2.75rem] text-right text-[12px] font-medium tabular-nums text-black dark:text-fg" title="{{ number_format($requests) }} requests">{{ compactNumber($requests) }}</span></x-ui.table.cell>
+<x-ui.table.cell align="right" label="Bandwidth" class="text-[11px] tabular-nums text-neutral-400 dark:text-fg-faint">{{ formatBytes($bytesOut) }}</x-ui.table.cell>
+</x-ui.table.row>
             @endforeach
-            </div>
-            <div x-show="hiddenCount > 0" x-cloak
+<x-slot:footer>
+<div x-show="hiddenCount > 0" x-cloak
                 class="flex items-center border-t border-neutral-200 px-4 py-2 dark:border-white/[0.07]">
-                <button type="button" @click="toggleHidden()"
-                    class="text-[11px] font-medium text-neutral-500 transition-colors hover:text-black dark:text-fg-faint dark:hover:text-fg"
-                    x-text="showHidden ? 'Hide container tooling' : `Show ${hiddenCount} container tooling ${hiddenCount === 1 ? 'agent' : 'agents'} (Docker, BuildKit, …)`"></button>
+                <x-ui.button variant="ghost" size="sm" x-on:click="toggleHidden()"
+                    x-text="showHidden ? 'Hide container tooling' : `Show ${hiddenCount} container tooling ${hiddenCount === 1 ? 'agent' : 'agents'} (Docker, BuildKit, …)`"></x-ui.button>
             </div>
             @include('livewire.traffic._pager')
-        </div>
+</x-slot:footer>
+</x-ui.table>
     @endif
 </x-application.settings-section>

@@ -14,24 +14,8 @@
         <h4 class="text-[12px] font-semibold text-black dark:text-fg">Permissions</h4>
         <x-helper helper="Only grant the abilities this token needs." />
     </div>
-    {{-- A fixed panel escapes the scrolling modal body, so it is not cut off. --}}
-    <div class="relative" x-data="{
-        permissionsOpen: false,
-        panelPosition: {},
-        positionPanel() {
-            const gap = 4;
-            const edge = 12;
-            const triggerRect = this.$refs.permissionsTrigger.getBoundingClientRect();
-            const panelHeight = Math.min(this.$refs.permissionsPanel.scrollHeight, 256);
-            const fitsBelow = window.innerHeight - triggerRect.bottom - gap >= panelHeight;
-            this.panelPosition = {
-                top: `${fitsBelow ? triggerRect.bottom + gap : Math.max(edge, triggerRect.top - gap - panelHeight)}px`,
-                left: `${triggerRect.left}px`,
-                width: `${triggerRect.width}px`,
-                minWidth: `${triggerRect.width}px`,
-                maxWidth: `${triggerRect.width}px`,
-            };
-        },
+    {{-- The popover panel is fixed, so it escapes the scrolling modal body and is not cut off. --}}
+    <div x-data="{
         get isRoot() {
             return ($wire.{{ $form }}.permissions ?? []).includes('root');
         },
@@ -40,17 +24,14 @@
                 .map((permission) => permission.split(':').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' '))
                 .join(', ');
         },
-    }" @click.outside="permissionsOpen = false" @keydown.escape.window="permissionsOpen = false"
-        @resize.window="permissionsOpen && positionPanel()" @scroll.window.capture="permissionsOpen && positionPanel()">
-        <button type="button" x-ref="permissionsTrigger" class="listbox-trigger" @click="permissionsOpen = !permissionsOpen"
-            aria-haspopup="listbox" :aria-expanded="permissionsOpen">
-            <span class="truncate" x-text="'Selected permissions: ' + summary"></span>
-            <x-reicon name="chevron-down" class="size-3.5 shrink-0 opacity-60" />
-        </button>
-
-        <div x-cloak x-show="permissionsOpen" x-ref="permissionsPanel" x-transition.origin.top
-            x-effect="if (permissionsOpen) $nextTick(() => positionPanel())"
-            class="listbox-panel" style="position: fixed; z-index: 9999" :style="panelPosition" role="listbox">
+    }">
+        <x-ui.popover label="Permissions" width="28rem" class="w-full">
+            <x-slot:trigger>
+                <button type="button" class="listbox-trigger">
+                    <span class="truncate" x-text="'Selected permissions: ' + summary"></span>
+                    <x-reicon name="chevron-down" class="size-3.5 shrink-0 opacity-60" />
+                </button>
+            </x-slot:trigger>
             <div class="listbox-option p-0!">
                 <x-forms.checkbox id="permission-root" label="Root" fullWidth
                     wire:model.live="{{ $form }}.permissions" domValue="root"
@@ -91,7 +72,7 @@
                     :disabled="!$canUseSensitivePermissions"
                     x-bind:disabled="isRoot || {{ $canUseSensitivePermissions ? 'false' : 'true' }}" />
             </div>
-        </div>
+        </x-ui.popover>
     </div>
 </div>
 
@@ -149,11 +130,11 @@
                     x-text="scope.split(':')[0]"></span>
                 <span class="min-w-0 flex-1 truncate text-black dark:text-fg"
                     x-text="labels[scope] ?? scope"></span>
-                <button type="button" class="icon-button shrink-0" title="Remove"
-                    :aria-label="'Remove ' + (labels[scope] ?? scope)"
-                    @click="$wire.{{ $form }}.selectedScopes = $wire.{{ $form }}.selectedScopes.filter((value) => value !== scope)">
-                    <x-reicon name="x" class="size-3.5" />
-                </button>
+                <x-ui.button variant="ghost" square size="sm" class="shrink-0"
+                    x-bind:aria-label="'Remove ' + (labels[scope] ?? scope)"
+                    x-on:click="$wire.{{ $form }}.selectedScopes = $wire.{{ $form }}.selectedScopes.filter((value) => value !== scope)">
+                    <x-ui.icon name="x" :size="14" />
+                </x-ui.button>
             </div>
         </template>
     </div>

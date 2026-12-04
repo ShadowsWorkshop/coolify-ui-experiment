@@ -13,7 +13,7 @@ use Livewire\Attributes\Renderless;
  */
 trait RemembersCanvasView
 {
-    private const array CANVAS_VIEW_PAGES = ['servers', 'server_resources', 'projects', 'project', 'environment', 'tags', 'team_variables', 'project_variables', 'environment_variables', 'server_variables', 'dashboard', 'dashboard_projects', 'dashboard_servers'];
+    private const array CANVAS_VIEW_PAGES = ['servers', 'server_resources', 'server_containers', 'projects', 'project', 'environment', 'tags', 'team_variables', 'project_variables', 'environment_variables', 'server_variables', 'dashboard', 'dashboard_projects', 'dashboard_servers'];
 
     private const array LIST_VIEWS = ['table', 'grid', 'list'];
 
@@ -29,7 +29,7 @@ trait RemembersCanvasView
     }
 
     /**
-     * @param  'servers'|'server_resources'|'projects'|'project'|'environment'|'tags'|'team_variables'|'project_variables'|'environment_variables'|'server_variables'  $page
+     * @param  'servers'|'server_resources'|'server_containers'|'projects'|'project'|'environment'|'tags'|'team_variables'|'project_variables'|'environment_variables'|'server_variables'  $page
      * @param  'table'|'grid'|'list'|'canvas'  $view
      */
     protected function rememberView(string $page, string $view): void
@@ -41,7 +41,7 @@ trait RemembersCanvasView
      * List page: true when the user last used the canvas. A ?view=table|grid|list link
      * (the switcher on the canvas page) picks the list again and is remembered.
      *
-     * @param  'servers'|'server_resources'|'projects'|'project'|'environment'|'tags'|'team_variables'|'project_variables'|'environment_variables'|'server_variables'  $page
+     * @param  'servers'|'server_resources'|'server_containers'|'projects'|'project'|'environment'|'tags'|'team_variables'|'project_variables'|'environment_variables'|'server_variables'  $page
      */
     protected function prefersCanvasView(string $page): bool
     {

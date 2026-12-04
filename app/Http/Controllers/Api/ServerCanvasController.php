@@ -120,7 +120,25 @@ class ServerCanvasController extends Controller
     }
 
     /**
-     * Unmanaged Docker containers of one server, as read-only cards for its canvas.
+     * The canvas of Docker > Containers of one server. Its cards come from containers().
+     */
+    public function containersCanvas(Request $request, string $uuid): JsonResponse
+    {
+        $teamId = getTeamIdFromToken();
+        if (is_null($teamId)) {
+            return invalidTokenResponse();
+        }
+        $server = Server::query()->whereTeamId($teamId)->whereUuid($uuid)->with('settings')->first();
+        if (! $server) {
+            return response()->json(['message' => 'Server not found.'], 404);
+        }
+        $this->authorize('view', $server);
+
+        return response()->json($this->canvas->containersPayload($server, $this->canReadSensitive($request)));
+    }
+
+    /**
+     * All Docker containers of one server, as read-only cards for its canvas.
      */
     public function containers(string $uuid): JsonResponse
     {
@@ -134,11 +152,11 @@ class ServerCanvasController extends Controller
         }
         $this->authorize('view', $server);
 
-        return response()->json(['nodes' => $this->canvas->unmanagedContainerNodes($server)->all()]);
+        return response()->json(['nodes' => $this->canvas->containerNodes($server)->all()]);
     }
 
     /**
-     * Latest CPU, memory and disk usage of one server for its zone header on the canvas.
+     * Latest CPU, memory, disk, load and network usage of one server for its zone header on the canvas.
      */
     public function usage(string $uuid): JsonResponse
     {
@@ -152,7 +170,7 @@ class ServerCanvasController extends Controller
         }
         $this->authorize('view', $server);
         if (! $server->settings->is_metrics_enabled) {
-            return response()->json(['cpu' => null, 'memory' => null, 'disk' => null]);
+            return response()->json(['cpu' => null, 'memory' => null, 'disk' => null, 'load' => null, 'rx' => null, 'tx' => null]);
         }
 
         return response()->json($this->canvas->usage($server));

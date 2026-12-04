@@ -13,6 +13,8 @@ class IntegrationTokenValidator
     {
         return match ($provider) {
             'cloudflare' => app(CloudflareTokenValidator::class)->validate($token, $capabilities),
+            // A tunnel token has no API to ask: it is valid when it holds an account, a tunnel and a secret.
+            'cloudflare_tunnel' => IntegrationToken::cloudflareTunnelDetails($token) !== null,
             'doppler' => (new DopplerService($token))->validate(),
             'infisical' => (new InfisicalService(
                 (string) data_get($metadata, 'base_url', 'https://app.infisical.com'),
@@ -34,6 +36,7 @@ class IntegrationTokenValidator
     {
         return match ($provider) {
             'cloudflare' => 'The token could not access the selected Cloudflare capabilities. Check its permissions and zone resources.',
+            'cloudflare_tunnel' => 'This is not a Cloudflare Tunnel token. Paste only the token of the install command (it starts with eyJ).',
             'doppler' => 'The Doppler token could not be verified. Check the token and its access.',
             'infisical' => 'Infisical login failed. Check the base URL, the client ID, and the client secret.',
             'vault' => 'The Vault token could not be verified. Check the base URL, the namespace, and the token.',

@@ -148,7 +148,7 @@ class DockerImage extends Component
         ]);
         $application->save();
 
-        $fqdn = generateUrl(server: $destination->server, random: $application->uuid);
+        $fqdn = generateDomainList(server: $destination->server, random: $application->uuid);
         $application->update([
             'name' => 'docker-image-'.$application->uuid,
             'fqdn' => $fqdn,

@@ -1,0 +1,704 @@
+/* ---------------------------------------------------------------- Application → Deployment
+   One deployment: the header (state, facts, why it failed) and the log as steps (App\Support\DeploymentSteps):
+   Time vs estimate (each step against its usual time), then the log: a row per step with
+   its state and its time; the row opens its numbered log lines.
+   (resources/views/livewire/project/application/deployment/show.blade.php) */
+.dep-log,
+.dep-pa,
+[data-deployment-header] {
+    --dep-ok: #10b981;
+    --dep-fail: #ef4444;
+    --dep-warn: #f59e0b;
+    --dep-accent: light-dark(var(--color-coollabs, #6b16ed), var(--color-brand-light, #a78bfa));
+    --dep-line: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07));
+    --dep-muted: light-dark(#737373, #8b8b8b);
+}
+
+/* The state tile left of the title: a neutral face, the icon in the state colour. */
+.dep-state {
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border-radius: 0.625rem;
+    background: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.05));
+    box-shadow: inset 0 0 0 1px var(--dep-line);
+    color: var(--dep-muted);
+}
+.dep-state--success { color: var(--dep-ok); }
+.dep-state--error { color: var(--dep-fail); }
+.dep-state--warning { color: var(--dep-warn); }
+
+/* The title block: "← All deployments" on its own row, then the state mark and the title (bold, two lines at most). */
+.dep-head { min-width: 0; }
+.dep-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    width: fit-content;
+    color: light-dark(#737373, #8b8b8b);
+    font-size: 13px;
+}
+.dep-back:hover { color: light-dark(#0a0a0a, #ededed); }
+.dep-head-title { display: flex; align-items: flex-start; gap: 0.5rem; min-width: 0; }
+.dep-head-mark { display: grid; flex: none; place-items: center; height: 1.5rem; }
+.dep-head-mark .dep-pa-mark { width: 1rem; height: 1rem; }
+.ui-section[data-deployment-header] .dep-head-title h3 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: light-dark(#0a0a0a, #ededed);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.5rem;
+}
+.ui-section[data-deployment-header] > header { flex-wrap: wrap; column-gap: 1.5rem; row-gap: 0.75rem; }
+/* Without a notice the card is only its title rows: less space under them (the facts sit lower than the title). */
+.app-main .application-settings-section.ui-section[data-deployment-header] > header.is-collapsed,
+.application-settings-section.ui-section[data-deployment-header] > header.is-collapsed { margin-bottom: -14px; }
+.application-settings-section.ui-section[data-deployment-header] > header > a.dep-back { flex: 0 0 100%; }
+.application-settings-section.ui-section[data-deployment-header] > header > .dep-head { flex: 1 1 20rem; }
+/* The title and the facts: centred on each other. */
+.application-settings-section.ui-section[data-deployment-header] > header > :not(.dep-back) { align-self: center; }
+/* The state among the facts: the mark of the steps and the word in its colour. */
+.dep-status { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 500; }
+.dep-status.dep-pa--done { color: light-dark(#15803d, #4ade80); }
+.dep-status.dep-pa--failed { color: light-dark(#dc2626, #f87171); }
+.dep-status.dep-pa--blocked { color: light-dark(#b45309, #fbbf24); }
+.dep-status.dep-pa--running { color: light-dark(#b45309, #fbbf24); }
+
+/* The facts sit in the title row, right, before the older / newer arrows. */
+.dep-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.75rem;
+    margin-right: 0.5rem;
+    font-size: 13px;
+}
+.dep-facts > div {
+    display: grid;
+    min-width: 0;
+    gap: 0.125rem;
+}
+.dep-facts dt {
+    font-size: 12px;
+    color: var(--dep-muted);
+}
+.dep-facts dd {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: light-dark(#0a0a0a, #ededed);
+}
+.dep-link {
+    color: var(--dep-accent);
+}
+.dep-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* The first box under the title row needs no space above it (the body has its own). */
+[data-deployment-header] .application-settings-section-body > :first-child { margin-top: 0; }
+
+/* Why it failed: one row under the title, the reason and the ways on. */
+.dep-failure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    border-radius: 0.75rem;
+    border: 1px solid light-dark(rgb(239 68 68 / 0.25), rgb(239 68 68 / 0.22));
+    background: light-dark(rgb(239 68 68 / 0.04), rgb(239 68 68 / 0.06));
+    padding: 0.75rem;
+}
+.dep-failure-icon {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 0.5rem;
+    background: rgb(239 68 68 / 0.12);
+    color: var(--dep-fail);
+}
+.dep-failure-title {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.75rem;
+    color: light-dark(#0a0a0a, #ededed);
+}
+.dep-failure-text {
+    font-size: 12px;
+    line-height: 1.25rem;
+    overflow-wrap: anywhere;
+    color: light-dark(#525252, #a3a3a3);
+}
+/* A failed deployment: the cause in plain words, what to do, the raw error in a quiet box, the buttons on the right. */
+.dep-failure-body { display: grid; flex: 1 1 22rem; gap: 0.25rem; min-width: 0; }
+.dep-failure-step { margin-left: 0.5rem; color: light-dark(#8b8b8b, #737373); font-size: 12.5px; font-weight: 400; }
+.dep-failure-hint { color: light-dark(#404040, #c4c4c4); font-size: 13px; line-height: 1.25rem; }
+.dep-failure-raw {
+    margin-top: 0.375rem;
+    padding: 0.375rem 0.625rem;
+    overflow: hidden;
+    border-radius: 6px;
+    background: light-dark(rgb(239 68 68 / 0.06), rgb(239 68 68 / 0.08));
+    color: light-dark(#b91c1c, #fca5a5);
+    font-size: 12px;
+    line-height: 1.25rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dep-failure-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; }
+
+/* ---- Log as steps (GitHub Actions style): a row per step (chevron, a filled state circle, the name, the time at the
+   end); the open row is shaded and its numbered lines follow under the name. */
+.dep-log {
+    --dep-row-bg: light-dark(var(--coollabs-base, #fff), var(--color-log, #0b0b0b));
+}
+.dep-log-viewport {
+    max-height: max(30rem, calc(100dvh - 9rem));
+    overflow-x: hidden;
+    overflow-y: auto;
+    outline: none;
+}
+/* Room under the last line in Raw logs; the step rows end with their own line. */
+.dep-log-lines.is-raw::after {
+    content: "";
+    display: block;
+    height: 0.75rem;
+}
+.dep-log-viewport--full {
+    max-height: none;
+    flex: 1 1 auto;
+}
+.dep-log-empty {
+    padding: 0.75rem 1rem;
+    font-size: 12px;
+    color: var(--dep-muted);
+}
+
+/* A step row: the look of a Timing row (the same mark, size and text, a dotted line between rows), with a chevron that
+   opens its lines. Nothing changes on hover. */
+.dep-step {
+    position: relative;
+    transition: opacity 150ms ease;
+}
+.dep-step + .dep-step { border-top: 1px dotted light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.1)); }
+.dep-step-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 0.75rem 1rem minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.75rem;
+    width: 100%;
+    height: 2.25rem;
+    padding: 0 1rem;
+    background: var(--dep-row-bg);
+    color: light-dark(#262626, #d4d4d4);
+    text-align: left;
+    font-size: 13.5px;
+    cursor: pointer;
+}
+.dep-step-head:focus-visible {
+    outline: 2px solid var(--ui-focus-color, var(--dep-accent));
+    outline-offset: -2px;
+}
+.dep-step-head:disabled {
+    cursor: default;
+}
+.dep-step-chevron {
+    width: 0.75rem;
+    height: 0.75rem;
+    color: var(--dep-muted);
+    transition: transform 150ms ease;
+}
+.dep-step-head:disabled .dep-step-chevron {
+    visibility: hidden;
+}
+.dep-step-label {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+}
+.dep-step-name {
+    flex-shrink: 0;
+}
+.dep-step-head[aria-expanded="true"] .dep-step-name { font-weight: 600; }
+.dep-step--waiting .dep-step-name { color: var(--dep-muted); }
+.dep-step--failed .dep-step-name { color: light-dark(#dc2626, #f87171); }
+.dep-step-matches {
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: 12.5px;
+    color: var(--dep-muted);
+}
+.dep-step-time {
+    color: light-dark(#0a0a0a, #ededed);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.dep-step--failed .dep-step-time { color: light-dark(#dc2626, #f87171); }
+.dep-step--running .dep-step-time { color: light-dark(#b45309, #fbbf24); }
+.dep-step--waiting .dep-step-time,
+.dep-step--cancelled .dep-step-time { color: var(--dep-muted); }
+
+/* The lines of an open step: a code panel under its name, a gutter with the line numbers (from 1 in each step, as GitHub
+   Actions), syntax colors (DeploymentSteps::highlight), a $ before each command, error lines tinted red, debug lines dim. */
+.dep-step-body {
+    counter-reset: dep-line;
+    margin: 0 1rem 0.75rem 3.75rem;
+    padding: 0.375rem 0;
+    border: 1px solid light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.07));
+    border-radius: 8px;
+    background: light-dark(#fafafa, #111);
+    font-size: 12px;
+    line-height: 1.65;
+}
+.dep-step-body .log-line {
+    counter-increment: dep-line;
+    display: flex;
+    flex-direction: row;
+    gap: 0.75rem;
+    padding: 0 0.875rem 0 0;
+}
+.dep-step-body .log-line::before {
+    content: counter(dep-line);
+    flex: none;
+    width: calc(var(--gutter, 2ch) + 1.25rem);
+    padding-right: 0.5rem;
+    border-right: 1px solid light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.06));
+    color: light-dark(#8b8b8b, #6b6b6b);
+    text-align: right;
+    user-select: none;
+}
+.dep-step-body .logs-viewer-timestamp { color: light-dark(#8b8b8b, #737373); font-size: 11.5px; }
+.dep-step-body .logs-viewer-line-text { color: light-dark(#0a0a0a, #ededed); font-weight: 450; }
+.dep-step-body .log-line.is-cmd { margin-top: 0.25rem; }
+.dep-step-body .log-line.is-cmd .logs-viewer-line-text::before { content: "$ "; color: light-dark(#a3a3a3, #6b6b6b); user-select: none; }
+.dep-step-body .log-line.is-error { background: color-mix(in srgb, #ef4444 7%, transparent); }
+.dep-step-body .log-line.is-error .logs-viewer-line-text { color: light-dark(#dc2626, #f87171); }
+.dep-log-lines.is-raw .log-line::before { content: none; }
+
+/* Raw logs: the same lines without the step rows. */
+.dep-log-lines.is-raw .dep-step-head {
+    display: none;
+}
+.dep-log-lines.is-raw .dep-step-body {
+    display: block !important;
+    margin: 0;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+.dep-log-lines.is-raw .dep-step:first-of-type .dep-step-body { padding-top: 0.5rem; }
+
+.dep-log-flash {
+    animation: dep-flash 1.6s ease-out;
+    border-radius: 4px;
+}
+@keyframes dep-flash {
+    0%, 30% { background: color-mix(in srgb, var(--dep-accent) 18%, transparent); }
+    100% { background: transparent; }
+}
+@keyframes dep-turn {
+    to { transform: rotate(360deg); }
+}
+@keyframes dep-stripes {
+    to { background-position: 14.14px 0; }
+}
+
+/* ---- Time vs estimate: a row per step on one time axis (label column, then the track). Estimate = a dashed box, real time = an
+   accent bar, the part over the estimate orange; steps still to come grey where they will run. Lines over all rows: the
+   estimated end (dashed), the real or expected end with an orange band when it is later, and now while it runs. */
+.dep-pa {
+    --pa-label: 16.5rem;
+    --pa-pad: 1.25rem;
+    --pa-line: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.06));
+    --pa-actual: light-dark(#2563eb, #60a5fa);
+    --pa-over: #f59e0b;
+    --pa-late: light-dark(#b45309, #fbbf24);
+    --pa-early: light-dark(#15803d, #4ade80);
+    font-size: 13px;
+}
+.dep-pa-sub { color: light-dark(#8b8b8b, #737373); font-size: 14px; font-weight: 400; }
+/* The summary in the header: "0:04 of 0:06 estimated · 2s faster", plain text, the difference in its colour. */
+.dep-pa-sum { display: inline-flex; align-items: center; gap: 0.375rem; height: 1.75rem; color: light-dark(#737373, #8b8b8b); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dep-pa-sum b { color: light-dark(#0a0a0a, #ededed); font-weight: 600; }
+.dep-pa-sep { color: light-dark(#c4c4c4, #525252); }
+.dep-pa-gap { font-weight: 500; }
+.dep-pa-gap.is-early { color: light-dark(#15803d, #4ade80); }
+.dep-pa-gap.is-late { color: light-dark(#b45309, #fbbf24); }
+.dep-pa-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 1.375rem;
+    padding: 0 0.45rem;
+    border-radius: 6px;
+    background: light-dark(#f0f0f0, #262626);
+    color: light-dark(#525252, #a3a3a3);
+    font-size: 12.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.dep-pa-badge.is-late { background: color-mix(in srgb, #f59e0b 16%, transparent); color: light-dark(#b45309, #fbbf24); }
+.dep-pa-badge.is-early { background: color-mix(in srgb, #22c55e 14%, transparent); color: light-dark(#15803d, #4ade80); }
+.dep-pa-badge.is-bad { background: color-mix(in srgb, #ef4444 14%, transparent); color: light-dark(#dc2626, #f87171); }
+.dep-pa-card [data-section-actions],
+.dep-pa-card .application-settings-section-header > div:last-child { gap: 0.75rem; }
+
+/* The chart sits in a frame inside the padded section, as the Usage chart and the tables of the server Overview. */
+.dep-pa-frame {
+    overflow: hidden;
+    border: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07));
+    border-radius: 12px;
+    --pa-pad: 1rem;
+}
+.dep-pa-row {
+    display: grid;
+    grid-template-columns: var(--pa-label) minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    padding: 0 var(--pa-pad);
+    text-align: left;
+}
+.dep-pa-track {
+    position: relative;
+    height: 100%;
+    background: repeating-linear-gradient(90deg, transparent 0 calc(var(--tick) - 1px), var(--pa-line) calc(var(--tick) - 1px) var(--tick));
+    --tick: calc(var(--tick-ms) * 100% / var(--axis));
+    margin-right: 3.5rem;
+}
+.dep-pa-row.is-head {
+    height: 2.25rem;
+    border-bottom: 1px solid var(--pa-line);
+    color: light-dark(#8b8b8b, #737373);
+    font-size: 12px;
+}
+.dep-pa-row.is-head .dep-pa-k { text-transform: uppercase; letter-spacing: 0.04em; font-size: 11px; }
+.dep-pa-tick { position: absolute; top: 50%; margin-left: -1px; padding-left: 0.5rem; font-size: 12.5px; font-variant-numeric: tabular-nums; transform: translateY(-50%); }
+.dep-pa-body { position: relative; }
+.dep-pa-body > .dep-pa-row { height: 2.25rem; cursor: pointer; transition: opacity 150ms ease; }
+/* A subtle dotted line between the rows. */
+.dep-pa-body > .dep-pa-row + .dep-pa-row { border-top: 1px dotted light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.1)); }
+/* Hover a row: the other rows fade out. */
+.dep-pa-body:has(> .dep-pa-row:hover) > .dep-pa-row:not(:hover) { opacity: 0.35; }
+.dep-pa-body > .dep-pa-row:hover .dep-pa-name { color: light-dark(#0a0a0a, #ededed); }
+.dep-pa-body > .dep-pa-row:focus-visible { outline: 2px solid var(--ui-focus-color, var(--pa-actual)); outline-offset: -2px; }
+.dep-pa-k { display: flex; align-items: center; gap: 0.75rem; min-width: 0; padding-right: 1rem; }
+.dep-pa-name { min-width: 0; overflow: hidden; color: light-dark(#262626, #d4d4d4); font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
+.dep-pa--waiting .dep-pa-name { color: light-dark(#8b8b8b, #737373); }
+.dep-pa--failed .dep-pa-name { color: light-dark(#dc2626, #f87171); }
+/* The state of a step: a ring with a pie inside that shows how far it is (full when done, part while it runs, empty
+   while it waits). Colours: done green, running amber, failed red, blocked amber dashed, waiting grey dashed. */
+.dep-pa-mark {
+    --mc: light-dark(#a3a3a3, #6b6b6b);
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    padding: 2px;
+    border: 1.5px solid var(--mc);
+    border-radius: 999px;
+    background: conic-gradient(var(--mc) calc(var(--p, 0) * 1turn), transparent 0) content-box;
+}
+.dep-pa--done .dep-pa-mark { --mc: light-dark(#0d9488, #1f9e8c); }
+.dep-pa--running .dep-pa-mark { --mc: #f59e0b; }
+.dep-pa--failed .dep-pa-mark { --mc: light-dark(#dc2626, #f87171); }
+.dep-pa--blocked .dep-pa-mark { --mc: #f59e0b; border-style: dashed; }
+.dep-pa--waiting .dep-pa-mark { border-style: dashed; }
+.dep-pa--skipped .dep-pa-mark { border-style: dotted; border-width: 2px; }
+/* A step a failed deployment never reached: an empty dashed ring, the name dim; no bar, only its estimate box. */
+.dep-pa--notrun .dep-pa-mark { border-style: dashed; opacity: 0.6; }
+.dep-pa--notrun .dep-pa-name,
+.dep-step.dep-pa--notrun .dep-step-name,
+.dep-step.dep-pa--notrun .dep-step-time { color: var(--dep-muted, #8b8b8b); }
+.dep-pa--notrun .dep-pa-plan { opacity: 0.6; }
+.dep-pa--notrun .dep-pa-val { color: light-dark(#a3a3a3, #6b6b6b); }
+.dep-pa--skipped .dep-pa-name,
+.dep-step.dep-pa--skipped .dep-step-name,
+.dep-step.dep-pa--skipped .dep-step-time { color: var(--dep-muted, #8b8b8b); }
+.dep-pa--skipped .dep-pa-bar { opacity: 0.45; }
+/* The axis length (ms) is a number that can move: when a poll makes it longer, the whole chart rescales smoothly. */
+@property --axis {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+.dep-pa { transition: --axis 900ms cubic-bezier(0.25, 0.8, 0.25, 1); }
+@media (prefers-reduced-motion: reduce) { .dep-pa { transition: none; } }
+
+/* The pie of a mark is a number that can move: a step that starts or ends fills its circle smoothly. */
+@property --p {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 0;
+}
+.dep-pa-mark { transition: --p 600ms ease, border-color 300ms ease, background-color 300ms ease; }
+.dep-pa-name,
+.dep-step-name,
+.dep-step-time,
+.dep-status { transition: color 300ms ease; }
+.dep-pa-bar { transition: background-color 300ms ease, box-shadow 300ms ease; }
+.dep-pa-badge { animation: dep-fade-in 300ms ease both; }
+@keyframes dep-fade-in { from { opacity: 0; transform: scale(0.92); } }
+@media (prefers-reduced-motion: reduce) {
+    .dep-pa-mark, .dep-pa-name, .dep-step-name, .dep-step-time, .dep-status, .dep-pa-bar { transition: none; }
+    .dep-pa-badge { animation: none; }
+}
+
+/* The positions of the chart glide in resources/js/deployment-playhead.js (to data-l / data-w / data-r): no CSS
+   transition on left and width, it would fight the frame updates. */
+.dep-pa-plan,
+.dep-pa-bar {
+    position: absolute;
+    top: 50%;
+    height: 1rem;
+    min-width: 3px;
+    border-radius: 4px;
+    transform: translateY(-50%);
+}
+.dep-pa-plan { z-index: 2; border: 1px dashed light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.3)); }
+.dep-pa-bar { z-index: 1; background: color-mix(in srgb, var(--pa-actual) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pa-actual) 22%, transparent); }
+.dep-pa-bar.is-over { border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--pa-over) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pa-over) 35%, transparent); }
+.dep-pa--running .dep-pa-bar.is-over { background: linear-gradient(90deg, color-mix(in srgb, var(--pa-over) 10%, transparent), color-mix(in srgb, var(--pa-over) 32%, transparent)); }
+/* A step that has not started has no bar (its estimate box shows its usual time); the bar is there for the moment it
+   starts, then it grows from its real start. */
+.dep-pa-bar.is-next { visibility: hidden; }
+.dep-pa--failed .dep-pa-bar { background: color-mix(in srgb, #ef4444 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #ef4444 30%, transparent); }
+.dep-pa--blocked .dep-pa-bar { background: color-mix(in srgb, #f59e0b 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #f59e0b 30%, transparent); }
+.dep-pa-val {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: light-dark(#0a0a0a, #ededed);
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transform: translateY(-50%);
+}
+.dep-pa-val .dep-pa-badge { height: 1.25rem; padding: 0 0.375rem; font-size: 12px; }
+.dep-pa--waiting .dep-pa-val { color: light-dark(#a3a3a3, #6b6b6b); }
+/* Lines over all rows (in the track column). */
+.dep-pa-marks {
+    position: absolute;
+    inset: 0 calc(var(--pa-pad) + 3.5rem) 0 calc(var(--pa-pad) + var(--pa-label));
+    pointer-events: none;
+}
+.dep-pa-band { position: absolute; inset-block: 0; background: color-mix(in srgb, #f59e0b 8%, transparent); }
+.dep-pa-vline { position: absolute; inset-block: 0; width: 0; }
+.dep-pa-vline.is-plan { border-left: 1px dashed light-dark(rgb(0 0 0 / 0.25), rgb(255 255 255 / 0.25)); }
+.dep-pa-vline.is-end { border-left: 1px solid color-mix(in srgb, #f59e0b 60%, transparent); }
+.dep-pa-vline.is-end.is-done { border-left-color: color-mix(in srgb, #22c55e 70%, transparent); }
+.dep-pa-vline.is-end.is-bad { border-left-color: color-mix(in srgb, #ef4444 65%, transparent); }
+.dep-pa-vline.is-end.is-plan { border-left-color: light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.3)); }
+.dep-pa-vline.is-now { border-left: 1px solid light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.3)); }
+.dep-pa-vline.is-now::before { content: ""; position: absolute; top: -3.5px; left: -3.5px; width: 6px; height: 6px; border-radius: 99px; background: #3b82f6; }
+.dep-pa-row.is-foot { height: 3rem; border-top: 1px solid var(--pa-line); }
+.dep-pa-row.is-foot .dep-pa-track { background: none; }
+.dep-pa-legend { gap: 1rem; color: light-dark(#8b8b8b, #737373); font-size: 13px; white-space: nowrap; }
+.dep-pa-legend > span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.dep-pa-legend i { display: inline-block; width: 1.125rem; height: 0.625rem; border-radius: 3px; }
+.dep-pa-legend i.is-plan { border: 1px dashed light-dark(rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.35)); }
+.dep-pa-legend i.is-actual { background: color-mix(in srgb, var(--pa-actual) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pa-actual) 25%, transparent); }
+.dep-pa-legend i.is-over { background: color-mix(in srgb, #f59e0b 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #f59e0b 35%, transparent); }
+/* A marker under the chart (Estimate, Finished, Expected end): the line of the chart goes on down to a small pointer
+   on top of a tag, centred under the line (or at its end when two markers are close). */
+.dep-pa-pin,
+.dep-pa-pair {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+}
+.dep-pa-pin { width: 0; }
+/* The tones of a marker: its line, its tag and its text. */
+:is(.dep-pa-pin, .dep-pa-stem, .dep-pa-tone) { --pin: light-dark(#a3a3a3, #6b6b6b); --pin-bg: light-dark(#f0f0f0, #262626); --pin-fg: light-dark(#404040, #c4c4c4); }
+:is(.dep-pa-pin, .dep-pa-stem, .dep-pa-tone).is-done { --pin: #22c55e; --pin-bg: color-mix(in srgb, #22c55e 15%, light-dark(#fff, #141414)); --pin-fg: light-dark(#15803d, #4ade80); }
+:is(.dep-pa-pin, .dep-pa-stem, .dep-pa-tone).is-bad { --pin: #ef4444; --pin-bg: color-mix(in srgb, #ef4444 14%, light-dark(#fff, #141414)); --pin-fg: light-dark(#dc2626, #f87171); }
+:is(.dep-pa-pin, .dep-pa-stem, .dep-pa-tone).is-late { --pin: #f59e0b; --pin-bg: color-mix(in srgb, #f59e0b 16%, light-dark(#fff, #141414)); --pin-fg: light-dark(#b45309, #fbbf24); }
+/* The line from the chart down to the tag, and the pointer at its end. */
+.dep-pa-pin::before,
+.dep-pa-stem {
+    content: "";
+    position: absolute;
+    top: 0;
+    height: 0.5rem;
+    border-left: 1px solid var(--pin);
+}
+.dep-pa-pin::before { left: -0.5px; }
+.dep-pa-stem { width: 0; }
+:is(.dep-pa-pin.is-plan)::before,
+.dep-pa-stem.is-plan { border-left-style: dashed; }
+.dep-pa-pin::after,
+.dep-pa-stem::after {
+    content: "";
+    position: absolute;
+    top: 0.5rem;
+    left: -5.5px;
+    border: 5px solid transparent;
+    border-top: 0;
+    border-bottom-color: var(--pin-bg);
+}
+/* A paired tag has one neutral face: both pointers take its colour. */
+.dep-pa-stem::after { border-bottom-color: light-dark(#f0f0f0, #262626); }
+.dep-pa-chip {
+    position: absolute;
+    top: calc(0.5rem + 5px);
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    background: var(--pin-bg);
+    color: var(--pin-fg);
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.dep-pa-pin .dep-pa-chip { left: 0; transform: translateX(-50%); }
+/* Near the right end the tag grows to the left from the later line. */
+.dep-pa-chip.is-pair.is-right { left: auto; right: -0.875rem; }
+.dep-pa-chip.is-pair { left: -0.875rem; display: inline-flex; gap: 0.375rem; background: light-dark(#f0f0f0, #262626); }
+.dep-pa-tone { color: var(--pin-fg); }
+.dep-pa-pair-sep { color: light-dark(#a3a3a3, #6b6b6b); }
+/* The end is on the estimate (within 250 ms): the estimate has no line and no tag of its own, so the same time is not
+   shown twice. The paired tag is then only the tag of the end, centred under its line. */
+.dep-pa.is-on-estimate :is(.dep-pa-vline, .dep-pa-stem, .dep-pa-tone, .dep-pa-pin)[data-estimate],
+.dep-pa.is-on-estimate .dep-pa-band,
+.dep-pa.is-on-estimate .dep-pa-pair-sep { display: none; }
+@media (max-width: 767px) {
+    .dep-pa { --pa-label: 9rem; --pa-pad: 0.75rem; }
+    .dep-pa-legend { display: none; }
+}
+
+/* Narrow: the step rows keep their time at the end. */
+@media (max-width: 767px) {
+    .dep-step-head { padding-right: 0.75rem; }
+}
+
+/* Full screen: the section header is not shown, so a bar on top of the log closes it. */
+.dep-log-fullbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.75rem 0.5rem 1rem;
+    border-bottom: 1px solid var(--dep-line);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* ---- Deployments list */
+.ui-table .dep-link { color: light-dark(var(--color-coollabs, #6b16ed), var(--color-brand-light, #a78bfa)); }
+.ui-table .dep-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---- Resource usage (UX experiment): the CPU and memory that the deployment used, a lane per metric on the time
+   axis of Timing (the same label column, track and --axis). Each lane: the name, the big number (the peak, or the
+   newest value while it runs) and a line of detail on the left; the area chart on the right, with a mark at its peak.
+   The browser draws the lines and moves them every frame (resources/js/deployment-usage.js); its hover is over both
+   lanes: the step that ran then, a time line, the values.
+   (resources/views/livewire/project/application/deployment/usage.blade.php) */
+.dep-usage {
+    --usage-cpu: light-dark(#1d4ed8, #3b6ff0);
+    --usage-memory: light-dark(#0891b2, #0aa5b8);
+}
+.dep-usage--cpu { --usage-line: var(--usage-cpu); }
+.dep-usage--memory { --usage-line: var(--usage-memory); }
+.dep-usage-body { position: relative; cursor: crosshair; }
+.dep-usage-row { height: 7.5rem; align-items: stretch; }
+.dep-usage-row + .dep-usage-row { border-top: 1px dotted light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.1)); }
+/* The label column: the name with its colour, the big number and what it is, then a line of detail. */
+.dep-usage-k { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.125rem; }
+.dep-usage-name { display: inline-flex; align-items: center; gap: 0.5rem; color: light-dark(#525252, #a3a3a3); font-size: 12.5px; }
+.dep-usage-name i { width: 0.625rem; height: 0.625rem; border-radius: 3px; background: var(--usage-line); }
+.dep-usage-stat { display: inline-flex; align-items: baseline; gap: 0.375rem; color: light-dark(#8b8b8b, #737373); font-size: 12.5px; }
+.dep-usage-stat b { color: light-dark(#0a0a0a, #ededed); font-size: 20px; font-weight: 600; line-height: 1.625rem; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.dep-usage-sub { max-width: 100%; overflow: hidden; color: light-dark(#8b8b8b, #737373); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* The plot: room above it for the tag of a peak at 100 %. */
+.dep-usage-plot { position: absolute; inset: 1.75rem 0 1rem; }
+.dep-usage-scale i { position: absolute; inset-inline: 0; border-top: 1px dashed light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07)); }
+.dep-usage-scale i:last-child { border-top-style: solid; }
+.dep-usage-scale em { position: absolute; left: calc(100% + 0.375rem); white-space: nowrap; color: light-dark(#a3a3a3, #6b6b6b); font-size: 11px; font-style: normal; font-variant-numeric: tabular-nums; transform: translateY(-50%); }
+/* The line: the browser draws it in pixels of the plot. */
+.dep-usage-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dep-usage-line { fill: none; stroke: var(--usage-line); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dep-usage-stop-top { stop-color: var(--usage-line); stop-opacity: 0.3; }
+.dep-usage-stop-bottom { stop-color: var(--usage-line); stop-opacity: 0.02; }
+/* The peak: a ring on the line with its value above it (beside it near the ends of the axis). */
+.dep-usage-peak,
+.dep-usage-head,
+.dep-usage-marker {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 9px;
+    height: 9px;
+    border-radius: 99px;
+    transform: translate(-50%, -50%);
+}
+.dep-usage-peak { border: 2px solid var(--usage-line); background: light-dark(#fff, #141414); }
+.dep-usage-peak em {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 50%;
+    padding: 0 0.3rem;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--usage-line) 14%, light-dark(#fff, #141414));
+    color: light-dark(#262626, #e5e5e5);
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 1.125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transform: translateX(-50%);
+}
+.dep-usage-peak.is-end em { left: auto; right: -4px; transform: none; }
+.dep-usage-peak.is-start em { left: -4px; transform: none; }
+/* While it runs: the newest sample, with a ring that pulses. */
+.dep-usage-head { background: var(--usage-line); box-shadow: 0 0 0 2px light-dark(#fff, #141414); }
+.dep-usage-head::after { content: ""; position: absolute; inset: -5px; border-radius: 99px; border: 1.5px solid var(--usage-line); animation: dep-usage-pulse 1.6s ease-out infinite; }
+.dep-usage-peak[hidden],
+.dep-usage-head[hidden] { display: none; }
+@keyframes dep-usage-pulse {
+    from { opacity: 0.7; transform: scale(0.5); }
+    to { opacity: 0; transform: scale(1.5); }
+}
+/* The hover. */
+.dep-usage-marker { z-index: 3; background: var(--usage-line); box-shadow: 0 0 0 2px light-dark(#fff, #141414); }
+.dep-usage-marks { z-index: 1; }
+.dep-usage-band { position: absolute; inset-block: 0; min-width: 2px; background: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.05)); box-shadow: inset 1px 0 0 light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12)); }
+.dep-usage-cross { position: absolute; inset-block: 0; width: 0; border-left: 1px dashed light-dark(rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.35)); }
+.dep-usage-tip { top: 50%; z-index: 4; margin-top: -2.25rem; }
+.dep-usage-tip .ui-area-chart-tooltip-time b { margin: 0; color: var(--ui-fg); font-weight: 600; }
+.dep-usage-dot--cpu { background: var(--usage-cpu); }
+.dep-usage-dot--memory { background: var(--usage-memory); }
+/* "Live" in the header, and the line while the first samples come. */
+.dep-usage-live { display: inline-flex; align-items: center; gap: 0.375rem; color: light-dark(#15803d, #4ade80); font-weight: 500; }
+.dep-usage-live i { position: relative; width: 7px; height: 7px; border-radius: 99px; background: currentColor; }
+.dep-usage-live i::after { content: ""; position: absolute; inset: -4px; border-radius: 99px; border: 1.5px solid currentColor; animation: dep-usage-pulse 1.6s ease-out infinite; }
+.dep-usage-wait {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 5rem;
+    padding: 0 1rem;
+    border: 1px dashed light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.1));
+    border-radius: 12px;
+    color: light-dark(#737373, #8b8b8b);
+    font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .dep-usage-head::after,
+    .dep-usage-live i::after { animation: none; }
+}

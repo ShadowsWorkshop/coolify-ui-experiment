@@ -41,6 +41,9 @@ class IntegrationTokenForm extends Component
             $this->metadata = [];
             $this->automaticDns = true;
             $this->proxiedDns = false;
+        } elseif ($this->provider === 'cloudflare_tunnel') {
+            $this->capabilities = ['tunnel'];
+            $this->metadata = [];
         } else {
             $this->capabilities = ['secrets'];
             $this->metadata = $this->provider === 'infisical'

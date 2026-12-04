@@ -43,6 +43,15 @@ class TrafficAnalyticsSettings extends Component
     #[Validate(['required', 'string', 'in:full,anonymized,off'])]
     public string $trafficIpMode = 'full';
 
+    /** Choices of the dropdowns on the Collection circuit: property => days. */
+    public const CHOICES = [
+        'trafficRetention1hDays' => [7, 14, 30, 90, 365],
+        'trafficRetention1dDays' => [90, 180, 395, 730, 1825, 3650],
+    ];
+
+    /** The More settings dialog. */
+    public bool $moreOpen = false;
+
     public function mount(): void
     {
         $this->authorize('update', $this->server);
@@ -97,6 +106,43 @@ class TrafficAnalyticsSettings extends Component
         } catch (\Throwable $e) {
             handleError($e, $this);
         }
+    }
+
+    /** A dropdown or switch on the circuit: saves at once (Sentinel restarts with it). */
+    public function saveChoice(string $property, string $value): void
+    {
+        match ($property) {
+            'trafficRetention1hDays', 'trafficRetention1dDays' => ctype_digit($value) ? $this->{$property} = (int) $value : null,
+            'trafficIpMode' => in_array($value, ['full', 'anonymized', 'off'], true) ? $this->trafficIpMode = $value : null,
+            default => null,
+        };
+        $this->saveTrafficAnalyticsSettings();
+    }
+
+    public function toggleGeoip(): void
+    {
+        $this->isGeoipEnabled = ! $this->isGeoipEnabled;
+        $this->saveTrafficAnalyticsSettings();
+    }
+
+    /** The More settings dialog: saves its fields and closes. */
+    public function saveMore(): void
+    {
+        $this->saveTrafficAnalyticsSettings();
+        if ($this->getErrorBag()->isEmpty()) {
+            $this->moreOpen = false;
+        }
+    }
+
+    /** The options of a retention dropdown: the choices plus the saved value. */
+    public function retentionOptions(string $property): array
+    {
+        return collect(self::CHOICES[$property])->push((int) $this->{$property})->unique()->sort()->values()
+            ->map(fn (int $days) => ['value' => (string) $days, 'label' => match (true) {
+                $days % 365 === 0 => ($days / 365).' '.str('year')->plural($days / 365),
+                $days === 395 => '13 months',
+                default => $days.' days',
+            }])->all();
     }
 
     public function saveTrafficAnalyticsSettings(): void

@@ -7,7 +7,7 @@
 
     @can('manageBackups', $database)
         @teleport('#resource-action-hud-slot')
-            <div class="order-first mr-1 hidden items-center gap-1 xl:flex">
+            <div class="order-first hidden items-center gap-1 xl:flex">
                 @php($databaseRunning = str($database->status)->startsWith('running'))
                 @if ($backup->enabled)
                     <x-forms.button type="button" wire:click="toggleEnabled">Disable backup</x-forms.button>

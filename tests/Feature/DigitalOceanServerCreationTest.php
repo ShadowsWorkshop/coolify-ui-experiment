@@ -169,7 +169,7 @@ it('renders only a single buy button as the DigitalOcean form action', function 
     $html = Livewire::test(ByDigitalOcean::class)
         ->set('current_step', 2)
         ->assertDontSee('wire:click="previousStep"', false)
-        ->assertSeeHtml('class="button button-highlighted"')
+        ->assertSeeHtml('class="ui-button button button-highlighted"')
         ->assertSee('Buy and create')
         ->html();
 

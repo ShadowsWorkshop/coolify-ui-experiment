@@ -1001,7 +1001,7 @@ class Domains extends Component
             $this->authorize('update', $this->application);
 
             if ($this->labelsAreWritable) {
-                $this->dispatch('error', 'Domains cannot be edited while container labels are writable. Set domains in the Labels section on General.');
+                $this->dispatch('error', 'Domains cannot be edited while container labels are writable. Set them in Configuration › Features › Custom labels.');
 
                 return;
             }
@@ -1692,9 +1692,9 @@ class Domains extends Component
                     return;
                 }
 
-                $domain = generateUrl(server: $server, random: new_public_id());
+                $domains = generateUrls(server: $server, random: new_public_id());
                 $current = $this->currentDomainList($serviceName);
-                $merged = $current->push($domain)->unique()->values();
+                $merged = $current->push(...$domains)->unique()->values();
 
                 if (! $this->saveDomainList($merged, $serviceName, checkConflicts: false)) {
                     return;
@@ -1705,13 +1705,13 @@ class Domains extends Component
                 $this->dispatch('close-modal');
                 $this->dispatch('success', 'Domain generated.');
                 $this->refreshDomains();
-                $this->checkUrlsDns(array_values(array_unique(array_merge([$domain], $pairedUrls))), $serviceName);
+                $this->checkUrlsDns(array_values(array_unique(array_merge($domains, $pairedUrls))), $serviceName);
 
                 return;
             }
 
-            $fqdn = generateUrl(server: $server, random: $this->application->uuid);
-            $merged = $this->currentDomainList()->push($fqdn)->unique()->values();
+            $domains = generateUrls(server: $server, random: $this->application->uuid);
+            $merged = $this->currentDomainList()->push(...$domains)->unique()->values();
             if (! $this->saveDomainList($merged, null, checkConflicts: false)) {
                 return;
             }
@@ -1721,7 +1721,7 @@ class Domains extends Component
             $this->dispatch('close-modal');
             $this->dispatch('success', 'Domain generated.');
             $this->refreshDomains();
-            $this->checkUrlsDns(array_values(array_unique(array_merge([$fqdn], $pairedUrls))));
+            $this->checkUrlsDns(array_values(array_unique(array_merge($domains, $pairedUrls))));
         } catch (\Throwable $e) {
             handleError($e, $this);
         }

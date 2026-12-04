@@ -7,7 +7,7 @@
             Enter the settings, then save. The server
             {{ $settings->smtpServerName() }} stays in the server list.
             <div class="mt-2">
-                <button type="button" class="button" wire:click="cancelNewSmtpServer">Cancel</button>
+                <x-ui.button wire:click="cancelNewSmtpServer">Cancel</x-ui.button>
             </div>
         </x-callout>
     @else
@@ -21,19 +21,19 @@
                 <x-modal-input title="Rename SMTP server">
                     <x-slot:content>
                         {{-- Set the name in the browser: a request would redraw the input and take its focus. --}}
-                        <button type="button" class="icon-button mb-0.5" title="Rename server"
-                            aria-label="Rename SMTP server {{ $settings->smtpServerName() }}"
+                        <x-ui.button variant="ghost" square class="mb-0.5"
+                            label="Rename SMTP server {{ $settings->smtpServerName() }}"
                             x-on:click="$wire.renamedSmtpServerName = @js($settings->smtpServerName())">
-                            <x-reicon name="edit" class="size-3.5" />
-                        </button>
+                            <x-ui.icon name="edit" :size="14" />
+                        </x-ui.button>
                     </x-slot:content>
                     <form wire:submit.prevent="renameSmtpServer" class="application-settings-form flex flex-col gap-4">
                         <x-forms.input id="renamedSmtpServerName" label="Name" required
                             helper="Name to find this server in the SMTP server list." />
                         <div class="flex justify-end border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                            <button type="submit" class="button button-highlighted" @click="modalOpen=false">
+                            <x-ui.button variant="primary" type="submit" x-on:click="modalOpen=false">
                                 Save
-                            </button>
+                            </x-ui.button>
                         </div>
                     </form>
                 </x-modal-input>
@@ -45,20 +45,19 @@
                         :confirmWithText="false" :confirmWithPassword="false"
                         step2ButtonText="Delete server">
                         <x-slot:trigger>
-                            <button type="button"
-                                class="icon-button mb-0.5 text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300"
-                                title="Delete server" aria-label="Delete SMTP server {{ $settings->smtpServerName() }}">
-                                <x-reicon name="trash" class="size-3.5" />
-                            </button>
+                            <x-ui.button variant="ghost" square danger class="mb-0.5"
+                                label="Delete SMTP server {{ $settings->smtpServerName() }}">
+                                <x-ui.icon name="trash" :size="14" />
+                            </x-ui.button>
                         </x-slot:trigger>
                     </x-modal-confirmation>
                 @endif
                 <x-modal-input title="Add SMTP server">
                     <x-slot:content>
-                        <button type="button" class="button ml-2">
-                            <x-reicon name="plus" class="size-3.5" />
+                        <x-ui.button class="ml-2">
+                            <x-ui.icon name="plus" :size="14" />
                             Add server
-                        </button>
+                        </x-ui.button>
                     </x-slot:content>
                     <form wire:submit.prevent="addSmtpServer" class="application-settings-form flex flex-col gap-4">
                         <x-forms.input id="newSmtpServerName" label="Name" placeholder="PostShiba production"
@@ -67,9 +66,9 @@
                             helper="Fills in the host, port, and encryption of the provider. You then enter the username and password from the provider."
                             :options="\App\Support\SmtpPresets::options()" />
                         <div class="flex justify-end border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                            <button type="submit" class="button button-highlighted" @click="modalOpen=false">
+                            <x-ui.button variant="primary" type="submit" x-on:click="modalOpen=false">
                                 Add server
-                            </button>
+                            </x-ui.button>
                         </div>
                     </form>
                 </x-modal-input>

@@ -35,11 +35,10 @@
                 </x-auth.alert>
             @endif
 
-            <div class="auth-guidance">
-                <x-reicon name="info-circle" class="mt-0.5 size-4 shrink-0" />
+            <x-ui.notice tone="info">
                 <p x-show="!showRecovery">Enter the 6-digit code from your authenticator app.</p>
                 <p x-show="showRecovery" x-cloak>Enter one of the recovery codes you saved when setting up two-factor authentication.</p>
-            </div>
+            </x-ui.notice>
 
             <form x-ref="challengeForm" action="/two-factor-challenge" method="POST" class="flex flex-col gap-4"
                 @submit="handleSubmit($event)">

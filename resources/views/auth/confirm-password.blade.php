@@ -15,10 +15,9 @@
                 </x-auth.alert>
             @endif
 
-            <div class="auth-guidance">
-                <x-reicon name="info-circle" class="mt-0.5 size-4 shrink-0" />
-                <p>This is a secure area. Please confirm your password before continuing.</p>
-            </div>
+            <x-ui.notice tone="info">
+                This is a secure area. Please confirm your password before continuing.
+            </x-ui.notice>
 
             <form action="/user/confirm-password" method="POST" class="flex flex-col gap-4">
                 @csrf

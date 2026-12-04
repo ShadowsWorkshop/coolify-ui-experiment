@@ -96,7 +96,9 @@
   let reloadQueued = false;
   let fitted = false;
   let destroyed = false;
-  let containers = null; // server canvas: unmanaged container cards, loaded after the canvas renders
+  let containers = null; // containers canvas: the cards, loaded after the canvas renders
+  let containersRead = false;
+  let usedSavedView = false;
   let usage = $state({}); // server canvas: latest CPU, memory and disk usage per server zone
   const USAGE_POLL_MS = 30000;
   const timers = { save: 0, refresh: 0, toast: 0, view: 0 };
@@ -213,71 +215,31 @@
 
   // ── Toolbar placement ──
   const desktop = window.matchMedia('(min-width: 1024px)');
-  // Floating nav on desktop: a separate panel in the top bar row, centered over the canvas,
-  // so the top bar keeps only the brand and breadcrumb.
   const topbar = document.querySelector('.app-topbar');
-  const floatingBar = () => desktop.matches && !!topbar && document.documentElement.dataset.navStyle === 'floating';
-  // Desktop: the canvas fills the space behind the top bar (and, with floating nav, the sidebar; see app.css),
-  // so fit and the side panel use only the part that the top bar and floating panels do not cover.
+  // Desktop: the canvas fills the space behind the top bar (see app.css),
+  // so fit and the side panel use only the part that the top bar does not cover.
   function coveredInsets() {
-    const gap = 8;
-    const v = viewport.getBoundingClientRect();
-    // The bottom-left controls and deployments sit below the cards; fit keeps no side space for them.
-    const deploymentsRight = 0;
-    if (!desktop.matches || !topbar) return { top: 0, left: Math.max(0, deploymentsRight) };
-    if (!floatingBar()) return { top: Math.max(0, topbar.getBoundingClientRect().bottom + gap - v.top), left: Math.max(0, deploymentsRight) };
-    // The main sidebar, and a page's fixed settings rail (server canvas) when it is on the left.
-    const rail = document.querySelector('.application-settings-navigation');
-    const panels = [document.querySelector('.app-sidebar > div > nav'), rail && getComputedStyle(rail).position === 'fixed' ? rail : null]
-      .map(el => el?.getBoundingClientRect())
-      .filter(r => r?.width);
-    // The toolbar is in the top bar row, or in a row below it when the top bar has no room (see alignFloatingBar).
-    const barBottom = bar?.isConnected && !inControls() ? bar.getBoundingClientRect().bottom : 0;
-    return {
-      top: Math.max(0, Math.max(topbar.getBoundingClientRect().bottom, barBottom) + gap - v.top),
-      left: Math.max(0, deploymentsRight, ...panels.map(r => r.right + gap - v.left)),
-    };
+    if (!desktop.matches || !topbar) return { top: 0, left: 0 };
+    return { top: Math.max(0, topbar.getBoundingClientRect().bottom + 8 - viewport.getBoundingClientRect().top), left: 0 };
   }
-  /** Desktop: the toolbar sits in the zoom controls bar (bottom center), not in its own panel. */
-  const inControls = () => !!bar?.closest('[data-canvas-controls]');
-  function alignFloatingBar() {
-    if (!floatingBar()) {
-      panelTop = desktop.matches && topbar ? `${coveredInsets().top}px` : '';
-      return;
-    }
-    if (inControls()) {
-      panelTop = `${coveredInsets().top}px`;
-      return;
-    }
-    const gap = 8;
-    const area = bodyEl.getBoundingClientRect();
-    const head = topbar.getBoundingClientRect();
-    const insetLeft = coveredInsets().left;
-    // Measure the full toolbar width, then use the top bar row only when it fits next to the top bar
-    // (a page can dock wide actions in the top bar, e.g. the server canvas).
-    Object.assign(bar.style, { left: '0px', maxWidth: '' });
-    const width = bar.offsetWidth;
-    const besideHead = head.right + gap + width <= window.innerWidth - gap;
-    const left = Math.max(area.left + insetLeft + (area.width - insetLeft - width) / 2, besideHead ? head.right + gap : area.left + insetLeft);
-    const top = besideHead ? head.top : head.bottom + gap;
-    Object.assign(bar.style, { top: `${top}px`, left: `${left}px`, minHeight: `${head.height}px`, maxWidth: `${window.innerWidth - left - gap}px` });
-    panelTop = `${coveredInsets().top}px`;
+  function alignPanel() {
+    panelTop = desktop.matches && topbar ? `${coveredInsets().top}px` : '';
   }
   function placeBar() {
-    // Desktop (every nav style): the toolbar joins the zoom controls bar at the bottom center.
+    // Desktop: the toolbar joins the zoom controls bar at the bottom center.
     // Small screens: a rounded box above the canvas.
     bar.removeAttribute('style');
     if (desktop.matches) {
       bar.className = 'ml-0.5 flex items-center gap-2 border-l border-neutral-200 pr-0.5 pl-2 dark:border-white/[0.08]';
       rootEl.querySelector('[data-canvas-controls]').append(bar);
-      alignFloatingBar();
+      alignPanel();
     } else {
       bar.className = 'flex shrink-0 flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 dark:border-white/[0.08] dark:bg-panel';
       barSlot.append(bar);
       panelTop = '';
     }
   }
-  /** Action: the toolbar element; onMount docks it (top bar slot, floating panel, or above the canvas). */
+  /** Action: the toolbar element; onMount docks it (zoom controls bar, or above the canvas). */
   function dock(node) {
     bar = node;
     // The toolbar can live outside the canvas root (top bar slot), so remove it here.
@@ -286,16 +248,13 @@
   function watchToolbar() {
     placeBar();
     desktop.addEventListener('change', placeBar);
-    window.addEventListener('resize', alignFloatingBar);
-    const navStyleObserver = new MutationObserver(placeBar);
-    navStyleObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-nav-style'] });
+    window.addEventListener('resize', alignPanel);
     // Sidebar collapse, breadcrumb changes and toolbar content change the sizes.
-    const resizeObserver = new ResizeObserver(alignFloatingBar);
+    const resizeObserver = new ResizeObserver(alignPanel);
     for (const el of [bodyEl, bar, topbar].filter(Boolean)) resizeObserver.observe(el);
     return () => {
       desktop.removeEventListener('change', placeBar);
-      window.removeEventListener('resize', alignFloatingBar);
-      navStyleObserver.disconnect();
+      window.removeEventListener('resize', alignPanel);
       resizeObserver.disconnect();
     };
   }
@@ -778,8 +737,10 @@
     if (!fitted) {
       fitted = true;
       // The first load keeps a saved view; later refits (filter changes) fit again.
-      if (restoredView) restoredView = null;
-      else fit({ readable: true });
+      if (restoredView) {
+        restoredView = null;
+        usedSavedView = true;
+      } else fit({ readable: true });
       // Connect view: ?select=<card id> (from a variable's or tag's connect button) opens that card.
       const wanted = connectView && params.get('select');
       if (wanted && !selected && nodeById(wanted)) select({ kind: 'node', id: wanted });
@@ -798,7 +759,7 @@
     try {
       const next = await api('GET', base);
       dropSettled(started);
-      if (next && containers) next.nodes = [...(next.nodes || []), ...containers];
+      if (next?.containers_endpoint) next.nodes = withContainers(next.nodes);
       applyGraph(next);
       if (!quiet && fitted && next) toast('Canvas refreshed.');
       // Status refreshes keep the containers; the first load and the Refresh button read them again.
@@ -817,14 +778,25 @@
     }
   }
 
-  /** Server canvas: adds the unmanaged containers. This runs a command on the server, so the canvas does not wait for it. */
+  /** The placeholder card holds the server zone until the containers are read; without containers it says so. */
+  function withContainers(nodes = []) {
+    const own = nodes.filter(n => n.type !== 'container');
+    if (!containersRead) return own;
+    if (containers.length) return [...own.filter(n => n.type !== 'empty'), ...containers];
+    return own.map(n => (n.type === 'empty' ? { ...n, name: 'No containers', subtitle: 'Docker has none on this server' } : n));
+  }
+
+  /** Containers canvas: adds the cards. This runs a command on the server, so the canvas does not wait for it. */
   async function loadContainers(path) {
     containers ||= []; // status refreshes during this request do not start another one
     try {
       const { nodes = [] } = (await api('GET', path)) || {};
       if (destroyed || !full) return;
       containers = nodes;
-      applyGraph({ ...full, nodes: [...full.nodes.filter(n => n.type !== 'container'), ...nodes] });
+      // The first fit saw only the placeholder card.
+      if (!containersRead && !usedSavedView) fitted = false;
+      containersRead = true;
+      applyGraph({ ...full, nodes: withContainers(full.nodes) });
     } catch {
       // The server zone already shows when the server is not reachable.
     }
@@ -1057,8 +1029,8 @@
 
     {#if error || empty}
       <div class="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-        <div class="pointer-events-auto flex max-w-sm flex-col items-center rounded-xl border border-neutral-200 bg-white px-6 py-8 text-center shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
-          <div class="mb-3 flex size-9 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
+        <div class="pointer-events-auto flex max-w-sm flex-col items-center rounded-xl border border-neutral-200 bg-white px-6 py-8 text-center shadow-sm dark:border-white/[0.08] dark:bg-white/[0.025]">
+          <div class="mb-3 flex size-9 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-fg-dim">
             <Icon name="service" class="size-4" />
           </div>
           {#if error}

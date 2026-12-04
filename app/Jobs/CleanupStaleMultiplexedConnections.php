@@ -258,7 +258,8 @@ class CleanupStaleMultiplexedConnections implements ShouldQueue
 
     private function extractServerUuidFromMuxFile($muxFile)
     {
-        return substr($muxFile, 4);
+        // mux_<uuid>, or mux_<uuid>.u<uid> for a socket of another system user (SshMultiplexingHelper::muxSocket).
+        return preg_replace('/\.u\d+$/', '', substr($muxFile, 4));
     }
 
     /**

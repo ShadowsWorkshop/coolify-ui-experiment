@@ -72,15 +72,15 @@ it('does not enable follow mode for a finished deployment', function () {
     $response = showDeployment(ApplicationDeploymentStatus::FINISHED->value);
 
     $response->assertSuccessful();
-    $response->assertSee('alwaysScroll: false', false);
-    $response->assertDontSee('alwaysScroll: true', false);
+    $response->assertSee('data-live="0"', false);
+    $response->assertDontSee('data-live="1"', false);
 });
 
 it('enables follow mode for an in-progress deployment', function () {
     $response = showDeployment(ApplicationDeploymentStatus::IN_PROGRESS->value);
 
     $response->assertSuccessful();
-    $response->assertSee('alwaysScroll: true', false);
+    $response->assertSee('data-live="1"', false);
 });
 
 it('scopes scroll teardown to the component so a stale loop cannot leak across deployments', function () {

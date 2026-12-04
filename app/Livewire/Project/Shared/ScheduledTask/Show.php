@@ -133,6 +133,7 @@ class Show extends Component
             $this->authorize('update', $this->task);
             $this->auditTaskUpdated($this->syncData(true));
             $this->dispatch('success', 'Scheduled task updated.');
+            $this->dispatch('scheduledTaskSaved')->to(All::class);
         } catch (\Exception $e) {
             return handleError($e, $this);
         }

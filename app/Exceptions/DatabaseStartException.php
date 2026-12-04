@@ -12,7 +12,7 @@ class DatabaseStartException extends Exception
 {
     public static function missingCaCertificate(): static
     {
-        return new static('No CA certificate found for this database. Please generate a CA certificate for this server in the server/advanced page.');
+        return new static('No CA certificate found for this database. Please generate a CA certificate for this server on its Security > CA certificate page.');
     }
 
     public static function clickhouseDataInAnonymousVolume(string $volumeName): static

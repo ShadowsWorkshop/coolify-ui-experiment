@@ -11,7 +11,7 @@
 
         <div class="application-settings-form w-full">
             @if ($server->hetzner_server_id || $server->vultr_instance_id || $server->digitalocean_droplet_id || $server->hostinger_virtual_machine_id)
-                <x-application.settings-section id="server-cloud-token-section"
+                <x-ui.section id="server-cloud-token-section"
                     title="{{ $providerName }} token"
                     helper="Choose the cloud credential used to manage this server." flush>
                     <x-slot:actions>
@@ -30,46 +30,44 @@
                         </div>
                     </x-slot:actions>
 
-                    @forelse ($cloudProviderTokens as $token)
-                        <div
-                            class="flex items-center gap-4 border-b border-neutral-200 px-4 py-3 last:border-b-0 dark:border-white/[0.08]">
-                            <div
-                                class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-fg-dim">
-                                <x-reicon name="keys" class="size-4" />
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <p class="truncate text-sm font-medium text-neutral-950 dark:text-fg">
-                                        {{ $token->name }}
+                    @if (count($cloudProviderTokens) > 0)
+                        <x-ui.rows variant="list" padded>
+                            @foreach ($cloudProviderTokens as $token)
+                                <x-ui.rows.row>
+                                    <x-slot:leading><x-ui.avatar :name="$token->name" icon="keys" shape="square" :size="36" /></x-slot:leading>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <p class="ui-row-title">{{ $token->name }}</p>
+                                        @if (data_get($server, 'cloudProviderToken.id') === $token->id)
+                                            <x-status-badge status="Active" type="success" />
+                                        @endif
+                                    </div>
+                                    <p class="ui-row-description mt-0.5">
+                                        {{ $token->description ?: 'Created ' . $token->created_at->diffForHumans() }}
                                     </p>
-                                    @if (data_get($server, 'cloudProviderToken.id') === $token->id)
-                                        <x-status-badge status="Active" type="success" />
+                                    @if (data_get($server, 'cloudProviderToken.id') !== $token->id)
+                                        <x-slot:actions>
+                                            <x-forms.button canGate="update" :canResource="$server"
+                                                wire:click="setCloudProviderToken({{ $token->id }})">
+                                                Use this token
+                                            </x-forms.button>
+                                        </x-slot:actions>
                                     @endif
-                                </div>
-                                <p class="mt-0.5 text-xs text-neutral-500 dark:text-fg-dim">
-                                    {{ $token->description ?: 'Created ' . $token->created_at->diffForHumans() }}
-                                </p>
-                            </div>
-                            @if (data_get($server, 'cloudProviderToken.id') !== $token->id)
-                                <x-forms.button canGate="update" :canResource="$server"
-                                    wire:click="setCloudProviderToken({{ $token->id }})">
-                                    Use this token
-                                </x-forms.button>
-                            @endif
-                        </div>
-                    @empty
-                        <x-empty size="sm" title="No {{ $providerName }} tokens"
+                                </x-ui.rows.row>
+                            @endforeach
+                        </x-ui.rows>
+                    @else
+                        <x-ui.empty size="sm" title="No {{ $providerName }} tokens"
                             description="Add a token to manage this server through {{ $providerName }}."
-                            icon-name="keys" />
-                    @endforelse
-                </x-application.settings-section>
+                            icon="keys" />
+                    @endif
+                </x-ui.section>
             @else
-                <x-application.settings-section title="Cloud token"
+                <x-ui.section title="Cloud token"
                     helper="Cloud credentials are available for servers created through a supported provider.">
-                    <x-empty size="sm" title="No cloud provider integration"
+                    <x-ui.empty size="sm" title="No cloud provider integration"
                         description="This server was not created through a supported cloud provider, so it does not require a managed cloud token."
-                        icon-name="keys" />
-                </x-application.settings-section>
+                        icon="keys" />
+                </x-ui.section>
             @endif
         </div>
     </div>

@@ -15,21 +15,20 @@
     @elseif ($current_step === 2)
         <div wire:init="loadVultrData">
             @if ($loading_data)
-                <x-application.settings-section title="Loading Vultr"
+                <x-ui.section title="Loading Vultr"
                     description="Fetching regions, plans, operating systems, and account resources.">
                     <x-skeleton.form :fields="6" label="Loading Vultr data" />
-                </x-application.settings-section>
+                </x-ui.section>
             @elseif ($provider_data_error)
-                <x-application.settings-section title="Unable to load Vultr"
+                <x-ui.section title="Unable to load Vultr"
                     description="The selected token could not access the provider API.">
-                    <x-callout type="error" title="Provider request failed">
+                    <x-ui.notice tone="error" title="Provider request failed">
                         <pre class="mt-2 whitespace-pre-wrap break-words text-[11px]">{{ $provider_data_error }}</pre>
-                    </x-callout>
+                    </x-ui.notice>
                     <div class="mt-4">
-                        <a class="button" href="{{ route('server.create.type', ['type' => 'vultr']) }}"
-                            {{ wireNavigate() }}>Select another token</a>
+                        <x-ui.button :href="route('server.create.type', ['type' => 'vultr'])" navigate>Select another token</x-ui.button>
                     </div>
-                </x-application.settings-section>
+                </x-ui.section>
             @else
                 @php
                     $regionOptions = collect($regions)->map(fn ($region) => [
@@ -66,17 +65,15 @@
                 @endphp
 
                 <form wire:submit="submit" class="flex flex-col gap-6">
-                    <x-application.settings-section title="Vultr server"
+                    <x-ui.section title="Vultr server"
                         description="Choose the region, plan, operating system, and Coolify SSH key.">
                         <x-slot:actions>
-                            <button type="submit"
-                                class="button button-highlighted"
-                                @disabled(!$private_key_id)>
+                            <x-ui.button type="submit" variant="primary" :disabled="!$private_key_id">
                                 Buy and create
                                 @if ($this->selectedServerPrice)
                                     <span class="opacity-70">· {{ $this->selectedServerPrice }}/mo</span>
                                 @endif
-                            </button>
+                            </x-ui.button>
                         </x-slot:actions>
 
                         <div class="grid gap-4 lg:grid-cols-2">
@@ -92,38 +89,32 @@
                             <x-forms.listbox id="selected_os_id" label="Operating system" required
                                 placeholder="Select an operating system" :options="$osOptions" />
                             @if ($private_keys->isEmpty())
-                                <div>
-                                    <label class="mb-1.5 flex w-fit items-center gap-1.5">Private key
-                                        <x-highlighted text="*" />
-                                    </label>
-                                    <div
-                                        class="flex min-h-8 items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2">
-                                        <span class="text-[11px] text-neutral-600 dark:text-fg-dim">A private key is required.</span>
-                                        <x-modal-input title="New Private Key">
-                                            <x-slot:content>
-                                                <button type="button" class="button">Create key</button>
-                                            </x-slot:content>
-                                            <livewire:security.private-key.create :modal_mode="true" from="server" />
-                                        </x-modal-input>
-                                    </div>
-                                </div>
+                                <x-ui.field label="Private key" required>
+                                    <x-ui.notice variant="row" tone="warning" title="A private key is required.">
+                                        <x-slot:action>
+                                            <x-modal-input title="New Private Key">
+                                                <x-slot:content>
+                                                    <x-ui.button size="sm">Create key</x-ui.button>
+                                                </x-slot:content>
+                                                <livewire:security.private-key.create :modal_mode="true" from="server" />
+                                            </x-modal-input>
+                                        </x-slot:action>
+                                    </x-ui.notice>
+                                </x-ui.field>
                             @else
                                 <x-forms.listbox id="private_key_id" label="Private key" required
                                     placeholder="Select a private key" :options="$privateKeyOptions"
                                     helper="This key is added to the Vultr server automatically." />
                             @endif
                         </div>
-                    </x-application.settings-section>
+                    </x-ui.section>
 
-                    <x-application.settings-section title="Advanced options"
+                    <x-ui.section title="Advanced options"
                         description="Provider SSH keys, networking, and cloud-init.">
                         @if (count($this->advancedVultrOptionsSummary) > 0)
                             <div class="mb-4 flex flex-wrap gap-1.5">
                                 @foreach ($this->advancedVultrOptionsSummary as $summaryItem)
-                                    <span
-                                        class="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600 dark:bg-white/[0.06] dark:text-fg-dim">
-                                        {{ $summaryItem }}
-                                    </span>
+                                    <x-ui.badge variant="tag">{{ $summaryItem }}</x-ui.badge>
                                 @endforeach
                             </div>
                         @endif
@@ -145,8 +136,8 @@
                                     <div class="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
                                         <x-forms.listbox id="selected_cloud_init_script_id"
                                             label="Saved cloud-init script" live :options="$scriptOptions" />
-                                        <button type="button" class="button"
-                                            wire:click="clearCloudInitScript">Clear</button>
+                                        <x-ui.button
+                                            wire:click="clearCloudInitScript">Clear</x-ui.button>
                                     </div>
                                     <x-forms.textarea id="cloud_init_script" label="Cloud-init script"
                                         rows="8" monospace />
@@ -160,7 +151,7 @@
                                 </div>
                             </div>
                         </div>
-                    </x-application.settings-section>
+                    </x-ui.section>
                     @include('livewire.server.new.partials.image-scanning')
                 </form>
             @endif

@@ -5,6 +5,8 @@ use App\Actions\Server\StartSentinel;
 use App\Enums\ProxyTypes;
 use App\Models\Application;
 use App\Models\Server;
+use App\Support\TraefikCompose;
+use App\Support\TraefikSettings;
 use App\Support\ValidationPatterns;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -686,7 +688,22 @@ function replaceDevHostDockerProxyPaths(Server $server): bool
     return true;
 }
 
-function generateDefaultProxyConfiguration(Server $server, array $custom_commands = [])
+function generateDefaultProxyConfiguration(Server $server, array $custom_commands = [], string $versionSummary = 'Saved docker-compose.yml')
+{
+    $config = buildDefaultProxyConfiguration($server, $custom_commands);
+    if ($config === null) {
+        return null;
+    }
+    SaveProxyConfiguration::run($server, $config, $versionSummary);
+
+    return $config;
+}
+
+/**
+ * The docker-compose.yml of the proxy as Coolify writes it, without saving it. For Traefik: from the settings of the
+ * server, or the given ones (Proxy › Configuration shows the change before it saves).
+ */
+function buildDefaultProxyConfiguration(Server $server, array $custom_commands = [], ?array $traefikSettings = null, ?bool $traefikHasEnv = null): ?string
 {
     Log::info('Generating default proxy configuration', [
         'server_id' => $server->id,
@@ -727,95 +744,9 @@ function generateDefaultProxyConfiguration(Server $server, array $custom_command
         $filtered_networks->push($network);
     });
     if ($proxy_type === ProxyTypes::TRAEFIK->value) {
-        $labels = [
-            'traefik.enable=false',
-            'coolify.managed=true',
-            'coolify.proxy=true',
-        ];
-        $config = [
-            'name' => 'coolify-proxy',
-            'networks' => $array_of_networks->toArray(),
-            'services' => [
-                'traefik' => [
-                    'container_name' => 'coolify-proxy',
-                    'image' => 'traefik:v3.7',
-                    'restart' => RESTART_MODE,
-                    'extra_hosts' => [
-                        'host.docker.internal:host-gateway',
-                    ],
-                    'networks' => $filtered_networks->toArray(),
-                    'ports' => [
-                        '80:80',
-                        '443:443',
-                        '443:443/udp',
-                        '8080:8080',
-                    ],
-                    'healthcheck' => [
-                        'test' => 'wget -qO- http://localhost:80/ping || exit 1',
-                        'interval' => '4s',
-                        'timeout' => '2s',
-                        'retries' => 5,
-                    ],
-                    'volumes' => [
-                        '/var/run/docker.sock:/var/run/docker.sock:ro',
-
-                    ],
-                    'command' => [
-                        '--ping=true',
-                        '--ping.entrypoint=http',
-                        '--api.dashboard=true',
-                        '--entrypoints.http.address=:80',
-                        '--entrypoints.https.address=:443',
-                        '--entrypoints.http.http.encodequerysemicolons=true',
-                        '--entryPoints.http.http2.maxConcurrentStreams=250',
-                        '--entrypoints.https.http.encodequerysemicolons=true',
-                        '--entryPoints.https.http2.maxConcurrentStreams=250',
-                        '--entrypoints.https.http3',
-                        '--providers.file.directory=/traefik/dynamic/',
-                        '--providers.file.watch=true',
-                        '--certificatesresolvers.letsencrypt.acme.httpchallenge=true',
-                        '--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=http',
-                        '--certificatesresolvers.letsencrypt.acme.storage=/traefik/acme.json',
-                    ],
-                    'labels' => $labels,
-                ],
-            ],
-        ];
-        if (isDev()) {
-            $config['services']['traefik']['command'][] = '--api.insecure=true';
-            $config['services']['traefik']['command'][] = '--log.level=debug';
-            $config['services']['traefik']['command'][] = '--accesslog.bufferingsize=100';
-        } else {
-            $config['services']['traefik']['command'][] = '--api.insecure=false';
-        }
-        $config['services']['traefik']['volumes'][] = devHostDockerPath($server, $proxy_path).':/traefik';
-        if ($server->isSwarm()) {
-            data_forget($config, 'services.traefik.container_name');
-            data_forget($config, 'services.traefik.restart');
-            data_forget($config, 'services.traefik.labels');
-
-            $config['services']['traefik']['command'][] = '--providers.swarm.endpoint=unix:///var/run/docker.sock';
-            $config['services']['traefik']['command'][] = '--providers.swarm.exposedbydefault=false';
-            $config['services']['traefik']['deploy'] = [
-                'labels' => $labels,
-                'placement' => [
-                    'constraints' => [
-                        'node.role==manager',
-                    ],
-                ],
-            ];
-        } else {
-            $config['services']['traefik']['command'][] = '--providers.docker=true';
-            $config['services']['traefik']['command'][] = '--providers.docker.exposedbydefault=false';
-        }
-
-        // Append custom commands (e.g., trustedIPs for Cloudflare)
-        if (! empty($custom_commands)) {
-            foreach ($custom_commands as $custom_command) {
-                $config['services']['traefik']['command'][] = $custom_command;
-            }
-        }
-
+        // Built from the Traefik settings of the server (Proxy › Configuration); the defaults give the file Coolify always wrote.
+        $config = TraefikCompose::build($server, $traefikSettings ?? TraefikSettings::for($server), $array_of_networks->toArray(),
+            $filtered_networks->toArray(), $traefikHasEnv ?? TraefikSettings::env($server) !== [], $custom_commands);
     } elseif ($proxy_type === 'CADDY') {
         $config = [
             'networks' => $array_of_networks->toArray(),
@@ -855,10 +786,8 @@ function generateDefaultProxyConfiguration(Server $server, array $custom_command
     }
 
     $config = applyTrafficAnalyticsToProxyConfigArray($server, $config);
-    $config = Yaml::dump($config, 12, 2);
-    SaveProxyConfiguration::run($server, $config);
 
-    return $config;
+    return Yaml::dump($config, 12, 2);
 }
 
 function getExactTraefikVersionFromContainer(Server $server): ?string

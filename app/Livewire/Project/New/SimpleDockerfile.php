@@ -67,7 +67,7 @@ CMD ["nginx", "-g", "daemon off;"]
         ]);
         $application->save();
 
-        $fqdn = generateUrl(server: $destination->server, random: $application->uuid);
+        $fqdn = generateDomainList(server: $destination->server, random: $application->uuid);
         $application->update([
             'name' => 'dockerfile-'.$application->uuid,
             'fqdn' => $fqdn,

@@ -14,11 +14,11 @@
             <x-canvas-view-toggle on-canvas :list-url="route('project.index')"
                 :canvas-url="route('project.canvas.index')" />
             @can('createAnyResource')
-                <button type="button" x-data x-on:click="$dispatch('open-new-project')"
-                    class="button button-highlighted whitespace-nowrap">
+                <x-ui.button variant="primary" x-data x-on:click="$dispatch('open-new-project')"
+                    class="whitespace-nowrap">
                     <x-reicon name="plus" class="size-3.5" />
                     New project
-                </button>
+                </x-ui.button>
             @endcan
         </div>
     </div>

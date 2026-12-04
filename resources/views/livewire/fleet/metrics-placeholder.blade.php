@@ -10,8 +10,8 @@
 
         {{-- Filter bar --}}
         <div class="flex flex-wrap items-center gap-2">
-            <x-skeleton class="h-9 w-full rounded-lg sm:w-52" />
-            <x-skeleton class="h-9 w-52 rounded-lg sm:ml-auto" />
+            <x-ui.skeleton class="h-9 w-full rounded-lg sm:w-52" />
+            <x-ui.skeleton class="h-9 w-52 rounded-lg sm:ml-auto" />
         </div>
     </div>
 
@@ -23,7 +23,7 @@
     <div class="grid gap-6 lg:grid-cols-2">
         @foreach (['CPU', 'Memory used', 'Network throughput', 'Load average', 'Disk usage'] as $label)
             <x-application.settings-section :title="$label" @class(['lg:col-span-2' => $label === 'CPU'])>
-                <x-skeleton class="h-[240px] w-full rounded-lg" />
+                <x-ui.skeleton class="h-[240px] w-full rounded-lg" />
             </x-application.settings-section>
         @endforeach
     </div>

@@ -24,6 +24,11 @@ use RuntimeException;
  * (https://dnf5.readthedocs.io/en/latest/dnf5_plugins/automatic.8.html). The timer is `dnf5-automatic.timer`
  * on dnf5 and `dnf-automatic.timer` on dnf4.
  *
+ * Two choices while automatic updates are on: reboot when an update needs it, for a kernel fix (unattended-upgrades
+ * Automatic-Reboot with Automatic-Reboot-Time "now"; dnf-automatic `reboot = when-needed`, dnf 4.14 and dnf5, which
+ * reboots after five minutes), and allow fixes that restart Docker. Not allowed (apt only): the Docker packages are on
+ * the Package-Blacklist of unattended-upgrades, so they wait for an update by hand.
+ *
  * Commands are written for non-root SSH users: files are written with `tee`, and multi-step logic is one
  * `sh -c` script, so `parseCommandsByLineForSudo()` only puts sudo in front.
  */
@@ -41,7 +46,7 @@ class ConfigureAutomaticSecurityUpdates
 
     private const SUPPORTED_PACKAGE_MANAGERS = ['apt', 'dnf'];
 
-    public function handle(Server $server, string $packageManager, bool $enabled, string $time): void
+    public function handle(Server $server, string $packageManager, bool $enabled, string $time, bool $reboot = false, bool $allowDocker = true): void
     {
         if (preg_match(self::TIME_PATTERN, $time) !== 1) {
             throw new InvalidArgumentException('The time must be in HH:MM format (00:00 to 23:59).');
@@ -50,7 +55,7 @@ class ConfigureAutomaticSecurityUpdates
             throw new RuntimeException("Automatic security updates are not supported for the package manager {$packageManager}.");
         }
 
-        instant_remote_process(self::commands($packageManager, $enabled, $time), $server);
+        instant_remote_process(self::commands($packageManager, $enabled, $time, $reboot, $allowDocker), $server);
     }
 
     public static function supportFor(?string $packageManager): bool
@@ -58,20 +63,35 @@ class ConfigureAutomaticSecurityUpdates
         return in_array($packageManager, self::SUPPORTED_PACKAGE_MANAGERS, true);
     }
 
+    /** Only unattended-upgrades can leave the Docker packages out (Package-Blacklist). */
+    public static function canSkipDocker(?string $packageManager): bool
+    {
+        return $packageManager === 'apt';
+    }
+
     /**
      * @return list<string>
      */
-    public static function commands(string $packageManager, bool $enabled, string $time): array
+    public static function commands(string $packageManager, bool $enabled, string $time, bool $reboot = false, bool $allowDocker = true): array
     {
         return match ($packageManager) {
-            'apt' => $enabled ? self::aptEnableCommands($time) : self::aptDisableCommands(),
-            'dnf' => $enabled ? self::dnfEnableCommands($time) : self::dnfDisableCommands(),
+            'apt' => $enabled ? self::aptEnableCommands($time, $reboot, $allowDocker) : self::aptDisableCommands(),
+            'dnf' => $enabled ? self::dnfEnableCommands($time, $reboot) : self::dnfDisableCommands(),
             default => throw new RuntimeException("Automatic security updates are not supported for the package manager {$packageManager}."),
         };
     }
 
-    public static function aptConfig(): string
+    public static function aptConfig(bool $reboot = false, bool $allowDocker = true): string
     {
+        $docker = collect(CheckUpdates::RISKY_PACKAGES['apt']['docker'])->map(fn (string $package) => '    "'.$package.'$";')->implode("\n");
+        $after = ($reboot ? <<<'CONF'
+            // Reboot right after the updates when one of them needs it, also with users logged in.
+            Unattended-Upgrade::Automatic-Reboot "true";
+            Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+            Unattended-Upgrade::Automatic-Reboot-Time "now";
+
+            CONF : '').($allowDocker ? '' : "// Fixes that restart Docker (and all containers) wait for an update by hand.\nUnattended-Upgrade::Package-Blacklist {\n{$docker}\n};\n\n");
+
         return <<<'CONF'
             // Managed by Coolify: install security updates only.
             APT::Periodic::Update-Package-Lists "1";
@@ -86,7 +106,7 @@ class ConfigureAutomaticSecurityUpdates
                 "origin=UbuntuESM,archive=${distro_codename}-infra-security";
             };
 
-            CONF;
+            CONF.$after;
     }
 
     public static function timerDropIn(string $time): string
@@ -97,14 +117,14 @@ class ConfigureAutomaticSecurityUpdates
     /**
      * @return list<string>
      */
-    private static function aptEnableCommands(string $time): array
+    private static function aptEnableCommands(string $time, bool $reboot, bool $allowDocker): array
     {
         $dropIn = self::APT_TIMER_DROP_IN_DIRECTORY.'/coolify.conf';
 
         return [
             "sh -c 'command -v unattended-upgrade >/dev/null 2>&1 || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y unattended-upgrades; }'",
             'mkdir -p '.self::APT_TIMER_DROP_IN_DIRECTORY,
-            "echo '".base64_encode(self::aptConfig())."' | base64 -d | tee ".self::APT_CONFIG_FILE.' > /dev/null',
+            "echo '".base64_encode(self::aptConfig($reboot, $allowDocker))."' | base64 -d | tee ".self::APT_CONFIG_FILE.' > /dev/null',
             "echo '".base64_encode(self::timerDropIn($time))."' | base64 -d | tee {$dropIn} > /dev/null",
             'chmod 644 '.self::APT_CONFIG_FILE." {$dropIn}",
             'systemctl daemon-reload',
@@ -129,7 +149,7 @@ class ConfigureAutomaticSecurityUpdates
      *
      * @return list<string>
      */
-    private static function dnfEnableCommands(string $time): array
+    private static function dnfEnableCommands(string $time, bool $reboot): array
     {
         $file = self::DNF_CONFIG_FILE;
         $dropIn = base64_encode(self::timerDropIn($time));
@@ -137,9 +157,9 @@ class ConfigureAutomaticSecurityUpdates
         return [
             'dnf install -y dnf-automatic',
             "sh -c 'set -e; f={$file}; touch \$f; "
-                .'sed -i -E "/^[[:space:]]*(upgrade_type|apply_updates)[[:space:]]*=/d" $f; '
+                .'sed -i -E "/^[[:space:]]*(upgrade_type|apply_updates|reboot)[[:space:]]*=/d" $f; '
                 .'grep -q "^\[commands\]" $f || printf "\n[commands]\n" >> $f; '
-                .'sed -i -e "/^\[commands\]/a upgrade_type = security" -e "/^\[commands\]/a apply_updates = yes" $f; '
+                .'sed -i -e "/^\[commands\]/a upgrade_type = security" -e "/^\[commands\]/a apply_updates = yes" -e "/^\[commands\]/a reboot = '.($reboot ? 'when-needed' : 'never').'" $f; '
                 ."chmod 644 \$f'",
             "sh -c 'set -e; ".self::dnfTimerSelection()
                 .'mkdir -p /etc/systemd/system/$t.d; '

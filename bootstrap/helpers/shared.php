@@ -926,6 +926,44 @@ function project_icon_url(Project $project): string
     ]);
 }
 
+/**
+ * URL of the icon uploaded on the application General page (call it only when icon_path is set).
+ */
+function application_icon_url(Application $application): string
+{
+    if ($application->icon_storage_type === 's3') {
+        $url = s3_image_url($application->icon_s3_storage_id, $application->icon_path, $application->updated_at->timestamp);
+        if ($url) {
+            return $url;
+        }
+    }
+
+    return route('project.application.icon', [
+        'project_uuid' => $application->environment->project->uuid,
+        'environment_uuid' => $application->environment->uuid,
+        'application_uuid' => $application->uuid,
+        'v' => $application->updated_at->timestamp,
+    ]);
+}
+
+/**
+ * URL of the icon uploaded on the server General page (call it only when icon_path is set).
+ */
+function server_icon_url(Server $server): string
+{
+    if ($server->icon_storage_type === 's3') {
+        $url = s3_image_url($server->icon_s3_storage_id, $server->icon_path, $server->updated_at->timestamp);
+        if ($url) {
+            return $url;
+        }
+    }
+
+    return route('server.icon', [
+        'server_uuid' => $server->uuid,
+        'v' => $server->updated_at->timestamp,
+    ]);
+}
+
 function team_avatar_url(Team $team): string
 {
     if ($team->avatar_storage_type === 's3') {
@@ -1621,42 +1659,67 @@ function data_get_str($data, $key, $default = null): Stringable
     return str($str);
 }
 
+/**
+ * The base domains of a server (settings.wildcard_domain, comma separated).
+ *
+ * @return list<string>
+ */
+function serverBaseDomains(Server $server): array
+{
+    return array_values(array_filter(array_map('trim', explode(',', (string) data_get($server, 'settings.wildcard_domain')))));
+}
+
+/**
+ * One generated address on every base domain of the server. The first is the main address.
+ *
+ * @return list<string>
+ */
+function generateUrls(Server $server, string $random, bool $forceHttps = false): array
+{
+    $urls = array_map(function (string $domain) use ($random, $forceHttps) {
+        $url = Url::fromString($domain);
+        $path = $url->getPath() === '/' ? '' : $url->getPath();
+        $scheme = $forceHttps ? 'https' : $url->getScheme();
+
+        return "$scheme://{$random}.{$url->getHost()}$path";
+    }, serverBaseDomains($server) ?: [sslip($server)]);
+
+    return array_values(array_unique($urls));
+}
+
+/** The domains of a new resource, comma separated: one on every base domain. */
+function generateDomainList(Server $server, string $random, bool $forceHttps = false): string
+{
+    return implode(',', generateUrls($server, $random, $forceHttps));
+}
+
+/** $url is the main address of $random, maybe with a path or port: the same on every base domain, comma separated. */
+function withEveryBaseDomain(Server $server, string $random, string $url): string
+{
+    $urls = generateUrls($server, $random);
+    if (! str_starts_with($url, $urls[0])) {
+        return $url;
+    }
+    $suffix = substr($url, strlen($urls[0]));
+
+    return implode(',', array_map(fn (string $generated) => $generated.$suffix, $urls));
+}
+
+/** The main address: for values that hold one address, such as SERVICE_URL_* variables. */
 function generateUrl(Server $server, string $random, bool $forceHttps = false): string
 {
-    $wildcard = data_get($server, 'settings.wildcard_domain');
-    if (is_null($wildcard) || $wildcard === '') {
-        $wildcard = sslip($server);
-    }
-    $url = Url::fromString($wildcard);
-    $host = $url->getHost();
-    $path = $url->getPath() === '/' ? '' : $url->getPath();
-    $scheme = $url->getScheme();
-    if ($forceHttps) {
-        $scheme = 'https';
-    }
-
-    return "$scheme://{$random}.$host$path";
+    return generateUrls($server, $random, $forceHttps)[0];
 }
+
 function generateFqdn(Server $server, string $random, bool $forceHttps = false, int $parserVersion = 5): string
 {
-
-    $wildcard = data_get($server, 'settings.wildcard_domain');
-    if (is_null($wildcard) || $wildcard === '') {
-        $wildcard = sslip($server);
-    }
-    $url = Url::fromString($wildcard);
-    $host = $url->getHost();
-    $path = $url->getPath() === '/' ? '' : $url->getPath();
-    $scheme = $url->getScheme();
-    if ($forceHttps) {
-        $scheme = 'https';
-    }
+    $url = generateUrl($server, $random, $forceHttps);
 
     if ($parserVersion >= 5 && version_compare(config('constants.coolify.version'), '4.0.0-beta.420.7', '>=')) {
-        return "{$random}.$host$path";
+        return str($url)->after('://')->value();
     }
 
-    return "$scheme://{$random}.$host$path";
+    return $url;
 }
 function sslip(Server $server)
 {
@@ -4811,11 +4874,11 @@ function settingsSearchItems(iterable $groupedItems, array $routeParameters, arr
 {
     $spaNavigation = wireNavigate() !== '';
     $items = [];
-    $add = function (string $label, string $breadcrumb, string $href, bool $navigate) use (&$items, $spaNavigation): void {
+    $add = function (string $label, string $breadcrumb, string $href, bool $navigate, string $keywords = '') use (&$items, $spaNavigation): void {
         $items[] = [
             'label' => $label,
             'breadcrumb' => $breadcrumb,
-            'search_text' => $label.' '.$breadcrumb,
+            'search_text' => trim($label.' '.$breadcrumb.' '.$keywords),
             'href' => $href,
             'navigate' => $navigate && $spaNavigation,
         ];
@@ -4828,15 +4891,21 @@ function settingsSearchItems(iterable $groupedItems, array $routeParameters, arr
             }
 
             $href = route($item['route'], $routeParameters);
-            $add($item['label'], $groupLabel, $href, $item['navigate'] ?? true);
+            // `keywords`: other words that find the page (an old name, for example).
+            $add($item['label'], $groupLabel, $href, $item['navigate'] ?? true, $item['keywords'] ?? '');
 
             foreach ($item['children'] ?? [] as $child) {
-                if ($child['visible'] ?? true) {
-                    $add($child['label'], $groupLabel.' · '.$item['label'], route($child['route'], $routeParameters), $child['navigate'] ?? true);
+                // A child without a route (a page that is not built yet) has nothing to open.
+                if (($child['visible'] ?? true) && filled($child['route'] ?? null)) {
+                    $childHref = route($child['route'], $routeParameters);
+                    $add($child['label'], $groupLabel.' · '.$item['label'], $childHref, $child['navigate'] ?? true);
+                    foreach ($pageSections[$child['route']] ?? [] as $section) {
+                        $add($section['label'], $groupLabel.' · '.$item['label'].' · '.$child['label'], $childHref.'#'.$section['id'], true);
+                    }
                 }
             }
 
-            foreach ($pageSections[$item['route']] ?? [] as $section) {
+            foreach (isset($item['children']) ? [] : ($pageSections[$item['route']] ?? []) as $section) {
                 $add($section['label'], $groupLabel.' · '.$item['label'], $href.'#'.$section['id'], true);
             }
         }

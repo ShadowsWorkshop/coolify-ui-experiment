@@ -8,7 +8,7 @@
             <h1 class="min-w-0 text-[24px]! leading-7! font-semibold! tracking-tight!">Docker Registries</h1>
             <p class="text-[12px] text-neutral-500 dark:text-fg-dim">
                 Registry logins on each server, read from the Docker config that deployments use. Use <b>Multi-server login</b>,
-                or run <code>docker login &lt;registry&gt;</code> on a server.
+                or run <x-ui.code>docker login &lt;registry&gt;</x-ui.code> on a server.
             </p>
         </div>
         @if ($servers->isNotEmpty())
@@ -20,9 +20,9 @@
     </div>
 
     @if ($servers->isEmpty())
-        <x-empty title="No servers yet"
+        <x-ui.empty title="No servers yet"
             description="Add a server to manage its Docker registry logins."
-            icon-name="servers" />
+            icon="servers" />
     @else
         <div class="flex flex-col gap-4">
             @foreach ($servers as $server)

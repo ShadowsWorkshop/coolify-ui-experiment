@@ -2,6 +2,51 @@
     $canUpdate = auth()->user()->can('update', $resource);
 @endphp
 
+<div>
+@if ($dialog)
+    {{-- The Health check feature of the Configuration page: the fields only, each saves at once (instantSave). --}}
+    <div class="grid gap-4" data-healthcheck-dialog>
+        @if ($customHealthcheckFound)
+            <x-callout type="warning" title="Dockerfile HEALTHCHECK replaced">This health check replaces the HEALTHCHECK from the Dockerfile. Remove the feature to use the Dockerfile HEALTHCHECK again.</x-callout>
+        @endif
+        <div class="grid gap-4 sm:grid-cols-2">
+            <x-forms.listbox id="healthCheckType" label="Check" required onChange="instantSave" :options="[
+                ['value' => 'http', 'label' => 'HTTP request'],
+                ['value' => 'cmd', 'label' => 'Container command'],
+            ]" :disabled="! $canUpdate" />
+        </div>
+        <div class="grid gap-4" x-show="$wire.healthCheckType === 'http'" @if ($healthCheckType !== 'http') x-cloak @endif>
+            <div class="grid gap-4 sm:grid-cols-4">
+                <x-forms.listbox id="healthCheckMethod" label="Method" required onChange="instantSave" :options="[
+                    ['value' => 'GET', 'label' => 'GET'], ['value' => 'HEAD', 'label' => 'HEAD'],
+                    ['value' => 'POST', 'label' => 'POST'], ['value' => 'OPTIONS', 'label' => 'OPTIONS'],
+                ]" :disabled="! $canUpdate" />
+                <x-forms.listbox id="healthCheckScheme" label="Scheme" required onChange="instantSave" :options="[
+                    ['value' => 'http', 'label' => 'HTTP'], ['value' => 'https', 'label' => 'HTTPS'],
+                ]" :disabled="! $canUpdate" />
+                <x-forms.input canGate="update" :canResource="$resource" id="healthCheckHost" placeholder="localhost" label="Host" required wire:change="instantSave" />
+                <x-forms.input canGate="update" :canResource="$resource" type="number" id="healthCheckPort" placeholder="80" label="Port"
+                    helper="Uses the first exposed port when empty." wire:change="instantSave" />
+            </div>
+            <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
+                <x-forms.input canGate="update" :canResource="$resource" id="healthCheckPath" placeholder="/health" label="Path" required wire:change="instantSave" />
+                <x-forms.input canGate="update" :canResource="$resource" type="number" id="healthCheckReturnCode" placeholder="200" label="Expected code" required wire:change="instantSave" />
+            </div>
+            <x-forms.input canGate="update" :canResource="$resource" id="healthCheckResponseText" placeholder="OK" label="Expected response text"
+                helper="Leave empty when the response does not need to contain a text." wire:change="instantSave" />
+        </div>
+        <div x-show="$wire.healthCheckType !== 'http'" @if ($healthCheckType === 'http') x-cloak @endif>
+            <x-forms.input canGate="update" :canResource="$resource" id="healthCheckCommand" label="Command" placeholder="pg_isready -U postgres"
+                helper="One command that exits with 0 when the app is healthy. Shell operators such as ; | & $ > < are blocked." wire:change="instantSave" />
+        </div>
+        <div class="grid gap-4 sm:grid-cols-4">
+            <x-forms.input canGate="update" :canResource="$resource" min="1" type="number" id="healthCheckInterval" placeholder="30" label="Interval (s)" required wire:change="instantSave" />
+            <x-forms.input canGate="update" :canResource="$resource" min="1" type="number" id="healthCheckTimeout" placeholder="30" label="Timeout (s)" required wire:change="instantSave" />
+            <x-forms.input canGate="update" :canResource="$resource" min="1" type="number" id="healthCheckRetries" placeholder="3" label="Retries" required wire:change="instantSave" />
+            <x-forms.input canGate="update" :canResource="$resource" min="1" type="number" id="healthCheckStartPeriod" placeholder="30" label="Start period (s)" required wire:change="instantSave" />
+        </div>
+    </div>
+@else
 <form wire:submit="submit" class="application-settings-form flex flex-col gap-6">
     <x-unsaved-bar action="submit" />
 
@@ -109,3 +154,5 @@
         </x-application.settings-subsection>
     </x-application.settings-section>
 </form>
+@endif
+</div>

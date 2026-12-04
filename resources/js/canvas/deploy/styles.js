@@ -87,16 +87,12 @@ const CSS = `
   .cv-node-head i.cv-logo.padded img { padding: 0.25rem; }
   .cv-node-head .cv-dark-only, .cv-root.cv-dark .cv-node-head .cv-light { display: none; }
   .cv-root.cv-dark .cv-node-head .cv-dark-only { display: block; }
-  /* Palette tiles use the app's 3D button depth (app.css .button): a 2px ledge,
-     a lift on hover, and a press on click. */
-  /* Only the tile reacts; the row itself has no hover background. */
-  .cv-item i { --cv-depth: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.08)); box-shadow: 0 2px 0 var(--cv-depth); transition: border-color 120ms, background-color 120ms, box-shadow 80ms, transform 80ms; }
-  .cv-item:hover i { transform: translateY(-1px); box-shadow: 0 3px 0 var(--cv-depth); border-color: light-dark(rgb(0 0 0 / 0.18), rgb(255 255 255 / 0.18)); background: light-dark(#fff, rgb(255 255 255 / 0.08)); }
+  /* Palette tiles are flat, like the app's sidebar tiles. Only the tile reacts;
+     the row itself has no hover background. */
+  .cv-item i { transition: border-color 120ms, background-color 120ms; }
+  .cv-item:hover i { border-color: light-dark(rgb(0 0 0 / 0.18), rgb(255 255 255 / 0.18)); background: light-dark(#fff, rgb(255 255 255 / 0.08)); }
   .cv-item:focus-visible { outline: none; }
   .cv-item:focus-visible i { outline: 1px solid var(--color-accent, currentColor); outline-offset: 2px; }
-  .cv-item:active i { transform: translateY(2px); box-shadow: none; }
-  /* Appearance → Style → Flat: no ledge, lift, or press, like app.css .button. */
-  html[data-nav-items="flat"] .cv-item i { --cv-depth: transparent; transform: none; }
   .cv-item b { display: block; font-size: 13px; font-weight: 500; }
   .cv-item small { display: block; color: var(--cv-subtle); font-size: 11.5px; }
 

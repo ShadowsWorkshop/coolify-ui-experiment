@@ -13,8 +13,8 @@
     <div class="flex flex-col">
         @for ($i = 0; $i < (int) $rows; $i++)
             <div class="flex min-h-11 items-center gap-3 border-b border-neutral-200 px-4 py-2 last:border-b-0 dark:border-white/[0.07]">
-                <x-skeleton class="h-3 {{ $widths[$i % count($widths)] }} rounded-full" />
-                <x-skeleton class="ml-auto h-3 w-10 shrink-0 rounded-full" />
+                <x-ui.skeleton class="h-3 {{ $widths[$i % count($widths)] }} rounded-full" />
+                <x-ui.skeleton class="ml-auto h-3 w-10 shrink-0 rounded-full" />
             </div>
         @endfor
     </div>
@@ -23,8 +23,8 @@
     <div class="flex flex-col gap-2.5">
         @for ($i = 0; $i < (int) $rows; $i++)
             <div class="flex items-center justify-between gap-4">
-                <x-skeleton class="h-3 {{ $widths[$i % count($widths)] }} rounded-full" />
-                <x-skeleton class="h-3 w-10 shrink-0 rounded-full" />
+                <x-ui.skeleton class="h-3 {{ $widths[$i % count($widths)] }} rounded-full" />
+                <x-ui.skeleton class="h-3 w-10 shrink-0 rounded-full" />
             </div>
         @endfor
     </div>

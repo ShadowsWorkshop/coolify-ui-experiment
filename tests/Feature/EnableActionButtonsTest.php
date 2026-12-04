@@ -94,7 +94,7 @@ it('hides notification provider test buttons while disabled and shows them when 
     actingAsEnableActionOwner();
 
     // The channel actions always render "Send test"; it stays disabled until the channel is enabled.
-    $sendTestButton = '/<button\s+(disabled\s+)?class="button"[^>]*\$wire\.\$call\(testMethod\)[^>]*>/';
+    $sendTestButton = '/<button\s+(disabled\s+)?[^>]*class="ui-button button"[^>]*\$wire\.\$call\(testMethod\)[^>]*>/';
 
     preg_match($sendTestButton, Livewire::test($component)->html(), $disabledMatch);
     expect($disabledMatch[1] ?? null)->not->toBeEmpty();

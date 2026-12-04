@@ -1,13 +1,13 @@
 {{--
-    Status-codes summary: a single horizontal stacked bar of responses by HTTP status
+    Share bar ($codes, or the status codes): a single horizontal stacked bar of responses by HTTP status
     class (2xx / 3xx / 4xx / 5xx) with a legend of per-class counts, driven by the
     overview totals. Plain server-rendered markup — it updates via Livewire morph on
     range/live refresh. Hovering a segment shows a cursor-following tooltip styled to
-    match the ApexCharts charts. Colors are inlined (categorical, theme-neutral) so the
+    match the charts. Colors are inlined (categorical, theme-neutral) so the
     bar reads the same in light and dark. Expects `$overview` in scope.
 --}}
 @php
-    $codes = [
+    $codes ??= [
         ['label' => '2xx', 'count' => (int) ($overview['s2xx'] ?? 0), 'color' => '#3b82f6'],
         ['label' => '3xx', 'count' => (int) ($overview['s3xx'] ?? 0), 'color' => '#eab308'],
         ['label' => '4xx', 'count' => (int) ($overview['s4xx'] ?? 0), 'color' => '#ec4899'],
@@ -39,7 +39,7 @@
 
     {{-- Stacked proportional bar --}}
     @if ($total > 0)
-        <div class="flex h-7 w-full overflow-hidden rounded-md bg-neutral-100 dark:bg-white/[0.06]">
+        <div class="flex h-7 w-full overflow-hidden rounded-md bg-neutral-100 dark:bg-white/[0.03]">
             @foreach ($codes as $code)
                 @if ($code['count'] > 0)
                     @php $pct = round($code['count'] / $total * 100, 1); @endphp
@@ -52,7 +52,7 @@
             @endforeach
         </div>
 
-        {{-- Cursor-following tooltip (matches the ApexCharts tooltip look). --}}
+        {{-- Cursor-following tooltip . --}}
         <div x-show="tip.show" x-cloak x-transition.opacity.duration.100ms
             :style="`left: ${tip.x + 14}px; top: ${tip.y + 14}px;`"
             class="pointer-events-none fixed z-[100] rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-white shadow-lg">

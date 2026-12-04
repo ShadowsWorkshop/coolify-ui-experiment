@@ -7,6 +7,7 @@ use App\Enums\BuildPackTypes;
 use App\Enums\HttpBasicAuthHashAlgorithm;
 use App\Enums\ProxyTypes;
 use App\Exceptions\DeploymentException;
+use App\Services\ApplicationIconStorageService;
 use App\Services\ConfigurationGenerator;
 use App\Services\DeploymentConfiguration\ApplicationConfigurationSnapshot;
 use App\Services\DeploymentConfiguration\ConfigurationDiff;
@@ -450,6 +451,7 @@ class Application extends BaseModel
             }
         });
         static::forceDeleting(function ($application) {
+            app(ApplicationIconStorageService::class)->deleteApplication($application, save: false);
             $application->update(['fqdn' => null]);
             $application->settings()->delete();
             $application->persistentStorages()->delete();
@@ -692,14 +694,58 @@ class Application extends BaseModel
         return null;
     }
 
+    /** The most containers the application can run on one server (replicas, Scaling page). */
+    public const MAX_REPLICAS = 20;
+
+    /**
+     * The reason why the application cannot run several containers on its server (replicas), or null if it can.
+     * Replicas start in a rolling update, so the reasons that stop a rolling update stop replicas too.
+     */
+    public function replicasUnavailableReason(): ?string
+    {
+        if ($this->build_pack === 'dockercompose') {
+            return 'Docker Compose applications cannot use replicas.';
+        }
+        if ($this->destination?->server?->isSwarm()) {
+            return 'On a Docker Swarm server, set the replicas on the Swarm page.';
+        }
+        if (count($this->ports_mappings_array) > 0) {
+            return 'Applications with ports mapped to the host cannot use replicas: two containers cannot use the same host port.';
+        }
+        if ($this->settings?->is_consistent_container_name_enabled) {
+            return 'Applications with a consistent container name cannot use replicas: each container needs its own name.';
+        }
+        if (str($this->custom_docker_run_options)->contains(['--ip', '--ip6'])) {
+            return 'Applications with a custom IP address cannot use replicas: each container needs its own address.';
+        }
+
+        return null;
+    }
+
+    /**
+     * The number of containers a deployment starts on the server: the replicas, or 1 when the application runs on
+     * several servers or cannot use replicas.
+     */
+    public function replicaCount(): int
+    {
+        if ($this->additional_servers()->exists() || $this->replicasUnavailableReason() !== null) {
+            return 1;
+        }
+
+        return max(1, min(self::MAX_REPLICAS, (int) ($this->settings?->replicas ?? 1)));
+    }
+
     /**
      * The reason why this application cannot deploy to additional servers, or null if it can.
      * When a server is given, also check that the server can route the application like the primary server.
      */
-    public function additionalServersUnavailableReason(?Server $server = null): ?string
+    public function additionalServersUnavailableReason(?Server $server = null, bool $ignoreReplicas = false): ?string
     {
         if ($this->build_pack === 'dockercompose') {
             return 'Docker Compose applications cannot use multiple servers.';
+        }
+        if (! $ignoreReplicas && (int) ($this->settings?->replicas ?? 1) > 1) {
+            return 'Applications with replicas cannot use multiple servers. Switch to one container first.';
         }
         if ($this->persistentStorages()->exists()) {
             return 'Applications with persistent storage cannot use multiple servers because volumes are not shared between servers.';
@@ -779,7 +825,7 @@ class Application extends BaseModel
     public function link()
     {
         if (data_get($this, 'environment.project.uuid')) {
-            return route('project.application.configuration', [
+            return route('project.application.overview', [
                 'project_uuid' => data_get($this, 'environment.project.uuid'),
                 'environment_uuid' => data_get($this, 'environment.uuid'),
                 'application_uuid' => data_get($this, 'uuid'),

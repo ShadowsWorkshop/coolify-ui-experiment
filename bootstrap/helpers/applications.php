@@ -516,7 +516,7 @@ function clone_application(Application $source, $destination, array $overrides =
     $url = $overrides['fqdn'] ?? $source->fqdn;
 
     if ($server->proxyType() !== 'NONE' && $applicationSettings->is_container_label_readonly_enabled === true) {
-        $url = generateUrl(server: $server, random: $uuid);
+        $url = generateDomainList(server: $server, random: $uuid);
     }
 
     // Clone the application

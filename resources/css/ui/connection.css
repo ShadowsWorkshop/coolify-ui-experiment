@@ -1,0 +1,1978 @@
+/* ---------------------------------------------------------------- Server → Connection
+   Sections on the left (connection type, configuration, access, activity); the route check on the right, a narrow
+   sticky column. (resources/views/livewire/server/connection.blade.php, resources/js/server-connection.js) */
+.cx-page {
+    --cx-line: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07));
+    --cx-ok: #10b981;
+    --cx-fail: #ef4444;
+    --cx-accent: light-dark(var(--color-coollabs, #6b16ed), var(--color-brand-light, #a78bfa));
+    --cx-aside: 21rem;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--cx-aside);
+    align-items: start;
+    /* The same space as between two sections: the island gap, or the section gap of the Default layout. */
+    gap: var(--section-gap, var(--island-gap, 1.5rem));
+    min-width: 0;
+}
+/* Sticky at the place where the first section starts (under the top bar), so that it does not sit lower than it. */
+.cx-aside {
+    position: sticky;
+    top: calc(3rem + var(--island-gap, 0.5rem));
+    min-width: 0;
+}
+/* Default layout: sections have no box, so a dashed line parts the two columns, as the lines between sections. */
+@media (min-width: 1280px) {
+    html[data-layout="default"] .cx-page::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        right: calc(var(--cx-aside) + var(--section-gap) / 2);
+        bottom: 0;
+        border-left: 1px dashed var(--section-divider);
+        pointer-events: none;
+    }
+}
+@media (max-width: 1279px) {
+    .cx-page {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .cx-aside {
+        position: static;
+    }
+}
+/* One column in the Default layout: the line between sections, above the route check too. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+    html[data-layout="default"] .cx-aside {
+        position: relative;
+    }
+    html[data-layout="default"] .cx-aside::before {
+        content: "";
+        position: absolute;
+        top: calc(var(--section-gap) / -2);
+        right: 0;
+        left: 0;
+        border-top: 1px dashed var(--section-divider);
+        pointer-events: none;
+    }
+}
+
+/* ---- Connection type: the chosen type in a spotlight card, the others as switch buttons on its right */
+[data-type="direct"] { --cx-from: #64748b; --cx-to: #334155; }
+[data-type="cloudflare"] { --cx-from: #fb9b3c; --cx-to: #e3600f; }
+[data-type="tailscale"] { --cx-from: #52525b; --cx-to: #111113; }
+[data-type="netbird"] { --cx-from: #f59e4c; --cx-to: #c2410c; }
+[data-type="wireguard"] { --cx-from: #b52d31; --cx-to: #6b1013; }
+/* The switcher is also on Security > Login Guard, outside .cx-page: it has its own line colour there. */
+.cxs,
+.hk-login {
+    --cx-line: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07));
+}
+/* A mini app-icon: the white glyph on the type's gradient (as the server icon and mode tiles). */
+.cxm {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    border: 1px solid var(--cx-line);
+    background: light-dark(#fff, #222225);
+    color: var(--card-fg);
+    box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3));
+}
+/* Logos fill about two thirds of the tile; wide logos (Cloudflare, NetBird) keep their ratio. */
+.cxm > svg {
+    width: 64% !important;
+    height: auto !important;
+    max-height: 64%;
+}
+[data-type="direct"] .cxm > svg,
+.cxm[data-type="direct"] > svg {
+    color: light-dark(var(--color-coollabs, #6b16ed), var(--color-brand-light, #a78bfa));
+}
+.cxs {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+}
+.cxs-spot {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.5rem 0.875rem 0.5rem 0.5rem;
+    border: 1px solid var(--cx-line);
+    border-radius: 12px;
+    background: light-dark(rgb(0 0 0 / 0.015), rgb(255 255 255 / 0.02));
+}
+.cxs-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 22%;
+}
+.cxs-icon svg {
+    width: 18px;
+    height: 18px;
+}
+.cxs-text {
+    display: grid;
+    gap: 0.0625rem;
+    min-width: 0;
+}
+.cxs-name {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 0.5rem;
+    color: var(--card-fg);
+    font-size: 13px;
+    font-weight: 600;
+}
+.cxs-text p {
+    margin: 0;
+    overflow: hidden;
+    color: var(--card-fg-dim);
+    font-size: 12px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cxs-btn-set {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 8px;
+    height: 8px;
+    border: 2px solid var(--island-bg, #fff);
+    border-radius: 99px;
+    background: var(--cx-ok);
+}
+@media (max-width: 1100px) {
+    .cxs {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+/* ---- Configuration and access */
+.cx-route-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px dashed var(--cx-line);
+}
+.cx-remove {
+    margin-left: auto;
+    color: var(--color-error);
+    font-size: 12.5px;
+}
+.cx-flash {
+    border-radius: 10px;
+    animation: cx-flash 1.6s ease-out;
+}
+.cx-act-dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    background: var(--coollabs-subtle);
+}
+.cx-act-dot[data-result="ok"] {
+    background: var(--cx-ok);
+}
+.cx-act-dot[data-result="fail"] {
+    background: var(--cx-fail);
+}
+
+/* ---- Route check: a vertical circuit. Coolify at the top, the server at the bottom, one row per check between
+   them: a gate on the wire, the name with its info icon, and the time of the check (as the rows of Resource usage:
+   .usage-row-label, .usage-row-value). All rows have the same height. (partials/connection-route.blade.php) */
+.rc {
+    --rc-ok: var(--cx-ok);
+    --rc-fail: var(--cx-fail);
+    --rc-run: var(--cx-accent);
+    --rc-idle: light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2));
+    --rc-fail-text: light-dark(#b91c1c, #fca5a5);
+    --rc-warn: #f59e0b;
+    --rc-warn-text: light-dark(#b45309, #fcd34d);
+    --rc-mark: 1.625rem;
+    min-width: 0;
+}
+/* The button in the title row: the same space on its right as above it (the section has 16px above the row). */
+#server-connection-check > header {
+    padding-right: 1rem;
+}
+/* The result and one line about the last check. */
+.rc-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.125rem 0.625rem;
+    margin-bottom: 1rem;
+}
+.cx-sum-dot {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 99px;
+    background: var(--coollabs-subtle);
+}
+.cx-page[data-result="ok"] .cx-sum-dot {
+    background: var(--cx-ok);
+    box-shadow: 0 0 0 4px rgb(16 185 129 / 0.16);
+}
+.cx-page[data-result="fail"] .cx-sum-dot {
+    background: var(--cx-fail);
+    box-shadow: 0 0 0 4px rgb(239 68 68 / 0.16);
+}
+.cx-page[data-running] .cx-sum-dot {
+    background: var(--cx-accent);
+    animation: cx-blink 0.9s ease-in-out infinite;
+}
+/* The letters sit below the middle of their line box, so the dot goes down 1px to be level with them. */
+.rc-head > .cx-sum-dot {
+    translate: 0 1px;
+}
+.rc-head > b {
+    overflow: hidden;
+    color: var(--card-fg);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rc-head-meta {
+    grid-column: 2 / -1;
+    color: var(--coollabs-subtle);
+    font-size: 12px;
+}
+/* A row: the rail (a piece of wire, the mark, the wire to the next row) and the line next to the mark. A dashed
+   line between the rows, as in Resource usage; it starts after the rail, so that it does not cross the wire. */
+.rc-circuit {
+    --rc-gap: 0.5rem;
+    max-width: 24rem;
+}
+.rc-row {
+    position: relative;
+    display: flex;
+    gap: 0.625rem;
+    min-height: calc(var(--rc-mark) + 2 * var(--rc-gap));
+}
+.rc-row ~ .rc-row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: calc(var(--rc-mark) + 0.625rem);
+    border-top: 1px dashed color-mix(in srgb, var(--ui-fg-3) 30%, transparent);
+}
+.rc-rail {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    width: var(--rc-mark);
+}
+.rc-main {
+    flex: 1;
+    min-width: 0;
+    padding-top: var(--rc-gap);
+}
+.rc-line {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    height: var(--rc-mark);
+}
+.rc-line .usage-row-label > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.rc-row[data-state="pending"] .usage-row-label {
+    color: var(--coollabs-subtle);
+}
+.rc-row[data-state="run"] .usage-row-label {
+    color: var(--rc-run);
+}
+.rc-row[data-state="fail"] .usage-row-label {
+    color: var(--rc-fail-text);
+}
+/* A check that passed, but slowly (or with a changed host key on a server that only warns): its value in amber. */
+.rc-row[data-state="warn"] .usage-row-value :is(.usage-row-current, .usage-row-limit) {
+    color: var(--rc-warn-text);
+}
+/* The ends: the Coolify tile and the server tile, as large as a gate. */
+.rc-tile {
+    flex: none;
+    width: var(--rc-mark);
+    height: var(--rc-mark);
+    border-radius: 24%;
+    transition: box-shadow 200ms ease, opacity 200ms ease;
+}
+.rc-tile img {
+    width: 54%;
+    height: 54%;
+}
+.rc-tile:has(> img.is-photo) {
+    overflow: hidden;
+    border: 0;
+    background: none;
+}
+.rc-tile img.is-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.rc-row.is-server[data-state="pending"] .rc-tile {
+    opacity: 0.6;
+}
+/* The wire: a short piece into the mark and the rest of the row below it. Green where the probe went. */
+.rc-wire {
+    position: relative;
+    flex: 1;
+    width: 2px;
+    min-height: var(--rc-gap);
+    overflow: hidden;
+    background: repeating-linear-gradient(0deg, var(--rc-idle) 0 3px, transparent 3px 6px);
+}
+.rc-wire.is-in {
+    flex: none;
+    height: var(--rc-gap);
+}
+/* No wire above Coolify and below the server; the piece keeps its room, so that all rows have the same height. */
+.rc-wire.is-none {
+    visibility: hidden;
+}
+.rc-wire[data-on] {
+    background: color-mix(in srgb, var(--rc-ok) 72%, transparent);
+}
+/* One glint that runs from Coolify down to the server: each wire starts a moment after the wire above it. */
+.cx-page[data-result="ok"] .rc-wire[data-on]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent, light-dark(#fff, #d1fae5), transparent);
+    transform: translateY(-100%);
+    animation: rc-glint 4.2s linear infinite;
+    animation-delay: calc(var(--n) * 0.06s);
+}
+/* A gate: the icon of its check in a ring. The icon keeps the text colour, the ring says the state: dashed until
+   the probe gets there, green when the check passed, amber when it passed slowly, grey when it did not apply, red
+   when it failed. */
+.rc-gate {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--rc-mark);
+    height: var(--rc-mark);
+    border: 1.5px dashed var(--rc-idle);
+    border-radius: 99px;
+    color: var(--coollabs-subtle);
+    transition: border-color 200ms ease, background-color 200ms ease, color 200ms ease;
+}
+.rc-gate svg {
+    width: 14px;
+    height: 14px;
+}
+.rc-gate[data-state="ok"] {
+    border: 1.5px solid var(--rc-ok);
+    background: light-dark(#fff, #222225);
+    color: var(--card-fg);
+}
+.rc-gate[data-state="warn"] {
+    border: 1.5px solid var(--rc-warn);
+    background: light-dark(#fff, #222225);
+    color: var(--card-fg);
+}
+.rc-gate[data-state="skip"] {
+    border: 1.5px solid var(--rc-idle);
+    background: light-dark(#fff, #222225);
+    color: var(--card-fg-dim);
+}
+.rc-gate[data-state="fail"] {
+    border: 1.5px solid var(--rc-fail);
+    background: color-mix(in srgb, var(--rc-fail) 14%, transparent);
+    color: var(--rc-fail-text);
+}
+.rc-gate[data-state="run"] {
+    border-color: transparent;
+    color: var(--rc-run);
+}
+.rc-gate[data-state="run"]::before {
+    content: "";
+    position: absolute;
+    inset: -1.5px;
+    border: 2px solid color-mix(in srgb, var(--rc-run) 25%, transparent);
+    border-top-color: var(--rc-run);
+    border-radius: 99px;
+    animation: rc-spin 0.7s linear infinite;
+}
+/* The cause and fix of a failed check, under its line. */
+.rc-main .cx-diag {
+    margin: 0.5rem 0 0.875rem;
+}
+@keyframes rc-glint {
+    0% {
+        transform: translateY(-100%);
+    }
+    7%,
+    100% {
+        transform: translateY(100%);
+    }
+}
+@keyframes rc-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .rc *,
+    .rc *::before,
+    .rc *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* Cause and fix of a failed step */
+.cx-diag {
+    min-width: 0;
+    margin-top: 0.625rem;
+    padding: 0.75rem 0.8125rem;
+    border: 1px solid rgb(239 68 68 / 0.28);
+    border-radius: 10px;
+    background: rgb(239 68 68 / 0.05);
+    font-size: 12px;
+    white-space: normal;
+}
+.cx-diag-title {
+    color: light-dark(#b91c1c, #fca5a5);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+.cx-diag p {
+    margin: 0.25rem 0 0;
+    color: var(--card-fg-dim);
+    line-height: 1.5;
+}
+.cx-cmd {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.5rem;
+    padding: 0.3125rem 0.3125rem 0.3125rem 0.625rem;
+    border: 1px solid var(--cx-line);
+    border-radius: 7px;
+    background: light-dark(rgb(255 255 255 / 0.7), rgb(0 0 0 / 0.3));
+}
+.cx-cmd code {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--card-fg);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cx-cmd button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-left: auto;
+    border-radius: 6px;
+    color: var(--card-fg-dim);
+}
+.cx-cmd button:hover {
+    background: var(--cx-line);
+    color: var(--card-fg);
+}
+.cx-diag-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.875rem;
+    margin-top: 0.5rem;
+}
+.cx-diag-actions a,
+.cx-diag-actions button {
+    color: var(--cx-accent);
+    font-weight: 550;
+}
+/* The error text of the real check, as ssh gave it. */
+.cx-diag p.cx-diag-message {
+    overflow-wrap: anywhere;
+    color: var(--coollabs-subtle);
+    font-size: 11.5px;
+}
+.cx-preview-note {
+    margin: 1.125rem 0 0;
+    color: var(--coollabs-subtle);
+    font-size: 11px;
+}
+@keyframes cx-blink {
+    50% {
+        opacity: 0.35;
+    }
+}
+@keyframes cx-flash {
+    0%,
+    30% {
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent, #6b16ed) 30%, transparent);
+    }
+    100% {
+        box-shadow: 0 0 0 4px transparent;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cx-page[data-running] .cx-sum-dot {
+        animation: none;
+    }
+}
+
+/* Split-flap: a small board, dark in light mode and like the chosen-type card in dark mode; the next
+   type slides in from the side you pressed. Soon types show with a badge and cannot be chosen. */
+.cxf2 { display: flex; flex: none; align-items: center; gap: .25rem; }
+.cxf2-arrow { display: grid; place-items: center; width: 1.5rem; height: 3.375rem; border-radius: 8px; color: var(--coollabs-subtle); }
+.cxf2-arrow:hover { color: var(--card-fg); background: light-dark(rgb(0 0 0 / .04), rgb(255 255 255 / .05)); }
+.cxf2-arrow svg { width: 13px; height: 13px; }
+.cxf2-board { position: relative; display: flex; align-items: center; gap: .875rem; width: max-content; min-width: 14rem; height: 3.375rem; padding: 0 .875rem 0 .5rem; overflow: hidden;
+    border: 1px solid light-dark(transparent, var(--cx-line)); border-radius: 12px; background: light-dark(#18181b, rgb(255 255 255 / 0.02)); color: light-dark(#fafafa, var(--card-fg)); text-align: left;
+    box-shadow: light-dark(0 4px 12px -4px rgb(0 0 0 / .4), none); transition: box-shadow 160ms ease; }
+.cxf2-board:not(:disabled):hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent, #6b16ed) 55%, transparent); }
+.cxf2-board[data-soon] { cursor: not-allowed; }
+.cxf2-board[data-soon] .cxf2-icon { opacity: .55; }
+.cxf2-slide { display: flex; align-items: center; gap: .625rem; }
+.cxf2-slide[data-anim="out-next"] { animation: cxf2-out-next 130ms ease-in forwards; }
+.cxf2-slide[data-anim="out-prev"] { animation: cxf2-out-prev 130ms ease-in forwards; }
+.cxf2-slide[data-anim="in-next"] { animation: cxf2-in-next 230ms cubic-bezier(.2, .9, .3, 1); }
+.cxf2-slide[data-anim="in-prev"] { animation: cxf2-in-prev 230ms cubic-bezier(.2, .9, .3, 1); }
+@keyframes cxf2-out-next { to { opacity: 0; transform: translateX(-14px); filter: blur(2px); } }
+@keyframes cxf2-out-prev { to { opacity: 0; transform: translateX(14px); filter: blur(2px); } }
+@keyframes cxf2-in-next { from { opacity: 0; transform: translateX(18px); filter: blur(2px); } }
+@keyframes cxf2-in-prev { from { opacity: 0; transform: translateX(-18px); filter: blur(2px); } }
+.cxf2-icon { width: 2rem; height: 2rem; border-radius: 8px; border-color: light-dark(rgb(255 255 255 / .1), var(--cx-line)); background: #232326; color: #fafafa; }
+.cxf2-board[data-type="direct"] .cxm > svg { color: var(--color-brand-light, #a78bfa); }
+.cxf2-text { display: grid; line-height: 1.25; white-space: nowrap; }
+.cxf2-small { color: light-dark(#a1a1aa, var(--coollabs-subtle)); font-size: 11.5px; }
+.cxf2-text b { display: flex; align-items: center; gap: .4375rem; font-size: 13px; font-weight: 600; }
+.cxf2-soon { padding: 1px 6px; border-radius: 5px; background: rgb(255 255 255 / .1); color: light-dark(#d4d4d8, var(--card-fg-dim)); font-size: 10.5px; font-weight: 500; }
+.cxf2-count { margin-left: auto; padding-left: .5rem; color: light-dark(#71717a, var(--coollabs-subtle)); font-size: 11px; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+    .cxf2-slide[data-anim] { animation: none; }
+}
+
+/* ---- Security: the host key as a circuit. Top lane: the server, its key, Coolify; green while the server sends
+   the key that Coolify saved. Second lane (dashed): another key leaves the server, meets the rule (the dropdown is
+   the gate) and reaches Coolify, or stops at the gate. A changed key splits the key into two rows.
+   (resources/views/livewire/server/security/host-key.blade.php) */
+.hk-wrap {
+    container-type: inline-size;
+}
+.hk {
+    --hk-ok: var(--cx-ok, #10b981);
+    --hk-bad: var(--cx-fail, #ef4444);
+    --hk-warn: #f59e0b;
+    --hk-line: var(--cx-line, light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07)));
+    --hk-idle: light-dark(rgb(0 0 0 / 0.26), rgb(255 255 255 / 0.26));
+    /* The colour of the second lane, and the space between the lanes. */
+    --hk-lane: var(--hk-idle);
+    --hk-gap: 0.75rem;
+    display: grid;
+    grid-template-columns: auto minmax(1rem, 1fr) auto minmax(1rem, 1fr) auto;
+    align-items: end;
+    min-width: 0;
+}
+.hk[data-state="changed"] {
+    --hk-lane: var(--hk-warn);
+}
+.hk[data-state="changed"][data-mode="enforce"] {
+    --hk-lane: var(--hk-bad);
+}
+
+/* The top lane, placed by hand: the riser shares a cell with the Coolify tile. */
+.hk > :is(.hk-tile, .hk-wire, .hk-key) {
+    grid-row: 1;
+}
+.hk-tile[data-side="sent"] {
+    grid-column: 1;
+}
+.hk-wire[data-side="sent"] {
+    grid-column: 2;
+}
+.hk-key {
+    grid-column: 3;
+}
+.hk-wire[data-side="saved"] {
+    grid-column: 4;
+}
+.hk-tile[data-side="saved"] {
+    grid-column: 5;
+}
+
+/* The ends: an app-icon tile each. */
+.hk-tile {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 22%;
+}
+.hk-tile img {
+    width: 18px;
+    height: 18px;
+}
+/* An uploaded server icon is the tile: no box around it, as in the top bar and on the General page. */
+.hk-tile:has(> img.is-photo) {
+    overflow: hidden;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+.hk-tile img.is-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* The wires of the top lane. Same key: green, with a glint that runs from the server to Coolify. */
+.hk-wire {
+    position: relative;
+    height: 2px;
+    margin-bottom: 1.0625rem;
+    overflow: hidden;
+    background: var(--hk-idle);
+}
+.hk[data-state="match"] .hk-wire {
+    background: color-mix(in srgb, var(--hk-ok) 72%, transparent);
+}
+.hk[data-state="match"] .hk-wire::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 50%;
+    background: linear-gradient(90deg, transparent, light-dark(#fff, #d1fae5), transparent);
+    transform: translateX(-100%);
+    animation: hk-glint 4.2s linear infinite;
+}
+.hk[data-state="match"] .hk-wire[data-side="saved"]::after {
+    animation-name: hk-glint-2;
+}
+.hk[data-state="off"] .hk-wire,
+.hk[data-state="empty"] .hk-wire {
+    background: repeating-linear-gradient(90deg, var(--hk-idle) 0 5px, transparent 5px 9px);
+}
+.hk[data-state="changed"] .hk-wire[data-side="sent"] {
+    background: repeating-linear-gradient(90deg, var(--hk-bad) 0 5px, transparent 5px 9px);
+}
+
+/* The key: a pill on the wire. One line when it fits; a long fingerprint wraps and the pill becomes a rounded box. */
+.hk-key {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: 2.25rem;
+    padding: 0.1875rem 0.3125rem 0.1875rem 0.4375rem;
+    border: 1px solid var(--hk-line);
+    border-radius: 1.125rem;
+    background: light-dark(rgb(0 0 0 / 0.015), rgb(255 255 255 / 0.02));
+}
+.hk[data-state="match"] .hk-key {
+    border-color: color-mix(in srgb, var(--hk-ok) 40%, var(--hk-line));
+}
+.hk-ring {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 99px;
+    background: var(--hk-ok);
+    color: #04120c;
+}
+.hk-ring svg {
+    width: 12px;
+    height: 12px;
+}
+.hk[data-state="match"] .hk-ring {
+    animation: hk-seal 4.2s ease-out infinite;
+}
+.hk[data-state="off"] .hk-ring {
+    background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12));
+    color: var(--card-fg-dim);
+}
+.hk-key.is-empty {
+    padding-right: 0.875rem;
+    border-style: dashed;
+}
+.hk-key.is-empty .hk-ring {
+    border: 1.5px dashed var(--hk-idle);
+    background: none;
+}
+.hk-fp {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--card-fg);
+    font-size: 12.5px;
+    line-height: 1.3;
+    user-select: all;
+}
+.hk-fp i {
+    color: var(--coollabs-subtle);
+    font-style: normal;
+}
+.hk[data-state="off"] .hk-fp,
+.hk-key.is-empty .hk-fp {
+    color: var(--card-fg-dim);
+    user-select: auto;
+}
+.hk-type {
+    flex: none;
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07));
+    color: var(--card-fg-dim);
+    font-size: 10.5px;
+    font-weight: 600;
+}
+/* The icons on the pill are round on hover, as the end of the pill around them. */
+.hk-key .ui-clipboard {
+    flex: none;
+    border-radius: 99px;
+}
+/* Reset, on the key it resets: an icon like copy, red on hover. */
+.hk-reset {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-left: -0.375rem;
+    border-radius: 99px;
+    color: var(--card-fg-dim);
+}
+/* The same space right of the circle as above and below it: it sits in the round end of the pill. */
+.hk-key:not(.is-pair):has(> .hk-reset) {
+    padding-right: 0.1875rem;
+}
+.hk-reset:hover,
+.hk-reset:focus-visible {
+    background: color-mix(in srgb, var(--hk-bad) 12%, transparent);
+    color: light-dark(#b91c1c, #fca5a5);
+}
+.hk-reset:hover svg {
+    transform: rotate(-90deg);
+}
+/* Changed key: each row ends with its action in a slot of the same width (reset above, Trust below), so the
+   copy icons stay under each other. */
+.hk-key-row .hk-fp {
+    flex: 1;
+}
+.hk-key.is-pair .hk-reset {
+    width: 3rem;
+    height: 1.375rem;
+    margin-left: 0;
+}
+.hk-key.is-pair:has([data-side="saved"] .hk-reset) [data-side="new"]:not(:has(.hk-trust)) .ui-clipboard {
+    margin-right: 3.5rem;
+}
+.hk-trust {
+    flex: none;
+    width: 3rem;
+    height: 1.375rem;
+    border-radius: 99px;
+    background: var(--color-coollabs, #6b16ed);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(0 0 0 / 0.25);
+    transition: filter 120ms ease, transform 120ms ease;
+}
+.hk-trust:hover {
+    filter: brightness(1.12);
+}
+.hk-trust:active {
+    transform: scale(0.96);
+}
+.hk-reset svg {
+    transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Another key answered: two rows, the saved key and the new key. The wires meet the new key. */
+.hk-key.is-pair {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.5rem;
+    padding: 0.1875rem 0.3125rem 0.1875rem 0.4375rem;
+    border-color: color-mix(in srgb, var(--hk-bad) 45%, var(--hk-line));
+    border-radius: 14px;
+}
+.hk-key.is-pair .hk-ring {
+    grid-row: 1 / span 2;
+    background: var(--hk-bad);
+    color: #fff;
+    animation: hk-alarm 1.8s ease-out infinite;
+}
+.hk-key-row {
+    display: flex;
+    grid-column: 2;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: 1.75rem;
+}
+.hk-key-row + .hk-key-row {
+    border-top: 1px dashed var(--hk-line);
+}
+.hk-tag {
+    flex: none;
+    width: 2.375rem;
+    color: var(--coollabs-subtle);
+    font-size: 11px;
+    font-weight: 500;
+}
+.hk-key-row[data-side="saved"] .hk-fp {
+    color: var(--card-fg-dim);
+}
+.hk-key-row[data-side="new"] :is(.hk-tag, .hk-fp) {
+    color: light-dark(#b91c1c, #fca5a5);
+}
+.hk-key-row[data-side="new"] .hk-fp i {
+    color: inherit;
+    opacity: 0.6;
+}
+
+/* The server stands at the new key (the bottom row), Coolify at the saved key (the top row). */
+.hk[data-state="changed"] .hk-tile[data-side="saved"] {
+    align-self: start;
+}
+.hk[data-state="changed"] .hk-wire[data-side="saved"] {
+    align-self: start;
+    margin: 1.0625rem 0 0;
+}
+/* Drawn as a mask, like the corner below it, so the two lines meet with the same edge. The arrowhead at its
+   top touches the Coolify tile. */
+.hk-riser {
+    grid-row: 1;
+    grid-column: 5;
+    align-self: stretch;
+    justify-self: center;
+    width: 9px;
+    margin-top: calc(2.25rem - 1px);
+    background: var(--hk-lane);
+    -webkit-mask: linear-gradient(#000, #000) center / 1.5px 100% no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M4 0 8 5H0z'/%3E%3C/svg%3E") 0.5px 0 / 8px 5px no-repeat;
+    mask: linear-gradient(#000, #000) center / 1.5px 100% no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M4 0 8 5H0z'/%3E%3C/svg%3E") 0.5px 0 / 8px 5px no-repeat;
+    animation: hk-appear 0.5s ease-out;
+}
+.hk[data-mode="enforce"] .hk-riser {
+    display: none;
+}
+
+/* The second lane: from below the server tile, through the gate, up into the Coolify tile. */
+.hk-lane {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-row: 2;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 0.5rem;
+    margin: var(--hk-gap) calc(1.125rem - 0.75px) 0;
+    padding: 0 1.25rem;
+}
+/* The corners: down from the server, up into Coolify. Drawn as a mask, not as a dashed border (a border draws
+   uneven dashes on a curve): the bend is one unbroken arc, the straight part above it has the 4px dashes of
+   .hk-dash and ends with a gap at the arc. */
+.hk-lane::before,
+.hk-lane::after {
+    content: "";
+    position: absolute;
+    bottom: calc(50% - 0.75px);
+    width: 11px;
+    height: calc(50% + var(--hk-gap) + 0.75px);
+    background: var(--hk-lane);
+    --hk-corner-line: repeating-linear-gradient(0deg, transparent 0 4px, #000 4px 8px);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E%3Cpath d='M.75 0A10.25 10.25 0 0 0 11 10.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") left bottom / 11px 11px no-repeat, var(--hk-corner-line) left top / 1.5px calc(100% - 11px) no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E%3Cpath d='M.75 0A10.25 10.25 0 0 0 11 10.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") left bottom / 11px 11px no-repeat, var(--hk-corner-line) left top / 1.5px calc(100% - 11px) no-repeat;
+}
+.hk-lane::before {
+    left: 0;
+}
+/* The right corner (mirrored) ends in an arrowhead that touches the Coolify tile. Its box is 4px wider, for the
+   half of the arrowhead outside the line. */
+.hk-lane::after {
+    right: -4px;
+    width: 15px;
+    height: calc(50% + var(--hk-gap) + 1.75px);
+    transform: scaleX(-1);
+    --hk-corner-tip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M4 0 8 5H0z'/%3E%3C/svg%3E");
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E%3Cpath d='M.75 0A10.25 10.25 0 0 0 11 10.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") 4px 100% / 11px 11px no-repeat, var(--hk-corner-line) 4px 0 / 1.5px calc(100% - 11px) no-repeat, var(--hk-corner-tip) 0.75px 0 / 8px 5px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E%3Cpath d='M.75 0A10.25 10.25 0 0 0 11 10.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") 4px 100% / 11px 11px no-repeat, var(--hk-corner-line) 4px 0 / 1.5px calc(100% - 11px) no-repeat, var(--hk-corner-tip) 0.75px 0 / 8px 5px no-repeat;
+}
+.hk[data-state="changed"] .hk-lane::before,
+.hk[data-state="changed"] .hk-lane::after {
+    --hk-corner-line: linear-gradient(#000, #000);
+}
+/* Changed key: the riser goes on to the Coolify tile and has the arrowhead. */
+.hk[data-state="changed"] .hk-lane::after {
+    --hk-corner-tip: none;
+}
+/* "Refuse": the lane stops at the gate and does not reach Coolify. */
+.hk[data-mode="enforce"] .hk-lane::after {
+    display: none;
+}
+.hk-lane-in,
+.hk-lane-out,
+.hk-pass,
+.hk-block {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+/* The end of the lane: it passes into Coolify, or ("Refuse") it stops at the gate. */
+.hk-pass {
+    flex: 1;
+    animation: hk-extend 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.hk-block,
+.hk[data-mode="enforce"] .hk-pass {
+    display: none;
+}
+.hk[data-mode="enforce"] .hk-block {
+    display: flex;
+}
+.hk-lane::after {
+    animation: hk-appear 0.5s ease-out;
+}
+.hk-block .hk-stop {
+    animation: hk-stop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.hk-lane-text {
+    overflow: hidden;
+    color: var(--coollabs-subtle);
+    font-size: 11.5px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hk[data-state="changed"] .hk-lane-text {
+    color: var(--card-fg);
+    font-weight: 500;
+}
+.hk-dash {
+    position: relative;
+    flex: 1;
+    min-width: 0.875rem;
+    height: 1.5px;
+    background: repeating-linear-gradient(90deg, var(--hk-lane) 0 4px, transparent 4px 8px);
+}
+/* The other key is at the gate now: the dashes march to it. */
+.hk[data-state="changed"] .hk-dash {
+    animation: hk-march 0.6s linear infinite;
+}
+/* The last part of the lane runs to the bend; its dashes count from there (a gap first, as above the bend). */
+.hk-dash.is-tail {
+    margin-right: calc(11px - 1.25rem);
+    background: repeating-linear-gradient(270deg, transparent 0 4px, var(--hk-lane) 4px 8px);
+}
+.hk-dash.has-arrow {
+    margin-right: 5px;
+}
+.hk-dash.has-arrow::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    border: 4px solid transparent;
+    border-right: 0;
+    border-left: 5px solid var(--hk-lane);
+    transform: translateY(-50%);
+}
+.hk-stop {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 99px;
+    background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.1));
+    color: var(--card-fg-dim);
+}
+.hk-stop svg {
+    width: 10px;
+    height: 10px;
+}
+.hk[data-state="changed"] .hk-stop {
+    background: var(--hk-bad);
+    color: #fff;
+}
+.hk-select {
+    width: 12.5rem;
+    max-width: 100%;
+}
+/* The label is for screen readers; the lane says it. */
+.hk-select .ui-field-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.hk-note {
+    grid-column: 1 / -1;
+    margin-top: 0.5rem;
+    color: var(--coollabs-subtle);
+    font-size: 11.5px;
+    text-align: center;
+}
+/* One glint: along the first wire, then along the second; the ring answers between them. */
+@keyframes hk-glint {
+    0% {
+        transform: translateX(-100%);
+    }
+    22%,
+    100% {
+        transform: translateX(200%);
+    }
+}
+@keyframes hk-glint-2 {
+    0%,
+    30% {
+        transform: translateX(-100%);
+    }
+    52%,
+    100% {
+        transform: translateX(200%);
+    }
+}
+@keyframes hk-seal {
+    0%,
+    20% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--hk-ok) 50%, transparent);
+    }
+    42%,
+    100% {
+        box-shadow: 0 0 0 6px transparent;
+    }
+}
+@keyframes hk-alarm {
+    0% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--hk-bad) 50%, transparent);
+    }
+    70%,
+    100% {
+        box-shadow: 0 0 0 6px transparent;
+    }
+}
+@keyframes hk-extend {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+    to {
+        clip-path: inset(0 -1rem 0 0);
+    }
+}
+@keyframes hk-appear {
+    0%,
+    55% {
+        opacity: 0;
+    }
+}
+@keyframes hk-stop {
+    from {
+        opacity: 0;
+        transform: scale(0.4);
+    }
+}
+@keyframes hk-march {
+    to {
+        background-position-x: 8px;
+    }
+}
+/* Narrow: the key type goes first (the fingerprint keeps one line), then the lane texts, then the ends. */
+@container (max-width: 43rem) {
+    .hk-type,
+    .hk-key.is-pair .hk-fp i {
+        display: none;
+    }
+}
+@container (max-width: 34rem) {
+    .hk-lane-text {
+        display: none;
+    }
+}
+@container (max-width: 26rem) {
+    .hk {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .hk-tile,
+    .hk-wire,
+    .hk-riser,
+    .hk-lane::before,
+    .hk-lane::after,
+    .hk-lane-in,
+    .hk-lane-out {
+        display: none;
+    }
+    .hk-key,
+    .hk-lane {
+        grid-column: 1;
+    }
+    .hk-lane {
+        grid-row: 2;
+    }
+    .hk-lane {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        margin-inline: 0;
+        padding: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hk-wire::after {
+        display: none;
+    }
+    .hk-reset svg {
+        transition: none;
+    }
+    .hk-ring,
+    .hk-dash,
+    .hk-pass,
+    .hk-stop,
+    .hk-lane::after {
+        animation: none !important;
+    }
+}
+
+/* ---- Cloudflare setup (preview, partials/connection-cloudflare-setup.blade.php): the way and its fields on the
+   left, "Who does what" on the right: a table of the parts of a setup with a checkbox for who does it. */
+.cfs {
+    --cfs-on: var(--cx-accent);
+    --cfs-on-text: light-dark(var(--color-coollabs, #6b16ed), #c4b5fd);
+    --cfs-line: var(--cx-line);
+    --cfs-tile: light-dark(#fff, #222225);
+    min-width: 0;
+}
+.cfs img,
+.cfs svg {
+    flex: none;
+}
+/* The section body is the container of the narrow layout below. */
+#server-connection-cloudflare > .application-settings-section-body {
+    container-type: inline-size;
+}
+.cfx-setup {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+    gap: 1.5rem;
+}
+.cfx-setup-main {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    container: cfx-main / inline-size;
+}
+/* "Set up with" on its own row (half width), then the SSH hostname and the token of the way; a new tunnel token
+   gets the full width under them. */
+.cfx-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+.cfx-fields > .cfx-host {
+    grid-column: 1;
+}
+.cfx-new-token {
+    grid-column: 1 / -1;
+}
+/* Too narrow for two fields: the token goes under the hostname. */
+@container cfx-main (max-width: 26rem) {
+    .cfx-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+/* The dashed line between the fields and "Who does what", over the full height, in the middle of the gap, as
+   between two sections. */
+.cfx-setup {
+    position: relative;
+}
+.cfx-setup::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: calc(22rem + 0.75rem);
+    bottom: 0;
+    border-left: 1px dashed var(--section-divider, light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.09)));
+}
+/* Who does what: a check mark, without a box, in the column of who does a part; it pops out of one column and
+   into the other when the way changes. */
+.cfx-who .ui-table-cell {
+    vertical-align: middle;
+}
+.cfx-who-action {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+.cfx-who-action svg {
+    width: 14px;
+    height: 14px;
+    color: var(--coollabs-subtle);
+}
+.cfx-who-mark {
+    display: inline-flex;
+    color: var(--card-fg);
+    pointer-events: none;
+    vertical-align: middle;
+}
+.cfx-who-mark[data-side="coolify"] {
+    color: var(--cfs-on-text);
+}
+.cfx-who-in {
+    transition: opacity 220ms ease, transform 320ms cubic-bezier(0.3, 1.5, 0.5, 1);
+    transition-delay: calc(var(--i) * 45ms + 120ms);
+}
+.cfx-who-off {
+    transition: opacity 120ms ease, transform 120ms ease;
+}
+.cfx-who-out {
+    opacity: 0;
+    transform: scale(0.4);
+}
+/* Narrow: "Who does what" goes under the fields. */
+@container (max-width: 44rem) {
+    .cfx-setup {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .cfx-setup::before {
+        display: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cfs *,
+    .cfs *::before,
+    .cfs *::after {
+        transition: none !important;
+    }
+}
+
+/* ---- Security > Login Guard: the SSH login as the same circuit (.hk.hk-login). Top lane: someone who logs in, the
+   SSH key, the server. Second lane: a password meets the "Password login" gate (a state, not a control: Coolify
+   only reads it) and reaches the server (amber; red when root can use it) or stops at the gate.
+   (resources/views/livewire/server/security/login-guard.blade.php) */
+.hk-login[data-password="on"] {
+    --hk-lane: var(--hk-warn);
+}
+.hk-login[data-password="root"] {
+    --hk-lane: var(--hk-bad);
+}
+.hk-login:not([data-password="off"]) .hk-lane-text {
+    color: var(--card-fg);
+    font-weight: 500;
+}
+/* Passwords reach the server: the dashes march to it. */
+.hk-login:not([data-password="off"]) .hk-dash {
+    animation: hk-march 0.6s linear infinite;
+}
+.hk-login-name {
+    padding: 0 0.125rem;
+    color: var(--card-fg);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.hk-login .hk-key {
+    padding-right: 0.4375rem;
+}
+.hk-gate {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    height: 1.75rem;
+    padding: 0 0.75rem 0 0.625rem;
+    border: 1px solid var(--hk-line);
+    border-radius: 99px;
+    background: light-dark(rgb(0 0 0 / 0.015), rgb(255 255 255 / 0.02));
+    color: var(--card-fg-dim);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.hk-gate b {
+    color: var(--card-fg);
+    font-weight: 600;
+}
+.hk-gate-dot {
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 99px;
+    background: var(--hk-ok);
+}
+.hk-login:not([data-password="off"]) .hk-gate {
+    border-color: color-mix(in srgb, var(--hk-lane) 45%, var(--hk-line));
+}
+.hk-login:not([data-password="off"]) .hk-gate-dot {
+    background: var(--hk-lane);
+}
+@media (prefers-reduced-motion: reduce) {
+    .hk-login .hk-dash {
+        animation: none;
+    }
+}
+
+/* ---- Security > Login Guard: fail2ban rules (.f2b). Presets: four cards in a row, built as the card of the Login
+   Guard type above them (an icon tile, the name, one line): an atom for Relaxed, a share circle for Balanced, a fire
+   for Strict, a pen for Custom. The card whose values the rule has now is marked the way the app marks a
+   choice: the accent as a thin edge, an accent check at its corner and the accent on its icon. The faces stay neutral (no
+   accent wash). A preset shows no fields. Custom opens one panel under the cards with the six values of the rule as
+   normal fields in one row; a pointer on its top edge points at the Custom card.
+   (resources/views/livewire/server/security/login-guard.blade.php) */
+.f2b {
+    --f2b-line: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07));
+    --cx-line: var(--f2b-line);
+    --f2b-accent: light-dark(var(--color-coollabs, #6b16ed), var(--color-brand-light, #a78bfa));
+    --f2b-soft: light-dark(rgb(0 0 0 / 0.015), rgb(255 255 255 / 0.02));
+    --f2b-panel-line: light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.11));
+    --f2b-gap: 0.625rem;
+    display: grid;
+    gap: 0.4375rem;
+}
+.f2b-presets {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--f2b-gap);
+}
+.f2b-preset {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.5rem 0.875rem 0.5rem 0.5rem;
+    border: 1px solid var(--f2b-line);
+    border-radius: 12px;
+    background: var(--f2b-soft);
+    text-align: left;
+    transition: border-color 0.14s ease, background 0.14s ease;
+}
+.f2b-preset:not(:disabled):hover {
+    border-color: var(--f2b-panel-line);
+    background: light-dark(rgb(0 0 0 / 0.03), rgb(255 255 255 / 0.035));
+}
+.f2b-preset[aria-pressed="true"] {
+    border-color: var(--f2b-accent);
+}
+.f2b-tile {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 22%;
+    color: var(--card-fg-dim);
+    transition: color 0.14s ease;
+}
+.f2b-tile > svg {
+    width: 18px !important;
+    height: 18px !important;
+}
+.f2b-preset[aria-pressed="true"] .f2b-tile {
+    color: var(--f2b-accent);
+}
+.f2b-text {
+    display: grid;
+    gap: 0.0625rem;
+    min-width: 0;
+}
+.f2b-text b {
+    color: var(--card-fg);
+    font-size: 13px;
+    font-weight: 600;
+}
+.f2b-text span {
+    color: var(--card-fg-dim);
+    font-size: 11.5px;
+    line-height: 1.35;
+}
+/* The icon of the marked card comes in once. */
+.f2b-preset[aria-pressed="true"] .f2b-tile > svg {
+    animation: f2b-icon 0.3s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+@keyframes f2b-icon {
+    from {
+        opacity: 0.4;
+        transform: scale(0.7);
+    }
+}
+/* The mark of the chosen card: an accent circle with a check, on its top right corner. */
+.f2b-check {
+    position: absolute;
+    top: -0.375rem;
+    right: -0.375rem;
+    display: grid;
+    place-items: center;
+    width: 1.0625rem;
+    height: 1.0625rem;
+    border: 2px solid var(--island-bg, Canvas);
+    border-radius: 99px;
+    background: var(--f2b-accent);
+    color: light-dark(#fff, #14121f);
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.f2b-check svg {
+    width: 9px;
+    height: 9px;
+}
+.f2b-preset[aria-pressed="true"] .f2b-check {
+    opacity: 1;
+    transform: none;
+}
+/* The values: six fields in one row, in a quiet panel. The space above it is for the pointer: its wrapper
+   collapses, and a collapse clips what is outside the box. */
+.f2b-values {
+    position: relative;
+    margin-top: 5px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid var(--f2b-panel-line);
+    border-radius: 12px;
+    background: var(--f2b-soft);
+}
+/* The pointer: a small square turned 45°, half above the edge, under the middle of the Custom card
+   (the 4th of 4: three card widths and gaps, plus half a card). */
+.f2b-values::before {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: calc((100% + var(--f2b-gap)) / 4 * 3 + (100% - 3 * var(--f2b-gap)) / 8 - 4px);
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--f2b-panel-line);
+    border-right: 0;
+    border-bottom: 0;
+    /* The face of the panel on the surface of the section, so the pointer hides the edge behind it. */
+    background: linear-gradient(var(--f2b-soft), var(--f2b-soft)), var(--island-bg, Canvas);
+    transform: rotate(45deg);
+}
+/* The never-ban list in one column of the fields row: the text field stays on the line of the first chip. */
+.f2b-never .chip-input input {
+    flex-basis: 4rem;
+    min-width: 4rem;
+}
+@media (max-width: 1100px) {
+    .f2b-presets {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .f2b-values {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .f2b-values::before {
+        display: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .f2b-check {
+        transition: none;
+    }
+    .f2b-preset[aria-pressed="true"] .f2b-tile > svg {
+        animation: none;
+    }
+}
+
+/* ---- Security > Automation: the two update policies as circuits, built like the host key (.hk): a labelled node
+   where it starts, the server tile at the end, wires, and nodes on the wires that hold their own controls. A path that runs is solid in the accent with a
+   light that moves to the server; a path that does not run is dashed. Security responses fork after Install into
+   three branches (kernel fix, other fixes, Docker fix) that join again at the server: a grid of three rows of 3rem.
+   Below 56rem the nodes stack. (resources/views/livewire/server/security/automation.blade.php) */
+.uc-wrap {
+    container-type: inline-size;
+}
+.uc {
+    --uc-accent: light-dark(var(--color-coollabs, #6b16ed), var(--color-brand-light, #a78bfa));
+    --uc-line: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07));
+    --uc-idle: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.22));
+    --uc-on: color-mix(in srgb, var(--uc-accent) 70%, transparent);
+    --cx-line: var(--uc-line);
+    /* Shared positions of both circuits: the start node and the wire after it have a fixed width, so the second
+       node starts at the same place; the end (wire, join, server) has a fixed width, so the third column ends at the
+       same place. */
+    --uc-start: 13.75rem;
+    --uc-lead: clamp(2rem, 4cqi, 4.5rem);
+    --uc-tail: 3rem;
+    --uc-join: 0.875rem;
+    display: grid;
+    grid-template-columns: var(--uc-start) var(--uc-lead) auto minmax(1rem, 1fr) auto calc(var(--uc-tail) + var(--uc-join) + 0.5rem) auto;
+    align-items: center;
+    min-width: 0;
+    /* On a wide screen the circuit stops growing: the nodes stay close and the server does not sit at the edge. */
+    max-width: 66rem;
+}
+.uc > .is-source {
+    justify-self: stretch;
+}
+
+/* Tiles. */
+.uc-tile {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 22%;
+}
+.uc-tile:has(> img.is-photo) {
+    overflow: hidden;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+.uc-tile img.is-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Wires: horizontal; on = accent with a moving light, off = dashed. */
+.uc-wire,
+.uc-stub {
+    position: relative;
+    height: 2px;
+    overflow: hidden;
+    background: repeating-linear-gradient(90deg, var(--uc-idle) 0 5px, transparent 5px 9px);
+}
+.uc-wire[data-on],
+.uc-stub[data-on] {
+    background: var(--uc-on);
+}
+.uc-wire[data-on]::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, light-dark(#fff, #ede9fe), transparent);
+    transform: translateX(-100%);
+    animation: uc-flow 3.2s linear infinite;
+}
+@keyframes uc-flow {
+    0% { transform: translateX(-100%); }
+    55%, 100% { transform: translateX(240%); }
+}
+
+/* A node: a ring with the icon, the name and one line, and its controls. */
+.uc-node {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.375rem 0.25rem 0.3125rem;
+    border: 1px dashed var(--uc-idle);
+    border-radius: 0.875rem;
+    background: light-dark(rgb(0 0 0 / 0.015), rgb(255 255 255 / 0.02));
+    transition: border-color 0.2s ease;
+}
+.uc-node[data-on] {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--uc-accent) 45%, var(--uc-line));
+}
+.uc-ring {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.875rem;
+    height: 1.875rem;
+    border-radius: 99px;
+    background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.06));
+    color: var(--ui-fg-3);
+    transition: background 0.2s ease, color 0.2s ease;
+}
+.uc-ring > svg {
+    width: 15px;
+    height: 15px;
+}
+.uc-node[data-on] .uc-ring {
+    background: color-mix(in srgb, var(--uc-accent) 16%, transparent);
+    color: var(--uc-accent);
+}
+.uc-label {
+    display: grid;
+    min-width: 0;
+    padding-right: 0.25rem;
+    line-height: 1.25;
+}
+.uc-label b {
+    color: var(--ui-fg);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.uc-label span {
+    color: var(--ui-fg-3);
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+.uc-node:not([data-on]) .uc-label b {
+    color: var(--ui-fg-2, var(--card-fg));
+}
+.uc-ctl {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    margin-left: auto;
+    padding-left: 0.25rem;
+}
+
+/* Security responses: the fork. Columns: source, wire, Install, wire, split, branch, wire, join, server. */
+.uc.uc-fork {
+    grid-template-columns: var(--uc-start) var(--uc-lead) auto minmax(1rem, 1fr) var(--uc-join) auto var(--uc-tail) var(--uc-join) auto;
+    grid-template-rows: repeat(3, 3rem);
+    row-gap: 0.375rem;
+}
+.uc-fork > :is(.uc-src, .uc-w1, .uc-install, .uc-w2, .uc-dst) {
+    grid-row: 2;
+}
+.uc-fork > .uc-split,
+.uc-fork > .uc-join {
+    position: relative;
+    grid-row: 1 / 4;
+    align-self: stretch;
+}
+.uc-fork > .uc-split { grid-column: 5; }
+.uc-fork > .uc-join { grid-column: 8; }
+.uc-fork > .uc-stub { grid-column: 5; }
+.uc-fork > .uc-branch { grid-column: 6; }
+.uc-fork > .uc-out { grid-column: 7; }
+.uc-fork > .uc-dst { grid-column: 9; }
+/* The vertical part of the split and of the join: from the middle of the first row to the middle of the last. */
+.uc-split::before,
+.uc-join::before {
+    content: "";
+    position: absolute;
+    top: 1.5rem;
+    bottom: 1.5rem;
+    width: 2px;
+    background: repeating-linear-gradient(180deg, var(--uc-idle) 0 5px, transparent 5px 9px);
+}
+.uc-split::before { left: 0; }
+.uc-join::before { right: 0; }
+.uc-split[data-on]::before,
+.uc-join[data-on]::before {
+    background: var(--uc-on);
+}
+/* The join continues to the server tile in the middle row. */
+.uc-join::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 1px);
+    right: -0.5rem;
+    width: 0.5rem;
+    height: 2px;
+    background: var(--uc-idle);
+}
+.uc-join[data-on]::after {
+    background: var(--uc-on);
+}
+.uc-fork > .uc-dst {
+    margin-left: 0.5rem;
+}
+.uc-branch .uc-label {
+    min-width: 9.5rem;
+}
+
+@container (max-width: 56rem) {
+    .uc,
+    .uc.uc-fork {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+    .uc > :is(.uc-wire, .uc-stub, .uc-split, .uc-join, .uc-tile) {
+        display: none;
+    }
+    .uc-branch {
+        margin-left: 1.5rem;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .uc-wire[data-on]::after {
+        display: none;
+    }
+}
+.uc-fork > .uc-branch {
+    justify-self: stretch;
+}
+/* The join sits on the left edge of its column, where the branch wires end. */
+.uc-join::before {
+    right: auto;
+    left: 0;
+}
+.uc-join::after {
+    left: 0;
+    width: auto;
+}
+/* The name and its line never shrink: the wires give way first. */
+.uc .uc-label {
+    flex: none;
+}
+
+/* ---- Security > Scanner: how a scan works, as a circuit like Automation (.uc): what is scanned, step 1 (list what is
+   inside), step 2 (match known vulnerabilities), the findings; the vulnerability database feeds step 2 from below. A
+   node that works pulses; a failed node is red. (resources/views/livewire/image-scan/server-image-scanning.blade.php) */
+.uc.uc-scan {
+    grid-template-columns: var(--uc-start) var(--uc-lead) auto minmax(1rem, 1fr) auto minmax(1rem, 1fr) auto;
+    grid-template-rows: auto auto;
+    row-gap: 1.25rem;
+    max-width: 66rem;
+}
+.uc-scan > :not(.uc-feed) {
+    grid-row: 1;
+}
+.uc-scan > .uc-feed {
+    position: relative;
+    grid-row: 2;
+    grid-column: 5;
+    justify-self: center;
+}
+/* The wire from the database up to step 2. */
+.uc-scan > .uc-feed::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    width: 2px;
+    height: 1.25rem;
+    background: repeating-linear-gradient(180deg, var(--uc-idle) 0 5px, transparent 5px 9px);
+}
+.uc-scan > .uc-feed[data-on]::before {
+    background: var(--uc-on);
+}
+.uc-scan a.uc-node:hover {
+    border-color: color-mix(in srgb, var(--uc-accent) 60%, var(--uc-line));
+}
+.uc-node[data-state="run"] {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--uc-accent) 45%, var(--uc-line));
+}
+.uc-node[data-state="run"] .uc-ring {
+    color: var(--uc-accent);
+}
+.uc-node[data-state="error"] {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--cx-fail, #ef4444) 55%, var(--uc-line));
+}
+.uc-node[data-state="error"] .uc-ring {
+    background: color-mix(in srgb, var(--cx-fail, #ef4444) 16%, transparent);
+    color: var(--cx-fail, #ef4444);
+}
+.uc-ctl-label {
+    color: var(--ui-fg-3);
+    font-size: 11.5px;
+}
+.uc-resources {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+    color: var(--ui-fg-2, var(--card-fg));
+    font-size: 13px;
+}
+@container (max-width: 56rem) {
+    .uc.uc-scan {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+    .uc-scan > .uc-feed::before {
+        display: none;
+    }
+}
+/* The card of a circuit: the same as the card of the Resource usage graph (.ui-area-chart in data.css). */
+.uc-wrap.uc-card {
+    padding: 1.25rem 1.25rem 1.375rem;
+    border: 1px solid var(--table-line);
+    border-radius: var(--ui-radius-lg, 12px);
+    background: color-mix(in srgb, var(--ui-fg) 0.6%, transparent);
+}
+
+/* Scanner circuit: equal gaps between the four nodes, and arrowheads that show the direction of the flow. The wires of
+   this circuit clip only to the sides (the moving light), so the arrowhead can be taller than the 2px wire. */
+.uc.uc-scan {
+    grid-template-columns: auto minmax(2rem, 1fr) auto minmax(2rem, 1fr) auto minmax(2rem, 1fr) auto;
+    max-width: none;
+}
+:is(.uc-scan, .uc-dbflow) > .uc-wire {
+    overflow: visible;
+    clip-path: inset(-6px 0 -6px 0);
+    margin-right: 0.25rem;
+}
+:is(.uc-scan, .uc-dbflow) > .uc-wire::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -1px;
+    width: 0;
+    height: 0;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-left: 7px solid var(--uc-idle);
+    transform: translateY(-50%);
+}
+:is(.uc-scan, .uc-dbflow) > .uc-wire[data-on]::before {
+    border-left-color: color-mix(in srgb, var(--uc-accent) 85%, transparent);
+}
+/* The database line points up into the node it feeds. */
+.uc-scan > .uc-feed::after {
+    content: "";
+    position: absolute;
+    bottom: calc(100% + 1.25rem - 7px);
+    left: calc(50% - 4px);
+    border-right: 5px solid transparent;
+    border-bottom: 7px solid var(--uc-idle);
+    border-left: 5px solid transparent;
+}
+.uc-scan > .uc-feed[data-on]::after {
+    border-bottom-color: color-mix(in srgb, var(--uc-accent) 85%, transparent);
+}
+
+/* ---- Security › CA certificate (resources/views/livewire/server/ca-certificate/sections.blade.php). */
+/* The guide: the five cards (the logo of the database in the tile) in a column on the left, and the panel of steps on the
+   right, with the pointer on its left edge at the chosen card (--ca-at: 0 to 4). Both have a field label, so the first
+   card and the panel start on one line. */
+.ca-guide {
+    --ca-card: 3.375rem;
+    grid-template-columns: 13.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.875rem;
+}
+.ca-guide .f2b-presets { grid-template-columns: 1fr; }
+.ca-guide .f2b-preset { height: var(--ca-card); }
+/* The resource logos (public/svgs/resources) are whole tiles with their own colour, as on the New resource page. */
+.ca-guide-logo { display: block; flex: none; }
+.ca-guide-logo img { width: 100%; height: 100%; vertical-align: top; }
+/* The steps one under the other, each as wide as the panel (no columns). */
+.ca-guide .f2b-values { margin-top: 0; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1rem; }
+.ca-guide .f2b-values::before {
+    top: calc((var(--ca-card) + var(--f2b-gap)) * var(--ca-at, 0) + var(--ca-card) / 2 - 4px);
+    left: -5px;
+    transform: rotate(-45deg);
+    transition: top 0.2s ease;
+}
+.ca-guide-step { display: grid; gap: 0.6rem; align-content: start; min-width: 0; }
+/* A dashed line between two steps (the line between the rows of Resource usage). */
+.ca-guide-step + .ca-guide-step {
+    padding-top: 1.25rem;
+    border-top: 1px dashed color-mix(in srgb, var(--ui-fg-3) 30%, transparent);
+}
+.ca-guide-title { display: flex; align-items: center; gap: 0.5rem; color: var(--card-fg); font-size: 13px; font-weight: 600; }
+.ca-guide-title span {
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 99px;
+    background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
+    color: var(--ui-fg-2, var(--card-fg));
+    font-size: 11px;
+    font-weight: 600;
+}
+.ca-guide-text { color: var(--ui-fg-3); font-size: 12.5px; line-height: 1.5; }
+@media (max-width: 1100px) {
+    .ca-guide { grid-template-columns: 1fr; }
+    .ca-guide .f2b-preset { height: auto; }
+    .ca-guide .f2b-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Scanner › Vulnerability database: a small circuit like the scan circuit above: feed → Download (time and Update
+   now on the node) → the copy on this server. Equal gaps and arrowheads as .uc-scan; an old copy (more than 2 days)
+   is amber. */
+.uc.uc-dbflow {
+    grid-template-columns: auto minmax(2rem, 1fr) auto minmax(2rem, 1fr) auto;
+    max-width: none;
+}
+.uc-node[data-state="stale"] {
+    border-style: solid;
+    border-color: color-mix(in srgb, #f59e0b 55%, var(--uc-line));
+}
+.uc-node[data-state="stale"] .uc-ring {
+    background: color-mix(in srgb, #f59e0b 16%, transparent);
+    color: #f59e0b;
+}
+.uc-node[data-state="stale"] .uc-label span {
+    color: light-dark(#b45309, #fbbf24);
+}
+.uc-label.is-inline {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3rem;
+}
+.uc-label.is-inline span {
+    color: var(--ui-fg);
+    font-size: 12.5px;
+}
+
+/* Scanner › Rules: the preset cards of Login Guard (.f2b): four Block deploys cards, then one panel with two fields and
+   a pointer under the chosen card (--f2b-at: 0 to 3). */
+.scan-gate .f2b-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.scan-gate .f2b-values::before {
+    left: calc((100% + var(--f2b-gap)) / 4 * var(--f2b-at) + (100% - 3 * var(--f2b-gap)) / 8 - 4px);
+}
+
+/* Docker cleanup (server › Docker › Cleanup): the Security responses fork with four branches. */
+/* No server at the end: the branches are the last column. Both wires share the free width, and the circuit keeps
+   some room at its start and end. */
+.uc.uc-fork.dcl-fork { grid-template-rows: repeat(4, 3rem); grid-template-columns: auto minmax(2rem, 1fr) auto minmax(2rem, 1fr) var(--uc-join) auto; padding-inline: 1.5rem; }
+.dcl-fork > :is(.uc-src, .uc-w1, .uc-install, .uc-w2) { grid-row: 2 / 4; }
+.dcl-fork > .uc-split { grid-row: 1 / 5; }
+/* The nodes keep the width of their text and controls; the wires get shorter. The start node has only a name. */
+.uc.dcl-fork { --uc-start: 9.5rem; max-width: none; }
+.dcl-fork > :is(.uc-install, .uc-branch) { min-width: max-content; }
+.dcl-fork .uc-ctl { gap: 0.5rem; padding-left: 0.5rem; }
+/* Its nodes keep their width, so the cleanup circuit needs more room before it stacks than the others. */
+@container (max-width: 62rem) {
+    .uc.uc-fork.dcl-fork {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+    .dcl-fork > :is(.uc-wire, .uc-stub, .uc-split, .uc-join, .uc-tile) {
+        display: none;
+    }
+    .dcl-fork > :is(.uc-install, .uc-branch) {
+        min-width: 0;
+    }
+    .dcl-fork .uc-branch {
+        margin-left: 1.5rem;
+    }
+}
+
+/* Metrics (server › Observability › Metrics): four nodes in a row, the wires share the free width. */
+.uc.mtr-flow { grid-template-columns: auto minmax(1.25rem, 1fr) auto minmax(1.25rem, 1fr) auto minmax(1.25rem, 1fr) auto; max-width: none; padding-inline: 1rem; }
+.mtr-flow > .uc-node { min-width: max-content; }
+.mtr-flow .uc-ctl { gap: 0.5rem; padding-left: 0.5rem; }
+@container (max-width: 62rem) {
+    .uc.mtr-flow { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; padding-inline: 0; }
+    .mtr-flow > .uc-wire { display: none; }
+    .mtr-flow > .uc-node { min-width: 0; }
+}
+
+/* Route check (the side column, 336px): the title row keeps its button, so the title block takes only what its text needs. */
+.cx-aside .application-settings-section:not(.ui-dialog-panel) > header > :first-child:not(:only-child) {
+    flex: 1 1 auto;
+}

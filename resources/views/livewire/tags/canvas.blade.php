@@ -12,11 +12,10 @@
             <x-canvas-view-toggle on-canvas :list-url="route('tags.show')"
                 :canvas-url="route('tags.canvas')" />
             @can('create', App\Models\Tag::class)
-                <button type="button" x-data x-on:click="$dispatch('open-new-tag')"
-                    class="button button-highlighted whitespace-nowrap">
+                <x-ui.button variant="primary" class="whitespace-nowrap" x-data x-on:click="$dispatch('open-new-tag')">
                     <x-reicon name="plus" class="size-3.5" />
                     New tag
-                </button>
+                </x-ui.button>
             @endcan
         </div>
     </div>

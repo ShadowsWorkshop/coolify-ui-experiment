@@ -76,20 +76,7 @@ class Input extends Component
         // Password fields get a copy button unless the caller opts out (account password forms).
         $this->copyable ??= $this->type === 'password';
 
-        // Durable class (not type-attr based): Alpine may toggle type to "text" when revealing,
-        // and settings-workspace CSS otherwise overrides utility padding-right.
-        $hasPeek = $this->type === 'password' && $this->allowToPeak;
-        if ($hasPeek) {
-            $this->defaultClass = $this->defaultClass.' input-with-password-toggle';
-        }
-        if ($this->type === 'number') {
-            $this->defaultClass = $this->defaultClass.' input-with-stepper';
-        }
-        if ($this->copyable) {
-            // Reserve clearance for a single copy button, or for both the peek eye
-            // and the copy button when the field is a maskable password.
-            $this->defaultClass = $this->defaultClass.($hasPeek ? ' input-with-copy-and-peek' : ' input-with-copy-button');
-        }
+        // The room for the peek, copy and stepper buttons is added by <x-ui.input>.
 
         // $this->label = Str::title($this->label);
         return view('components.forms.input');

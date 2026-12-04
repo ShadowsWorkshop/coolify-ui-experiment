@@ -42,7 +42,7 @@
         x-on:resize.window="if (open) updatePosition()" x-on:scroll.window="if (open) updatePosition()">
         <x-status-badge as="button" x-ref="trigger" x-on:click="toggle()" aria-haspopup="dialog"
             x-bind:aria-expanded="open" :status="$isBlocked ? 'Blocked' : 'Not scanned'"
-            :type="$isBlocked ? 'error' : 'warning'" class="hover:bg-neutral-200 dark:hover:bg-white/[0.12]" />
+            :type="$isBlocked ? 'error' : 'warning'" class="hover:bg-neutral-200 dark:hover:bg-white/[0.06]" />
 
         <div x-ref="panel" x-show="open" x-cloak x-transition.opacity :style="panelStyle" role="dialog"
             aria-label="{{ $isBlocked ? 'Deploy blocked' : 'Image not scanned' }}"
@@ -74,7 +74,7 @@
                             </a>
                         @endif
                         @if ($isBlocked && $showDeployAnyway && $canDeployAnyway)
-                            <x-forms.button class="normal-case!" wire:click="deployAnyway">
+                            <x-forms.button wire:click="deployAnyway">
                                 Deploy anyway
                             </x-forms.button>
                         @endif

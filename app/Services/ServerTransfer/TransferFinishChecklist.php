@@ -239,7 +239,7 @@ class TransferFinishChecklist
             $this->item('previous_ssh_key', 'server', 'Remove the SSH key of the previous instance from the server',
                 'The previous instance keeps a copy of the SSH key. Open the SSH key of this server in Security > Private Keys and use Rotate key. It moves the server to a new key and removes the old public key from ~/.ssh/authorized_keys on the server.'
                 .($weakKeyError ? " The key is also weak: {$weakKeyError} Rotate key replaces it with an Ed25519 key." : ''),
-                [], route('server.private-key', ['server_uuid' => $server->uuid], false), 'Open private key'),
+                [], route('server.connection', ['server_uuid' => $server->uuid], false), 'Open connection'),
         ];
 
         $githubApps = $applications->map(fn (Application $application) => $application->source)

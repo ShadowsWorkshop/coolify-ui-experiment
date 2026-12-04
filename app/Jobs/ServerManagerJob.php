@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Enums\ProxyTypes;
 use App\Models\InstanceSettings;
 use App\Models\Server;
 use App\Models\Team;
@@ -256,6 +257,13 @@ class ServerManagerJob implements ShouldBeEncrypted, ShouldQueue
             ServerPatchCheckJob::dispatch($server);
         }
 
+        // Install all package updates on a schedule (Security › Automation); "right after the check" runs from
+        // ServerPatchCheckJob instead.
+        $systemUpdateCron = self::systemUpdateCron($server);
+        if ($systemUpdateCron !== null && shouldRunCronNow($systemUpdateCron, $serverTimezone, "server-system-update:{$server->id}", $this->executionTime)) {
+            ServerSystemUpdateJob::dispatch($server);
+        }
+
         // Daily image rescan, staggered per server. The cron is read only for servers that can be scanned, so a
         // server that comes back catches up a missed day.
         if ($server->settings?->is_image_scan_enabled
@@ -263,6 +271,11 @@ class ServerManagerJob implements ShouldBeEncrypted, ShouldQueue
             && shouldRunCronNow(self::imageRescanCron($server), $serverTimezone, "image-rescan:{$server->id}", $this->executionTime)
         ) {
             ImageRescanJob::dispatch($server);
+        }
+
+        // Proxy › Metrics history: a sample of the Traefik process each minute, kept for 24 hours.
+        if ($server->proxyType() === ProxyTypes::TRAEFIK->value && data_get($server->proxy, 'status') === 'running' && $server->isFunctional()) {
+            SampleProxyMetricsJob::dispatch($server);
         }
 
         // Crash recovery is handled by sentinelOutOfSync → ServerCheckJob → CheckAndStartSentinelJob.
@@ -286,6 +299,17 @@ class ServerManagerJob implements ShouldBeEncrypted, ShouldQueue
     public static function patchCheckCron(Server $server): string
     {
         $frequency = data_get($server->settings, 'patch_check_frequency');
+        // A check time with the default (weekly), daily or monthly: that day at that time.
+        $time = (string) data_get($server->settings, 'patch_check_time');
+        if (preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $time, $at) === 1 && in_array((string) $frequency, ['', 'weekly', 'daily', 'monthly'], true)) {
+            [$hour, $minute] = [(int) $at[1], (int) $at[2]];
+
+            return match ((string) $frequency) {
+                'daily' => "{$minute} {$hour} * * *",
+                'monthly' => "{$minute} {$hour} 1 * *",
+                default => "{$minute} {$hour} * * 0",
+            };
+        }
         if (filled($frequency)) {
             return VALID_CRON_STRINGS[$frequency] ?? $frequency;
         }
@@ -296,11 +320,44 @@ class ServerManagerJob implements ShouldBeEncrypted, ShouldQueue
     }
 
     /**
-     * Daily image rescan at a stable per-server time between 02:00 and 04:59 (spec 4.5).
+     * When Coolify installs all package updates by itself: every Sunday or every day at 04:00, or null (off, or right
+     * after the check).
+     */
+    public static function systemUpdateCron(Server $server): ?string
+    {
+        if (! data_get($server->settings, 'is_auto_system_updates_enabled')) {
+            return null;
+        }
+
+        return match (data_get($server->settings, 'auto_system_updates_schedule')) {
+            'sunday' => '0 4 * * 0',
+            'daily' => '0 4 * * *',
+            default => null,
+        };
+    }
+
+    /**
+     * The time (HH:MM, server time) of the daily vulnerability database update and image rescan: the time saved on
+     * Security › Scanner, else a stable per-server time between 02:00 and 04:59 (spec 4.5).
+     */
+    public static function imageRescanTime(Server $server): string
+    {
+        $time = (string) data_get($server->settings, 'image_scan_time');
+        if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) === 1) {
+            return $time;
+        }
+
+        return sprintf('%02d:%02d', 2 + intdiv($server->id % 180, 60), $server->id % 60);
+    }
+
+    /**
+     * Daily image rescan (it updates the vulnerability database first) at imageRescanTime().
      */
     public static function imageRescanCron(Server $server): string
     {
-        return sprintf('%d %d * * *', $server->id % 60, 2 + intdiv($server->id % 180, 60));
+        [$hour, $minute] = array_map('intval', explode(':', self::imageRescanTime($server)));
+
+        return "{$minute} {$hour} * * *";
     }
 
     /**

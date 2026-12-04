@@ -1,14 +1,7 @@
 <div x-data x-init="$nextTick(() => { if ($refs.autofocusInput) $refs.autofocusInput.focus(); })"
     class="mt-8 flex w-full max-w-none flex-col gap-6 lg:mt-3">
     <form wire:submit="loadBranch">
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Public Git repository</h2>
-                    <p>Connect a public repository over HTTPS and inspect its default branch.</p>
-                </div>
-            </div>
-            <div class="application-settings-section-body">
+        <x-ui.section title="Public Git repository" info="Connect a public repository over HTTPS and inspect its default branch.">
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
                     <div class="min-w-0 flex-1">
                         <x-forms.input required id="repository_url" label="Repository URL"
@@ -34,21 +27,16 @@
                         Coolify Examples
                     </a>.
                 </p>
-            </div>
-        </section>
+        </x-ui.section>
     </form>
 
     @if ($branchFound)
         <form wire:submit="submit">
-            <section class="application-settings-section">
-                <div class="application-settings-section-header">
-                    <div>
-                        <h2>Build configuration</h2>
-                        <p>Choose how Coolify builds and runs this repository.</p>
-                    </div>
+            <x-ui.section title="Build configuration" info="Choose how Coolify builds and runs this repository.">
+                <x-slot:actions>
                     <x-forms.button type="submit" isHighlighted>Continue</x-forms.button>
-                </div>
-                <div class="application-settings-section-body space-y-5">
+                </x-slot:actions>
+                <div class="space-y-5">
                     @if ($rate_limit_remaining && $rate_limit_reset)
                         <x-callout type="info" title="Git provider rate limit">
                             {{ $rate_limit_remaining }} requests remain. The limit resets at
@@ -115,7 +103,7 @@
                             helper="Repository directory used as the build root." />
                     @endif
                 </div>
-            </section>
+            </x-ui.section>
         </form>
     @endif
 </div>

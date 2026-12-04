@@ -24,7 +24,7 @@
                     <div class="min-w-[560px]">
                         <div
                             @class([
-                                'grid grid-cols-[minmax(8rem,0.75fr)_minmax(12rem,1fr)_1.25rem_minmax(12rem,1fr)_1.5rem] items-center text-[10px] font-medium text-neutral-500 dark:bg-white/[0.04] dark:text-fg-faint bg-neutral-100',
+                                'grid grid-cols-[minmax(8rem,0.75fr)_minmax(12rem,1fr)_1.25rem_minmax(12rem,1fr)_1.5rem] items-center text-[10px] font-medium text-neutral-500 dark:bg-white/[0.02] dark:text-fg-faint bg-neutral-100',
                                 'gap-2 px-2 py-1' => $compact,
                                 'gap-3 px-3 py-2' => ! $compact,
                             ])>
@@ -51,7 +51,7 @@
 
                                 <div
                                     @class([
-                                        'grid grid-cols-[minmax(8rem,0.75fr)_minmax(12rem,1fr)_1.25rem_minmax(12rem,1fr)_1.5rem] items-start transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.025]',
+                                        'grid grid-cols-[minmax(8rem,0.75fr)_minmax(12rem,1fr)_1.25rem_minmax(12rem,1fr)_1.5rem] items-start transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.0125]',
                                         'gap-2 px-2 py-1.5 text-xs' => $compact,
                                         'gap-3 px-3 py-2.5 text-sm' => ! $compact,
                                     ])>
@@ -94,18 +94,16 @@
 
                                     <div class="flex justify-end">
                                         @if ($rowExpandable)
-                                            <button type="button"
+                                            <x-ui.button variant="ghost" square label="Toggle full value" class="size-5"
                                                 x-on:click="expandedRows['{{ $changeKey }}'] = ! expandedRows['{{ $changeKey }}']"
-                                                :aria-expanded="!! expandedRows['{{ $changeKey }}']"
-                                                title="Toggle full value"
-                                                class="flex size-5 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg">
+                                                x-bind:aria-expanded="!! expandedRows['{{ $changeKey }}']">
                                                 <x-reicon name="eye"
                                                     x-show="! expandedRows['{{ $changeKey }}']"
                                                     class="size-3" />
                                                 <x-reicon name="eye-off2"
                                                     x-show="expandedRows['{{ $changeKey }}']"
                                                     x-cloak class="size-3" />
-                                            </button>
+                                            </x-ui.button>
                                         @endif
                                     </div>
                                 </div>

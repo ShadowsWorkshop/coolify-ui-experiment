@@ -72,6 +72,10 @@ class ApplicationSetting extends Model
     ];
 
     protected $casts = [
+        'ignored_attention' => 'array',
+        'docker_networks' => 'array',
+        'replicas' => 'integer',
+        'replica_balancer' => 'array',
         'is_static' => 'boolean',
         'is_spa' => 'boolean',
         'is_build_server_enabled' => 'boolean',
@@ -115,6 +119,10 @@ class ApplicationSetting extends Model
 
     protected $fillable = [
         'application_id',
+        'ignored_attention',
+        'docker_networks',
+        'replicas',
+        'replica_balancer',
         'is_image_scan_enabled',
         'image_builds_by_team',
         'is_static',

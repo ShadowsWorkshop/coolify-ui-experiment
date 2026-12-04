@@ -2,6 +2,7 @@
     <form class="application-settings-form flex w-full flex-col gap-4" wire:submit="addToken">
         <x-forms.listbox required id="provider" label="Provider" :live="true" :options="[
             ['value' => 'cloudflare', 'label' => 'Cloudflare'],
+            ['value' => 'cloudflare_tunnel', 'label' => 'Cloudflare Tunnel'],
             ['value' => 'doppler', 'label' => 'Doppler'],
             ['value' => 'infisical', 'label' => 'Infisical'],
             ['value' => 'vault', 'label' => 'HashiCorp Vault'],
@@ -23,10 +24,10 @@
         @else
             <div class="grid gap-4 lg:grid-cols-2">
                 <x-forms.input required id="name" label="Token name"
-                    placeholder="{{ $provider === 'cloudflare' ? 'Production DNS' : 'Production secrets' }}" />
+                    placeholder="{{ match ($provider) { 'cloudflare' => 'Production DNS', 'cloudflare_tunnel' => 'Home lab tunnel', default => 'Production secrets' } }}" />
                 <x-forms.input required type="password" id="token"
-                    label="{{ $provider === 'vault' ? 'Vault token' : 'API token' }}"
-                    placeholder="Paste the provider token" />
+                    label="{{ match ($provider) { 'vault' => 'Vault token', 'cloudflare_tunnel' => 'Tunnel token', default => 'API token' } }}"
+                    placeholder="{{ $provider === 'cloudflare_tunnel' ? 'eyJhIjoi…' : 'Paste the provider token' }}" />
             </div>
         @endif
 
@@ -74,17 +75,21 @@
                     Create new DNS records with the Cloudflare proxy on (orange cloud), so the server IP is not public. Existing records keep their proxy status.
                 </p>
             </div>
+        @elseif ($provider === 'cloudflare_tunnel')
+            <x-ui.notice tone="info" title="Capability: Cloudflare Tunnel (one tunnel)">
+                <p>The token of one tunnel that you made in Cloudflare. Coolify runs cloudflared with it on the servers
+                    that use this tunnel. It cannot change your Cloudflare account.</p>
+                <p>Find it in Cloudflare Zero Trust → Networks → Tunnels → your tunnel → the install command.</p>
+            </x-ui.notice>
         @else
-            <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-dim">
-                <div class="font-medium text-black dark:text-fg">Capability: Secrets (read-only)</div>
+            <x-ui.notice tone="info" title="Capability: Secrets (read-only)">
                 <p>Coolify reads secrets from this provider at deployment time and writes them into the generated
                     <code>.env</code> file. Secret values are never stored in the Coolify database.</p>
-            </div>
+            </x-ui.notice>
         @endif
 
         @if ($provider === 'cloudflare' && in_array('dns', $capabilities, true))
-            <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-dim">
-                <div class="font-medium text-black dark:text-fg">Required Cloudflare permissions</div>
+            <x-ui.notice tone="info" title="Required Cloudflare permissions">
                 <ul class="list-inside list-disc">
                     <li>Zone - DNS - Edit</li>
                     <li>Zone - Zone - Read</li>
@@ -93,43 +98,39 @@
                     @endif
                 </ul>
                 <p>Limit zone resources to the zones Coolify should manage.</p>
-                <a href="{{ \App\Models\IntegrationToken::cloudflareTokenTemplateUrl($capabilities) }}"
-                    target="_blank" rel="noopener noreferrer"
-                    class="button mt-2">
+                <x-ui.button :href="\App\Models\IntegrationToken::cloudflareTokenTemplateUrl($capabilities)"
+                    target="_blank" class="mt-2">
                     Create token at Cloudflare
                     <x-external-link />
-                </a>
-            </div>
+                </x-ui.button>
+            </x-ui.notice>
         @elseif ($provider === 'doppler')
-            <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-dim">
-                <div class="font-medium text-black dark:text-fg">Recommended Doppler token</div>
+            <x-ui.notice tone="info" title="Recommended Doppler token">
                 <p>Use a read-only <span class="font-medium">Service Token</span> (dp.st.*). It is pinned to one
                     project and config. Create it in Doppler under Project &gt; Config &gt; Access.</p>
-                <a href="https://dashboard.doppler.com?ref=coolify.io" target="_blank" rel="noopener noreferrer" class="button mt-2">
+                <x-ui.button href="https://dashboard.doppler.com?ref=coolify.io" target="_blank" class="mt-2">
                     Open Doppler dashboard
                     <x-external-link />
-                </a>
-            </div>
+                </x-ui.button>
+            </x-ui.notice>
         @elseif ($provider === 'infisical')
-            <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-dim">
-                <div class="font-medium text-black dark:text-fg">Infisical machine identity</div>
+            <x-ui.notice tone="info" title="Infisical machine identity">
                 <p>Create a machine identity with Universal Auth and read access to your project. Paste the client
                     ID above and the client secret in the secret field.</p>
-                <a href="https://app.infisical.com?ref=coolify.io" target="_blank" rel="noopener noreferrer" class="button mt-2">
+                <x-ui.button href="https://app.infisical.com?ref=coolify.io" target="_blank" class="mt-2">
                     Open Infisical Cloud
                     <x-external-link />
-                </a>
-            </div>
+                </x-ui.button>
+            </x-ui.notice>
         @elseif ($provider === 'vault')
-            <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-dim">
-                <div class="font-medium text-black dark:text-fg">Vault token</div>
+            <x-ui.notice tone="info" title="Vault token">
                 <p>Use a token with read access to your KV v2 secrets. Prefer a periodic or long-lived token —
                     deployments fail when the token expires.</p>
-                <a href="https://portal.cloud.hashicorp.com?ref=coolify.io" target="_blank" rel="noopener noreferrer" class="button mt-2">
+                <x-ui.button href="https://portal.cloud.hashicorp.com?ref=coolify.io" target="_blank" class="mt-2">
                     Open HCP Vault
                     <x-external-link />
-                </a>
-            </div>
+                </x-ui.button>
+            </x-ui.notice>
         @endif
 
         <div class="flex justify-end border-t border-neutral-200 pt-4 dark:border-white/[0.08]">

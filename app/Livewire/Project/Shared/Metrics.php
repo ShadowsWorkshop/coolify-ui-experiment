@@ -19,6 +19,9 @@ class Metrics extends Component
 
     public bool $live = true;
 
+    /** The "Resource usage" section of the application Overview (with "View all metrics"). */
+    public bool $overview = false;
+
     public function loadData()
     {
         try {

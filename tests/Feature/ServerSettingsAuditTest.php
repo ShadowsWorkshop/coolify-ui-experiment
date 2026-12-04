@@ -7,10 +7,9 @@ use App\Jobs\ValidateNewCloudServerJob;
 use App\Livewire\Destination\New\Docker as NewDockerDestination;
 use App\Livewire\Destination\Show as DestinationShow;
 use App\Livewire\Project\Database\Postgresql\StatusInfo as PostgresqlStatusInfo;
-use App\Livewire\Server\Advanced;
 use App\Livewire\Server\CaCertificate\Show as CaCertificateShow;
 use App\Livewire\Server\Charts;
-use App\Livewire\Server\CloudflareTunnel;
+use App\Livewire\Server\Connection;
 use App\Livewire\Server\Destinations;
 use App\Livewire\Server\DockerCleanup;
 use App\Livewire\Server\GithubRunners;
@@ -18,6 +17,7 @@ use App\Livewire\Server\New\ByVultr;
 use App\Livewire\Server\Proxy;
 use App\Livewire\Server\Security\TerminalAccess;
 use App\Livewire\Server\Sentinel;
+use App\Livewire\Server\SettingsSection as Advanced;
 use App\Livewire\Server\Show as ServerShow;
 use App\Livewire\Server\Swarm;
 use App\Models\AuditEvent;
@@ -134,7 +134,7 @@ test('server settings saves record changed setting names without the sentinel to
     $newToken = 'audit-secret-sentinel-token-123';
 
     Livewire::test(ServerShow::class, ['server_uuid' => $this->server->uuid])
-        ->set('wildcardDomain', 'https://apps.example.com')
+        ->set('baseDomains', ['https://apps.example.com'])
         ->set('sentinelToken', $newToken)
         ->call('submit')
         ->assertHasNoErrors();
@@ -155,23 +155,25 @@ test('saving server settings without changes records no event', function () {
 });
 
 test('cloudflare tunnel enable, disable and configuration record events without the tunnel token', function () {
-    $component = Livewire::test(CloudflareTunnel::class, ['server_uuid' => $this->server->uuid]);
+    $component = Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid]);
 
-    $component->call('manualCloudflareConfig');
+    $component->call('setUpCloudflareTunnel', 'manual', 'ssh.example.com')->assertReturned(['status' => 'enabled']);
     expect(serverSettingsAuditRows('ui.server.cloudflare_tunnel.enabled'))->toHaveCount(1);
 
-    $component->call('toggleCloudflareTunnels');
+    $component->call('disableCloudflareTunnel');
     expect(serverSettingsAuditRows('ui.server.cloudflare_tunnel.disabled'))->toHaveCount(1)
         ->and($this->server->settings->fresh()->is_cloudflare_tunnel)->toBeFalsy();
 
-    $component->set('cloudflare_token', 'cf-audit-secret-token')
-        ->set('ssh_domain', 'ssh.example.com')
-        ->call('automatedCloudflareConfig');
+    $tunnelToken = base64_encode(json_encode(['a' => 'acc-audit', 't' => 'tun-audit', 's' => 'cf-audit-secret-token']));
+    $component->call('setUpCloudflareTunnel', 'token', 'ssh.example.com', 'new', $tunnelToken)
+        ->assertReturned(['status' => 'started']);
 
     $configured = serverSettingsAuditRows('ui.server.cloudflare_tunnel.configuration_started');
     expect($configured)->toHaveCount(1)
         ->and($configured->first()->metadata['ssh_domain'])->toBe('ssh.example.com')
-        ->and(AuditEvent::query()->where('metadata', 'like', '%cf-audit-secret-token%')->exists())->toBeFalse();
+        ->and(serverSettingsAuditRows('ui.integration_token.created'))->toHaveCount(1)
+        ->and(AuditEvent::query()->where('metadata', 'like', '%cf-audit-secret-token%')->exists())->toBeFalse()
+        ->and(AuditEvent::query()->where('metadata', 'like', "%{$tunnelToken}%")->exists())->toBeFalse();
 });
 
 test('docker cleanup settings record changed fields once and skip unchanged saves', function () {

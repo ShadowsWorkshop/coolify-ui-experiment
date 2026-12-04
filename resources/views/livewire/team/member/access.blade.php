@@ -12,7 +12,7 @@
                 'full' => ['label' => 'Full access', 'description' => 'Every level in the whole team.'],
             ];
             $presetCard = 'flex w-full flex-col items-start gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors';
-            $presetIdle = 'border-neutral-200 hover:bg-neutral-100/80 dark:border-white/[0.08] dark:hover:bg-white/[0.035]';
+            $presetIdle = 'border-neutral-200 hover:bg-neutral-100/80 dark:border-white/[0.08] dark:hover:bg-white/[0.0175]';
             $presetActive = 'border-coollabs bg-coollabs/5 dark:border-brand-light/60 dark:bg-brand/10';
         @endphp
 
@@ -71,30 +71,24 @@
                     @foreach ($presetInfo as $preset => $info)
                         @if ($preset === 'developer')
                             @if ($projectOptions->isNotEmpty())
-                                <div x-data="{ open: false }" @keydown.escape.window="open = false">
-                                    <button type="button" class="{{ $presetCard }}" x-ref="trigger"
-                                        :class="activePreset === 'developer' ? @js($presetActive) : @js($presetIdle)"
-                                        @click="open = !open" aria-haspopup="menu" :aria-expanded="open">
-                                        <span class="flex w-full items-center justify-between gap-2 text-[13px] text-neutral-800 dark:text-fg">
-                                            {{ $info['label'] }}
-                                            <x-reicon name="chevron-down" class="size-3 text-neutral-500 dark:text-fg-faint" />
-                                        </span>
-                                        <span class="text-[12px] text-neutral-500 dark:text-fg-faint">{{ $info['description'] }}</span>
-                                    </button>
-                                    <template x-teleport="body">
-                                        <div x-show="open" x-cloak role="menu"
-                                            x-anchor.bottom-start.fixed.offset.4="$refs.trigger"
-                                            @click.outside="if (! $refs.trigger.contains($event.target)) open = false"
-                                            class="listbox-panel min-w-48! z-[100]!">
-                                            @foreach ($projectOptions as $project)
-                                                <button type="button" class="listbox-option justify-start!"
-                                                    @click="applyPreset('developer', @js(Str::after($project['value'], 'project:'))); open = false">
-                                                    {{ $project['label'] }}
-                                                </button>
-                                            @endforeach
-                                        </div>
-                                    </template>
-                                </div>
+                                <x-ui.menu align="start" label="Projects" class="w-full">
+                                    <x-slot:trigger>
+                                        <button type="button" class="{{ $presetCard }}"
+                                            :class="activePreset === 'developer' ? @js($presetActive) : @js($presetIdle)">
+                                            <span class="flex w-full items-center justify-between gap-2 text-[13px] text-neutral-800 dark:text-fg">
+                                                {{ $info['label'] }}
+                                                <x-reicon name="chevron-down" class="size-3 text-neutral-500 dark:text-fg-faint" />
+                                            </span>
+                                            <span class="text-[12px] text-neutral-500 dark:text-fg-faint">{{ $info['description'] }}</span>
+                                        </button>
+                                    </x-slot:trigger>
+                                    @foreach ($projectOptions as $project)
+                                        <x-ui.menu.item
+                                            x-on:click="applyPreset('developer', {{ Js::from(Str::after($project['value'], 'project:')) }})">
+                                            {{ $project['label'] }}
+                                        </x-ui.menu.item>
+                                    @endforeach
+                                </x-ui.menu>
                             @endif
                         @else
                             <button type="button" class="{{ $presetCard }}"
@@ -148,46 +142,35 @@
                                     x-model="row.targets" :options="$this->scopeOptions" placeholder="Choose scopes"
                                     multiple searchable portal countLabel="resource" />
                             </div>
-                            <button type="button" class="icon-button mb-1 shrink-0" title="Remove scope"
-                                aria-label="Remove this scope" @click="removeRow(row.key)">
-                                <x-reicon name="trash" class="size-3.5" />
-                            </button>
+                            <x-ui.button variant="ghost" square class="mb-1 shrink-0" label="Remove this scope"
+                                x-on:click="removeRow(row.key)">
+                                <x-ui.icon name="trash" :size="14" />
+                            </x-ui.button>
                         </div>
 
                         <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                             <template x-for="level in levels" :key="level.name">
-                                <label class="group flex items-start gap-2.5 rounded-md px-2.5 py-2 transition-colors"
-                                    :class="includedBy(row, level.name) ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-100/80 dark:hover:bg-white/[0.035]'">
-                                    <span class="relative mt-0.5 flex size-[18px] shrink-0">
-                                        <input type="checkbox"
-                                            :checked="includedBy(row, level.name) !== null || row.levels[level.name]"
-                                            @change="row.levels[level.name] = $event.target.checked"
-                                            :disabled="includedBy(row, level.name) !== null"
-                                            class="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer appearance-none opacity-0 disabled:cursor-not-allowed" />
-                                        <span
-                                            class="pointer-events-none absolute inset-0 rounded-[5px] border border-neutral-300 bg-white transition-colors peer-checked:border-coollabs peer-checked:bg-coollabs peer-focus-visible:ring-2 peer-focus-visible:ring-coollabs/25 dark:border-white/[0.14] dark:bg-white/[0.045] dark:peer-checked:border-brand dark:peer-checked:bg-brand"></span>
-                                        <svg class="pointer-events-none absolute inset-0 m-auto size-3 text-white opacity-0 peer-checked:opacity-100"
-                                            viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                                            <path d="m2.25 6.15 2.35 2.3 5.15-5" stroke="currentColor" stroke-width="1.8"
-                                                stroke-linecap="round" stroke-linejoin="round" />
-                                        </svg>
-                                    </span>
-                                    <span class="flex min-w-0 flex-col">
-                                        <span class="text-[13px] text-neutral-800 dark:text-fg" x-text="level.label"></span>
-                                        <span class="text-[12px] text-neutral-500 dark:text-fg-faint"
+                                <div class="rounded-md px-2.5 py-2 transition-colors"
+                                    :class="includedBy(row, level.name) ? 'opacity-60' : 'hover:bg-neutral-100/80 dark:hover:bg-white/[0.0175]'">
+                                    <x-ui.checkbox
+                                        x-bind:checked="includedBy(row, level.name) !== null || row.levels[level.name]"
+                                        x-on:change="row.levels[level.name] = $event.target.checked"
+                                        x-bind:disabled="includedBy(row, level.name) !== null">
+                                        <span class="block text-[13px] text-neutral-800 dark:text-fg" x-text="level.label"></span>
+                                        <span class="block text-[12px] text-neutral-500 dark:text-fg-faint"
                                             x-text="includedBy(row, level.name) ? `Included in ${includedBy(row, level.name)}.` : level.description"></span>
-                                    </span>
-                                </label>
+                                    </x-ui.checkbox>
+                                </div>
                             </template>
                         </div>
                     </div>
                 </template>
 
                 <div>
-                    <button type="button" class="button h-7! px-2.5! text-[11px]!" @click="addRow()">
-                        <x-reicon name="plus" class="size-3" />
+                    <x-ui.button size="sm" x-on:click="addRow()">
+                        <x-ui.icon name="plus" :size="12" />
                         Add scope
-                    </button>
+                    </x-ui.button>
                 </div>
             </section>
         </div>

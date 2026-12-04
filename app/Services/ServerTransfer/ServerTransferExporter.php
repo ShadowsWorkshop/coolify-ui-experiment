@@ -722,6 +722,7 @@ class ServerTransferExporter
             'digitalocean_droplet_id' => $server->digitalocean_droplet_id,
             'hostinger_virtual_machine_id' => $server->hostinger_virtual_machine_id,
             'proxy_error_page' => $server->proxy_error_page,
+            'proxy_error_pages' => $server->proxy_error_pages,
             'swarm_cluster' => $server->swarm_cluster,
             'settings' => $settingsPayload,
         ];

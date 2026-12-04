@@ -1,0 +1,3349 @@
+/* UI components. Data display: table, stat, gauge, charts, heatmap, logs, code, diff, markdown.
+   Owned by the data group. See docs/ui/README.md. */
+
+/* ---------------------------------------------------------------- Ring
+   Usage ring (server cards): a 28px ring per percent, green, amber from 70 %,
+   red from 90 %, the value and its label beside it. data-tone: warn, bad, none. */
+.ui-rings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.ui-ring {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.ui-ring svg {
+    width: 1.75rem;
+    height: 1.75rem;
+    transform: rotate(-90deg);
+}
+
+.ui-ring circle {
+    fill: none;
+    stroke-width: 4;
+}
+
+.ui-ring-track {
+    stroke: color-mix(in oklab, var(--card-fg, currentColor) 10%, transparent);
+}
+
+.ui-ring-fill {
+    stroke: var(--ui-success, #10b981);
+    stroke-linecap: round;
+    transition: stroke-dasharray 400ms ease;
+}
+
+.ui-ring[data-tone="warn"] .ui-ring-fill {
+    stroke: var(--ui-warning, #f59e0b);
+}
+
+.ui-ring[data-tone="bad"] .ui-ring-fill {
+    stroke: var(--ui-error);
+}
+
+/* A value that is not a usage (a share of answers by kind): blue for neutral information, grey for a quiet share. */
+.ui-ring[data-tone="info"] .ui-ring-fill {
+    stroke: var(--ui-info, #3b82f6);
+}
+.ui-ring[data-tone="neutral"] .ui-ring-fill {
+    stroke: var(--ui-fg-3);
+}
+.ui-ring[data-tone="none"] .ui-ring-fill {
+    stroke: transparent;
+}
+
+.ui-ring > span {
+    display: grid;
+    line-height: 1;
+}
+
+.ui-ring b {
+    color: var(--card-fg);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-ring small {
+    margin-top: 0.125rem;
+    color: var(--coollabs-subtle);
+    font-size: 10.5px;
+}
+
+/* Cards: one inline row, "◔ 3% CPU": a 14px ring, the value in the text color, the label dim. The labels
+   (CPU, Mem, Disk, Net) always show: a narrow card wraps the row to a second line. */
+.ui-rings-inline {
+    flex-wrap: wrap;
+    column-gap: 0.625rem;
+    row-gap: 0.25rem;
+}
+
+.ui-rings-inline .ui-ring {
+    gap: 0.1875rem;
+}
+
+.ui-rings-inline .ui-ring svg {
+    width: 0.875rem;
+    height: 0.875rem;
+}
+
+.ui-rings-inline .ui-ring circle {
+    stroke-width: 6;
+}
+
+.ui-rings-inline .ui-ring > span {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.125rem;
+    font-size: 11.5px;
+    line-height: 1.25rem;
+    white-space: nowrap;
+}
+
+.ui-rings-inline .ui-ring b {
+    color: var(--card-fg);
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-rings-inline .ui-ring small {
+    margin-top: 0;
+    color: var(--card-fg-dim, var(--coollabs-subtle));
+    font-size: 10.5px;
+}
+
+/* Network item: two bars (inbound green, outbound accent) on faint tracks, growing from the bottom. */
+.ui-ring.ui-net svg {
+    transform: none;
+}
+
+.ui-net-track {
+    fill: color-mix(in oklab, var(--card-fg, currentColor) 10%, transparent);
+}
+
+.ui-net-in,
+.ui-net-out {
+    transition: y 400ms ease, height 400ms ease;
+}
+
+.ui-net-in {
+    fill: var(--ui-success, #10b981);
+}
+
+.ui-net-out {
+    fill: var(--color-brand-light, #a391ff);
+}
+
+.ui-net[data-tone="none"] :is(.ui-net-in, .ui-net-out) {
+    fill: transparent;
+}
+
+/* Server card status badge: compact, so the server name keeps its room. */
+.server-card-badge {
+    padding-inline: 0.375rem;
+    gap: 0.25rem;
+    font-size: 11px;
+}
+
+/* Server name and status (cards: .server-card-head; table rows: .server-name-box). The head is a
+   container with the name line (name, then the status badge) and the status line under it (the badge
+   note, on rows then the description). When the name line is too narrow for the name and the full
+   badge, the badge shows only its dot (a 22px pill in the same tone that clips its label; screen
+   readers still read it), and the status line starts with the state word ("Unreachable · …"), so the
+   name keeps its distinguishing part ("UX srv-27 …") and the state is always text. Each width: about
+   80px (table, 14px) or 84px (card, 15px) for the name, the 8px gap, the full badge of that label; on
+   cards also the 28px icon and 8px gap, and a starred card's 28px star and 8px gap. Online collapses
+   last. */
+.server-card-head,
+.server-name-box {
+    container: server-name / inline-size;
+}
+
+.server-name-line {
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.server-name-line > .server-name {
+    min-width: 0;
+}
+
+/* The state word and its separator show only with a collapsed badge; a status line with no other text
+   shows only then. */
+.server-state-label,
+.server-state-sep,
+.server-status-line[data-text="no"] {
+    display: none;
+}
+
+/* The amber dot in the darker warning tone, so it stands out on its tinted pill (light theme). */
+.server-name-line .ui-badge[data-tone="warning"] .ui-badge-dot {
+    background: var(--ui-warning-text);
+}
+
+/* Cards (.server-card-badge, 11px). Unreachable and Transferred collapse below a 260px name line, so that
+   the long name of a server that needs action ("Legacy API - US East") shows in full on a 1440px window. */
+@container server-name (max-width: 295.98px) {
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="unreachable"] .server-card-badge,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="transferred"] .server-card-badge {
+        width: 22px;
+        padding-inline: 8px;
+        gap: 1rem;
+        overflow: hidden;
+    }
+
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="unreachable"] .server-status-line[data-text="no"],
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="transferred"] .server-status-line[data-text="no"] {
+        display: block;
+    }
+
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="unreachable"] .server-state-label,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="transferred"] .server-state-label,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="unreachable"] .server-state-sep,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="transferred"] .server-state-sep {
+        display: inline;
+    }
+}
+
+@container server-name (max-width: 331.98px) {
+    .server-card-head:has(.server-card-star.is-on)[data-state="unreachable"] .server-card-badge,
+    .server-card-head:has(.server-card-star.is-on)[data-state="transferred"] .server-card-badge {
+        width: 22px;
+        padding-inline: 8px;
+        gap: 1rem;
+        overflow: hidden;
+    }
+
+    .server-card-head:has(.server-card-star.is-on)[data-state="unreachable"] .server-status-line[data-text="no"],
+    .server-card-head:has(.server-card-star.is-on)[data-state="transferred"] .server-status-line[data-text="no"] {
+        display: block;
+    }
+
+    .server-card-head:has(.server-card-star.is-on)[data-state="unreachable"] .server-state-label,
+    .server-card-head:has(.server-card-star.is-on)[data-state="transferred"] .server-state-label,
+    .server-card-head:has(.server-card-star.is-on)[data-state="unreachable"] .server-state-sep,
+    .server-card-head:has(.server-card-star.is-on)[data-state="transferred"] .server-state-sep {
+        display: inline;
+    }
+}
+
+@container server-name (max-width: 195.98px) {
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="disabled"] .server-card-badge,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="unknown"] .server-card-badge {
+        width: 22px;
+        padding-inline: 8px;
+        gap: 1rem;
+        overflow: hidden;
+    }
+
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="disabled"] .server-status-line[data-text="no"],
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="unknown"] .server-status-line[data-text="no"] {
+        display: block;
+    }
+
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="disabled"] .server-state-label,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="unknown"] .server-state-label,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="disabled"] .server-state-sep,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="unknown"] .server-state-sep {
+        display: inline;
+    }
+}
+
+@container server-name (max-width: 231.98px) {
+    .server-card-head:has(.server-card-star.is-on)[data-state="disabled"] .server-card-badge,
+    .server-card-head:has(.server-card-star.is-on)[data-state="unknown"] .server-card-badge {
+        width: 22px;
+        padding-inline: 8px;
+        gap: 1rem;
+        overflow: hidden;
+    }
+
+    .server-card-head:has(.server-card-star.is-on)[data-state="disabled"] .server-status-line[data-text="no"],
+    .server-card-head:has(.server-card-star.is-on)[data-state="unknown"] .server-status-line[data-text="no"] {
+        display: block;
+    }
+
+    .server-card-head:has(.server-card-star.is-on)[data-state="disabled"] .server-state-label,
+    .server-card-head:has(.server-card-star.is-on)[data-state="unknown"] .server-state-label,
+    .server-card-head:has(.server-card-star.is-on)[data-state="disabled"] .server-state-sep,
+    .server-card-head:has(.server-card-star.is-on)[data-state="unknown"] .server-state-sep {
+        display: inline;
+    }
+}
+
+@container server-name (max-width: 184.98px) {
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="attention"] .server-card-badge,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="online"] .server-card-badge {
+        width: 22px;
+        padding-inline: 8px;
+        gap: 1rem;
+        overflow: hidden;
+    }
+
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="attention"] .server-status-line[data-text="no"],
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="online"] .server-status-line[data-text="no"] {
+        display: block;
+    }
+
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="attention"] .server-state-label,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="online"] .server-state-label,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="attention"] .server-state-sep,
+    .server-card-head:not(:has(.server-card-star.is-on))[data-state="online"] .server-state-sep {
+        display: inline;
+    }
+}
+
+@container server-name (max-width: 220.98px) {
+    .server-card-head:has(.server-card-star.is-on)[data-state="attention"] .server-card-badge,
+    .server-card-head:has(.server-card-star.is-on)[data-state="online"] .server-card-badge {
+        width: 22px;
+        padding-inline: 8px;
+        gap: 1rem;
+        overflow: hidden;
+    }
+
+    .server-card-head:has(.server-card-star.is-on)[data-state="attention"] .server-status-line[data-text="no"],
+    .server-card-head:has(.server-card-star.is-on)[data-state="online"] .server-status-line[data-text="no"] {
+        display: block;
+    }
+
+    .server-card-head:has(.server-card-star.is-on)[data-state="attention"] .server-state-label,
+    .server-card-head:has(.server-card-star.is-on)[data-state="online"] .server-state-label,
+    .server-card-head:has(.server-card-star.is-on)[data-state="attention"] .server-state-sep,
+    .server-card-head:has(.server-card-star.is-on)[data-state="online"] .server-state-sep {
+        display: inline;
+    }
+}
+
+/* Table rows (.server-row-badge, 12px; the name line is as wide as the head). */
+@container server-name (max-width: 187.98px) {
+    .server-name-box[data-state="unreachable"] .server-row-badge,
+    .server-name-box[data-state="transferred"] .server-row-badge {
+        width: 22px;
+        padding-inline: 8px;
+        gap: 1rem;
+        overflow: hidden;
+    }
+
+    .server-name-box[data-state="unreachable"] .server-status-line[data-text="no"],
+    .server-name-box[data-state="transferred"] .server-status-line[data-text="no"] {
+        display: block;
+    }
+
+    .server-name-box[data-state="unreachable"] .server-state-label,
+    .server-name-box[data-state="transferred"] .server-state-label,
+    .server-name-box[data-state="unreachable"] .server-state-sep,
+    .server-name-box[data-state="transferred"] .server-state-sep {
+        display: inline;
+    }
+}
+
+@container server-name (max-width: 167.98px) {
+    .server-name-box[data-state="disabled"] .server-row-badge,
+    .server-name-box[data-state="unknown"] .server-row-badge {
+        width: 22px;
+        padding-inline: 8px;
+        gap: 1rem;
+        overflow: hidden;
+    }
+
+    .server-name-box[data-state="disabled"] .server-status-line[data-text="no"],
+    .server-name-box[data-state="unknown"] .server-status-line[data-text="no"] {
+        display: block;
+    }
+
+    .server-name-box[data-state="disabled"] .server-state-label,
+    .server-name-box[data-state="unknown"] .server-state-label,
+    .server-name-box[data-state="disabled"] .server-state-sep,
+    .server-name-box[data-state="unknown"] .server-state-sep {
+        display: inline;
+    }
+}
+
+@container server-name (max-width: 145.98px) {
+    .server-name-box[data-state="attention"] .server-row-badge {
+        width: 22px;
+        padding-inline: 8px;
+        gap: 1rem;
+        overflow: hidden;
+    }
+
+    .server-name-box[data-state="attention"] .server-status-line[data-text="no"] {
+        display: block;
+    }
+
+    .server-name-box[data-state="attention"] .server-state-label,
+    .server-name-box[data-state="attention"] .server-state-sep {
+        display: inline;
+    }
+}
+
+@container server-name (max-width: 139.98px) {
+    .server-name-box[data-state="online"] .server-row-badge {
+        width: 22px;
+        padding-inline: 8px;
+        gap: 1rem;
+        overflow: hidden;
+    }
+
+    .server-name-box[data-state="online"] .server-status-line[data-text="no"] {
+        display: block;
+    }
+
+    .server-name-box[data-state="online"] .server-state-label,
+    .server-name-box[data-state="online"] .server-state-sep {
+        display: inline;
+    }
+}
+
+/* A cut server name shows in full while its card or row link has keyboard focus (on hover the link
+   title has the full name). */
+.card-tile:has(> a:focus-visible) .server-name,
+.ui-table-row:has(> .ui-table-row-link:focus-visible) .server-name {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Server status note: why a server card or table row is not Online, as text after the badge, in the
+   badge tone (error: Disabled; warning: Issue). Neutral keeps the dim text color. */
+.server-status-note[data-tone="error"] {
+    color: var(--ui-error-text);
+}
+
+.server-status-note[data-tone="warning"] {
+    color: var(--ui-warning-text);
+}
+
+.ui-rings-note {
+    color: var(--coollabs-subtle);
+    font-size: 11.5px;
+}
+
+.ui-rings-inline .ui-rings-note {
+    line-height: 1.25rem;
+}
+
+/* Usage that is still loading (data-usage="loading" on a ring row or a server table cell): each value is a
+   faint bar, not "—", so loading never looks like a missing value. */
+[data-usage="loading"] :is(.ui-ring b, .ui-meter-value, .server-table-rate) {
+    display: inline-block;
+    min-width: 1.75rem;
+    border-radius: 3px;
+    background: var(--ui-fill, color-mix(in oklab, currentColor 10%, transparent));
+    color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-usage="loading"] :is(.ui-ring b, .ui-meter-value, .server-table-rate) {
+        animation: ui-usage-pulse 1.4s ease-in-out infinite;
+    }
+}
+
+@keyframes ui-usage-pulse {
+    50% {
+        opacity: 0.4;
+    }
+}
+
+/* ---------------------------------------------------------------- Gauge
+   Arc gauge (server page): a 270° arc in the brand color, amber from 70 %, red
+   from 90 % of full scale, a knob at the value, the label above and the readout
+   in the middle. A row is .ui-gauges; [data-off] fades it (no data). */
+.ui-gauges {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    justify-items: center;
+    transition: opacity 0.6s;
+}
+
+.ui-gauges[data-off] .ui-gauge {
+    opacity: 0.5;
+}
+
+@media (max-width: 900px) {
+    .ui-gauges {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.ui-gauges-note {
+    grid-column: 1 / -1;
+    color: var(--coollabs-subtle);
+    font-size: 12px;
+}
+
+.ui-gauge {
+    --gauge: var(--color-coollabs);
+    position: relative;
+    width: min(100%, 13.5rem);
+    aspect-ratio: 1;
+}
+
+.dark .ui-gauge {
+    --gauge: var(--color-brand-light);
+}
+
+.ui-gauge[data-tone="warn"] {
+    --gauge: var(--ui-warning, #f59e0b);
+}
+
+.ui-gauge[data-tone="bad"] {
+    --gauge: var(--ui-error);
+}
+
+.ui-gauge svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.ui-gauge path {
+    fill: none;
+    stroke-width: 10;
+    stroke-linecap: round;
+}
+
+.ui-gauge-track {
+    stroke: rgb(0 0 0 / 0.07);
+}
+
+.dark .ui-gauge-track {
+    stroke: rgb(255 255 255 / 0.08);
+}
+
+.ui-gauge-value {
+    stroke: var(--gauge);
+    transition: stroke 0.6s, stroke-dasharray 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ui-gauge[data-tone="none"] .ui-gauge-value {
+    stroke: transparent;
+}
+
+.ui-gauge-knob {
+    fill: #fff;
+    filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.4));
+    transition: cx 0.8s cubic-bezier(0.22, 1, 0.36, 1), cy 0.8s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s;
+}
+
+.ui-gauge text {
+    font-family: inherit;
+    text-anchor: middle;
+}
+
+.ui-gauge-label {
+    fill: rgb(0 0 0 / 0.5);
+    font-size: 8.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+}
+
+.ui-gauge-readout {
+    fill: #171717;
+    dominant-baseline: central;
+    font-size: 34px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+}
+
+.ui-gauge-unit {
+    fill: rgb(0 0 0 / 0.45);
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+}
+
+.ui-gauge-caption {
+    fill: rgb(0 0 0 / 0.55);
+    font-size: 8px;
+    font-weight: 500;
+}
+
+.ui-gauge-end {
+    fill: rgb(0 0 0 / 0.3);
+    font-size: 8.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.dark .ui-gauge-label,
+.dark .ui-gauge-unit {
+    fill: rgb(255 255 255 / 0.5);
+}
+
+.dark .ui-gauge-readout {
+    fill: var(--color-fg);
+}
+
+.dark .ui-gauge-caption {
+    fill: rgb(255 255 255 / 0.55);
+}
+
+.dark .ui-gauge-end {
+    fill: rgb(255 255 255 / 0.3);
+}
+
+.ui-gauge[data-tone="warn"] .ui-gauge-readout {
+    fill: var(--ui-warning, #f59e0b);
+}
+
+.ui-gauge[data-tone="bad"] .ui-gauge-readout {
+    fill: var(--ui-error);
+}
+
+/* ---------------------------------------------------------------- Meter
+   <x-ui.meter>. Usage in a table cell: a 60 × 4px bar on a faint track, the
+   ring tones (green, amber from 70 %, red from 90 %), the value after it. */
+.ui-meter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-meter-track {
+    display: block;
+    flex-shrink: 0;
+    width: 48px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--card-fg, currentColor) 10%, transparent);
+}
+
+.ui-meter-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ui-success, #10b981);
+    transition: width 400ms ease;
+}
+
+.ui-meter[data-tone="warn"] .ui-meter-fill {
+    background: var(--ui-warning, #f59e0b);
+}
+
+.ui-meter[data-tone="bad"] .ui-meter-fill {
+    background: var(--ui-error);
+}
+
+.ui-meter-value {
+    min-width: 2.75rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- Table
+   <x-ui.table>. The frame (.table-shell), the header band (.data-table-header),
+   and the rows (.data-table-row) are Coolify's base table classes in app.css;
+   the component renders them, so old and new tables share one look. This adds
+   the grid template, row lines, the real <table> mode, empty and loading rows,
+   row actions, and the stacked rows on small screens. */
+.ui-table {
+    min-width: 0;
+}
+
+.ui-table[data-cols] :is(.ui-table-head, .ui-table-row) {
+    grid-template-columns: var(--ui-table-cols);
+}
+
+.ui-table-scroll {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+
+.ui-table-scroll > :is(.ui-table-head, .ui-table-body),
+.ui-table-el {
+    min-width: var(--ui-table-min, 0);
+}
+
+/* Flex, so that a page can order its rows with `order` (client sorted lists). */
+.ui-table-body {
+    display: flex;
+    flex-direction: column;
+}
+
+.ui-table-body > .ui-table-row + :is(.ui-table-row, .ui-table-empty),
+.ui-table-body > form:not(:first-child) > .ui-table-row,
+.ui-table-body > .ui-table-row-details + .ui-table-row {
+    border-top: 1px solid var(--table-line);
+}
+
+/* The details panel of an expandable row (x-ui.table.row details slot) has the row's columns, gap and side
+   padding, so its content can start at a column (e.g. class="col-start-3") and follows a resize. */
+.ui-table[data-cols] .ui-table-row-details:not([hidden]) {
+    display: grid;
+    grid-template-columns: var(--ui-table-cols);
+    column-gap: 1rem;
+    padding-inline: 1rem;
+}
+
+.ui-table-th {
+    position: relative;
+    min-width: 0;
+}
+
+/* A header fills its column (the resize edge sits on the column line); its text aligns. */
+.ui-table-th[data-align="right"] {
+    text-align: right;
+}
+
+.ui-table-th[data-align="center"] {
+    text-align: center;
+}
+
+/* A checkbox wraps its box in a <label>: no margin of the settings form labels, so it sits on the middle line of
+   the row like the text next to it. */
+.ui-table label.ui-checkbox-label {
+    margin-bottom: 0;
+}
+
+.ui-table-cell[data-align="right"] {
+    justify-self: end;
+    text-align: right;
+}
+
+.ui-table-cell[data-align="center"] {
+    justify-self: center;
+    text-align: center;
+}
+
+/* Column lines (x-ui.table lines): a hairline between the columns over the full row height, as in
+   Gitbay's tables. The cells take the padding (10px 16px) instead of the row and the row gap. */
+.ui-table[data-lines] :is(.ui-table-head, .ui-table-row) {
+    column-gap: 0;
+    align-items: stretch;
+    padding: 0;
+}
+
+.ui-table[data-lines] :is(.ui-table-head, .ui-table-row) > :is(.ui-table-th, .ui-table-cell) {
+    align-content: center;
+    padding: 0.625rem 1rem;
+}
+
+.ui-table[data-lines] .ui-table-head > .ui-table-th {
+    padding-block: 0;
+}
+
+.ui-table[data-lines] .ui-table-th ~ .ui-table-th,
+.ui-table[data-lines] .ui-table-cell ~ .ui-table-cell,
+.ui-table[data-lines] .ui-table-el :is(th, td) + :is(th, td) {
+    border-left: 1px solid var(--table-line);
+}
+
+/* The cell fills its column (the line is its edge); right-aligned content goes to the end. */
+.ui-table[data-lines] .ui-table-cell[data-align="right"] {
+    justify-self: stretch;
+}
+
+.ui-table[data-lines] .ui-table-cell[data-align="right"]:is(.flex, .inline-flex) {
+    justify-content: flex-end;
+}
+
+.ui-table[data-lines] .ui-table-resize {
+    right: -4.5px;
+}
+
+/* Sort button of a keyed header (x-ui.table.th column="…"): the whole label. */
+.ui-table-sort {
+    max-width: 100%;
+}
+
+/* Resize edge: a 9px strip on the column line (the middle of the grid gap), a line on hover,
+   focus (← →) and drag. Not on the last column: it takes the rest of the width. */
+.ui-table-resize {
+    position: absolute;
+    top: 50%;
+    right: calc(-0.5rem - 4.5px);
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    width: 9px;
+    height: 2.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    transform: translateY(-50%);
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+}
+
+.ui-table-el .ui-table-resize {
+    right: -4.5px;
+}
+
+/* The focus shows as the accent line, not the global focus box. */
+.ui-table-resize:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.ui-table-resize::after {
+    content: "";
+    width: 1px;
+    height: 100%;
+    background: transparent;
+    transition: background-color 150ms;
+}
+
+.ui-table-resize:hover::after {
+    background: currentColor;
+    opacity: 0.35;
+}
+
+.ui-table-resize:focus-visible::after,
+.is-resizing .ui-table-resize:active::after {
+    background: var(--color-accent);
+    opacity: 1;
+}
+
+.ui-table-th:last-child > .ui-table-resize {
+    display: none;
+}
+
+.ui-table-scroll.is-resizing {
+    cursor: col-resize;
+    user-select: none;
+}
+
+/* Resized columns (uiTable): the kept widths beat the page's grid template. */
+.ui-table-scroll.is-resized :is(.ui-table-head, .ui-table-row) {
+    grid-template-columns: var(--ui-table-resized) !important;
+}
+
+/* Hidden columns (x-ui.table.columns): no header and no cells; uiTable takes their tracks out of the
+   template. !important: it also beats x-show and the page's display classes. */
+.ui-table [data-col-hidden] {
+    display: none !important;
+}
+
+/* "2 hidden" after the Columns label: the menu hides columns, so the button says it. */
+.ui-table-columns-count {
+    color: var(--card-fg-faint, #737373);
+    font-weight: 400;
+}
+
+/* Row link (x-ui.table.row link="…"): covers the row; controls in the cells stay above it. */
+.ui-table-row:has(> .ui-table-row-link) {
+    position: relative;
+    cursor: pointer;
+}
+
+.ui-table-row-link {
+    position: absolute;
+    inset: 0;
+    outline: none;
+}
+
+.ui-table-row:has(> .ui-table-row-link:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+/* Controls in the cells sit above the row link: a click or Enter on them never opens the row. */
+.ui-table-row:has(> .ui-table-row-link) :is(a, button, input, select, textarea, label, summary, [role="button"], [role="link"], [data-row-ignore], [data-tooltip], [x-data]):not(.ui-table-row-link) {
+    position: relative;
+    z-index: 1;
+}
+
+.ui-table-cell {
+    min-width: 0;
+    font-size: 13px;
+}
+
+a.ui-table-row {
+    color: inherit;
+}
+
+.ui-table-row[data-clickable] {
+    cursor: pointer;
+}
+
+.ui-table-row:is(a, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.ui-table-actions {
+    justify-self: end;
+}
+
+.ui-table-actions > div {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem;
+}
+
+.ui-table-empty > * {
+    padding: 1.25rem 1rem;
+    color: var(--coollabs-subtle);
+    font-size: 13px;
+    text-align: center;
+}
+
+.ui-table-loading:hover {
+    background: transparent;
+}
+
+.ui-table:not([data-cols]) .data-table-row.ui-table-loading {
+    grid-template-columns: repeat(var(--ui-table-loading-cols, 3), minmax(0, 1fr));
+}
+
+.ui-table-skeleton {
+    display: inline-block;
+    height: 0.75rem;
+    max-width: 100%;
+    border-radius: var(--ui-radius-sm, 4px);
+    background: color-mix(in oklab, currentColor 9%, transparent);
+    vertical-align: middle;
+    animation: ui-table-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes ui-table-pulse {
+    50% {
+        opacity: 0.45;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-table-skeleton {
+        animation: none;
+    }
+}
+
+.ui-table-footer {
+    border-top: 1px solid var(--table-line);
+    padding: 0.5rem 1rem;
+}
+/* The footer is the band of the pager: one line above it, and the pager at the padding of the cells. */
+.ui-table-footer > .pager {
+    min-height: 1.75rem;
+    border-top: 0;
+    padding-inline: 0;
+}
+/* A hidden pager or toolbar (hidden attribute, or Alpine x-show) leaves no empty band under the last row. */
+.ui-table-footer:not(:has(> :not([hidden], [style*="display: none"]))) {
+    display: none;
+}
+
+/* Real <table> (as="table"): the same header band, row height and lines. */
+.ui-table-el {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-table-el thead th {
+    height: 2.5rem;
+    padding: 0 1rem;
+    border-bottom: 1px solid var(--table-line);
+    background: var(--table-band);
+    color: var(--coollabs-subtle);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.dark .ui-table-el thead th {
+    color: var(--color-fg-faint);
+}
+
+.ui-table-el thead th:first-child {
+    border-top-left-radius: 9px;
+}
+
+.ui-table-el thead th:last-child {
+    border-top-right-radius: 9px;
+}
+
+.ui-table-el td {
+    height: 3rem;
+    padding: 0.625rem 1rem;
+    vertical-align: middle;
+}
+
+.ui-table-el tbody tr + tr td {
+    border-top: 1px solid var(--table-line);
+}
+
+.ui-table-el tbody .ui-table-row {
+    transition: background-color 0.15s;
+}
+
+.ui-table-el tbody .ui-table-row:hover {
+    background: var(--table-band);
+}
+
+/* Stacked rows below 640px: no header, one cell per line, the label on the left. */
+@media (max-width: 639.98px) {
+    .ui-table[data-collapse] .ui-table-head,
+    .ui-table[data-collapse] .ui-table-el thead {
+        display: none;
+    }
+
+    .ui-table[data-collapse] .ui-table-row,
+    .ui-table[data-collapse][data-cols] .ui-table-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.375rem;
+        padding: 0.75rem 1rem;
+    }
+
+    .ui-table[data-collapse] .ui-table-el tbody tr + tr {
+        border-top: 1px solid var(--table-line);
+    }
+
+    .ui-table[data-collapse] .ui-table-el td {
+        height: auto;
+        padding: 0;
+        border-top: 0;
+    }
+
+    .ui-table[data-collapse] :is(.ui-table-cell, .ui-table-th) {
+        justify-self: stretch;
+        text-align: left;
+    }
+
+    /* Stacked rows fit the screen: no sideways scroll for `min-width`. */
+    .ui-table[data-collapse] .ui-table-scroll > :is(.ui-table-head, .ui-table-body) {
+        min-width: 0;
+    }
+
+    .ui-table[data-collapse][data-lines] .ui-table-row {
+        align-items: start;
+        padding: 0.75rem 1rem;
+    }
+
+    .ui-table[data-collapse][data-lines] .ui-table-row > .ui-table-cell {
+        padding: 0;
+        border-left: 0;
+    }
+
+    .ui-table[data-collapse] .ui-table-cell[data-label] {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        text-align: right;
+    }
+
+    .ui-table[data-collapse] .ui-table-cell[data-label]::before {
+        content: attr(data-label);
+        flex-shrink: 0;
+        color: var(--coollabs-subtle);
+        font-size: 12px;
+        text-align: left;
+    }
+
+    .ui-table[data-collapse] .ui-table-actions > div {
+        justify-content: flex-start;
+    }
+}
+
+/* ---------------------------------------------------------------- Stat
+   <x-ui.stat>. stat: a big number on the collection card frame, a delta and a
+   hint. info: a fact tile (server page details) on a faint fill, an 18px grey
+   icon, a 12.5px label and a 15px semibold value on one line. */
+.ui-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 0.75rem;
+}
+
+.ui-stats[data-variant="info"] {
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+    gap: 0.5rem;
+}
+
+.ui-stat {
+    display: grid;
+    align-content: start;
+    gap: 0.375rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.875rem 1rem 1rem;
+    border: 1px solid var(--tile-line);
+    border-radius: var(--ui-radius-lg, 10px);
+    background: var(--tile-fill);
+}
+
+.ui-stat dd {
+    margin: 0;
+}
+
+.ui-stat-label {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--coollabs-subtle);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.125rem;
+}
+
+.dark .ui-stat-label {
+    color: var(--color-fg-faint);
+}
+
+.ui-stat-label > span:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ui-stat-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: #8a8a8a;
+}
+
+.ui-stat-icon svg {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.ui-stat-value {
+    min-width: 0;
+    color: #171717;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.dark .ui-stat-value {
+    color: var(--color-fg);
+}
+
+.ui-stat-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--coollabs-subtle);
+    font-size: 12px;
+}
+
+.ui-stat-delta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-stat-delta svg {
+    width: 0.75rem;
+    height: 0.75rem;
+}
+
+.ui-stat-delta[data-tone="good"] {
+    color: var(--color-success);
+}
+
+.ui-stat-delta[data-tone="bad"] {
+    color: var(--color-error);
+}
+
+.ui-stat-chart {
+    margin-top: 0.125rem;
+}
+
+.ui-stat-skeleton {
+    width: 6rem;
+    height: 1.5rem;
+}
+
+/* A linked tile (href): the <a> is the tile, its <dl> lays out as if it were. */
+.ui-stat-items {
+    display: contents;
+}
+
+a.ui-stat {
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+a.ui-stat:hover {
+    border-color: var(--tile-line-hover);
+    background: var(--tile-fill-hover);
+}
+
+a.ui-stat:focus-visible {
+    outline: 2px solid var(--color-coollabs);
+    outline-offset: 2px;
+}
+
+.ui-stat[data-variant="info"] {
+    gap: 0;
+    border: 0;
+    background: rgb(0 0 0 / 0.03);
+}
+
+.dark .ui-stat[data-variant="info"] {
+    background: rgb(255 255 255 / 0.045);
+}
+
+.ui-stat[data-variant="info"] .ui-stat-label {
+    display: grid;
+    gap: 0.625rem;
+    color: #737373;
+}
+
+.dark .ui-stat[data-variant="info"] .ui-stat-label {
+    color: var(--color-fg-faint);
+}
+
+.ui-stat[data-variant="info"] .ui-stat-value {
+    margin-top: 0.125rem;
+    overflow: hidden;
+    color: #262626;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dark .ui-stat[data-variant="info"] .ui-stat-value {
+    color: var(--color-fg);
+}
+
+.ui-stat[data-variant="info"] .ui-stat-skeleton {
+    height: 1rem;
+}
+
+/* ---------------------------------------------------------------- Heatmap
+   <x-ui.heatmap>: day cells in week columns, five levels of the accent. */
+.ui-heatmap {
+    --heatmap-cell: 0.75rem;
+    --heatmap-gap: 3px;
+    --heatmap-step: calc(var(--heatmap-cell) + var(--heatmap-gap));
+    --heatmap-accent: var(--color-coollabs);
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    color: var(--ui-fg-3);
+    font-size: 11px;
+}
+
+.dark .ui-heatmap {
+    --heatmap-accent: var(--color-brand-light);
+}
+
+.ui-heatmap[data-compact] {
+    --heatmap-cell: 0.5rem;
+    --heatmap-gap: 2px;
+    font-size: 10px;
+}
+
+.ui-heatmap-scroll {
+    display: flex;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.25rem;
+    margin: -0.25rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.ui-heatmap-days {
+    position: relative;
+    flex: none;
+    width: 1.6rem;
+    height: calc(var(--heatmap-step) * 7 - var(--heatmap-gap));
+}
+
+.ui-heatmap-days[data-months] {
+    margin-top: calc(1em + 0.3rem);
+}
+
+.ui-heatmap-days span {
+    position: absolute;
+    top: calc(var(--row) * var(--heatmap-step));
+    display: flex;
+    align-items: center;
+    height: var(--heatmap-cell);
+}
+
+.ui-heatmap-main {
+    display: grid;
+    gap: 0.3rem;
+}
+
+.ui-heatmap-months {
+    position: relative;
+    height: 1em;
+    line-height: 1;
+}
+
+.ui-heatmap-months span {
+    position: absolute;
+    left: calc(var(--col) * var(--heatmap-step));
+    white-space: nowrap;
+}
+
+.ui-heatmap-cells {
+    display: grid;
+    gap: var(--heatmap-gap);
+    border-radius: 0.2rem;
+    outline: none;
+}
+
+.ui-heatmap-row {
+    display: grid;
+    grid-auto-columns: var(--heatmap-cell);
+    grid-auto-flow: column;
+    gap: var(--heatmap-gap);
+}
+
+.ui-heatmap-cell {
+    --heatmap-fill: color-mix(in oklab, currentColor 9%, transparent);
+    position: relative;
+    display: block;
+    width: var(--heatmap-cell);
+    height: var(--heatmap-cell);
+    border-radius: calc(var(--heatmap-cell) * 0.22);
+    background: var(--heatmap-fill);
+    transition: transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 200ms ease;
+}
+
+.ui-heatmap-cell[data-level="1"] {
+    --heatmap-fill: color-mix(in oklab, var(--heatmap-accent) 30%, transparent);
+}
+
+.ui-heatmap-cell[data-level="2"] {
+    --heatmap-fill: color-mix(in oklab, var(--heatmap-accent) 55%, transparent);
+}
+
+.ui-heatmap-cell[data-level="3"] {
+    --heatmap-fill: color-mix(in oklab, var(--heatmap-accent) 80%, transparent);
+}
+
+.ui-heatmap-cell[data-level="4"] {
+    --heatmap-fill: var(--heatmap-accent);
+}
+
+.ui-heatmap-cell[data-pad] {
+    visibility: hidden;
+}
+
+@media (hover: hover) {
+    .ui-heatmap-row .ui-heatmap-cell:not([data-pad]):hover {
+        z-index: 1;
+        transform: scale(1.35);
+        box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 30%, transparent);
+    }
+}
+
+.ui-heatmap-cells:focus-visible .ui-heatmap-cell[data-active] {
+    z-index: 1;
+    box-shadow: 0 0 0 2px var(--color-base, #fff), 0 0 0 4px var(--heatmap-accent);
+}
+
+.ui-heatmap-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    font-size: 12px;
+}
+
+.ui-heatmap-summary {
+    min-width: 0;
+}
+
+.ui-heatmap-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--heatmap-gap);
+}
+
+.ui-heatmap-legend .ui-heatmap-cell:first-of-type {
+    margin-inline-start: 0.25rem;
+}
+
+.ui-heatmap-legend .ui-heatmap-cell:last-of-type {
+    margin-inline-end: 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-heatmap-cell {
+        transition: none;
+    }
+}
+
+/* ---------------------------------------------------------------- Charts
+   The card of a chart (header, height, states), and
+   <x-ui.chart.sparkline> (pure SVG). Axis text and grid lines use the table
+   tokens so charts sit quietly on their card. */
+.ui-chart {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+    margin: 0;
+}
+
+.ui-chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.ui-chart-title {
+    color: var(--card-fg, inherit);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ui-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    color: var(--coollabs-subtle);
+    font-size: 12px;
+}
+
+.ui-chart-body {
+    position: relative;
+    min-width: 0;
+}
+
+.ui-chart-canvas {
+    width: 100%;
+}
+
+.ui-chart[data-state] .ui-chart-canvas {
+    visibility: hidden;
+}
+
+.ui-chart-state {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border: 1px dashed var(--table-line);
+    border-radius: var(--ui-radius-lg, 10px);
+    color: var(--coollabs-subtle);
+    font-size: 13px;
+}
+
+.ui-chart-state:not([data-skeleton]) {
+    padding: 1rem 1.5rem;
+    text-align: center;
+    text-wrap: balance;
+}
+
+.ui-chart-skeleton {
+    width: 60%;
+    height: 50%;
+    border-radius: var(--ui-radius, 8px);
+}
+
+/* x-ui.area-chart loading: a skeleton in the shape of a chart (no frame), drawn in the faint text color. */
+.ui-chart-state[data-skeleton] {
+    place-items: stretch;
+    border: 0;
+}
+.ui-area-chart-ghost {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 1rem;
+    gap: 0.375rem 0.5rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.25rem 0 0;
+    color: var(--ui-fg-3);
+}
+.ui-area-chart-ghost i {
+    display: block;
+    height: 0.4375rem;
+    border-radius: 3px;
+    background: color-mix(in oklab, currentColor 14%, transparent);
+}
+.ui-area-chart-ghost-ticks {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 0.25rem;
+}
+.ui-area-chart-ghost-ticks i { width: 1.25rem; }
+.ui-area-chart-ghost-ticks i:nth-child(2n) { width: 1rem; }
+.ui-area-chart-ghost-plot {
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px;
+}
+.ui-area-chart-ghost-plot svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.ui-area-chart-ghost-grid {
+    stroke: color-mix(in oklab, currentColor 14%, transparent);
+    stroke-dasharray: 3 4;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+.ui-area-chart-ghost-area { fill: color-mix(in oklab, currentColor 8%, transparent); }
+.ui-area-chart-ghost-line {
+    fill: none;
+    stroke: color-mix(in oklab, currentColor 24%, transparent);
+    stroke-linecap: round;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+/* The shimmer: a light band that sweeps across the plot. */
+.ui-area-chart-ghost-plot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to right, transparent, var(--ui-shimmer), transparent);
+    transform: translateX(-100%);
+}
+.ui-area-chart-ghost-axis {
+    display: flex;
+    grid-column: 2;
+    align-items: center;
+    justify-content: space-between;
+}
+.ui-area-chart-ghost-axis i { width: 2.25rem; }
+.ui-area-chart-ghost-axis i:last-child { width: 1.5rem; }
+/* The legend values while loading: placeholders instead of "—". */
+.ui-area-chart[data-loading] .ui-area-chart-value {
+    display: inline-block;
+    min-width: 1.75rem;
+    border-radius: 3px;
+    background: color-mix(in oklab, var(--ui-fg-3) 14%, transparent);
+    color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .ui-area-chart-ghost-plot::after { animation: ui-shimmer 1.6s ease-in-out infinite; }
+    .ui-area-chart[data-loading] .ui-area-chart-value { animation: ui-usage-pulse 1.4s ease-in-out infinite; }
+}
+
+.ui-sparkline {
+    display: block;
+    width: 100%;
+    overflow: visible;
+}
+
+.ui-sparkline-line {
+    fill: none;
+    stroke: var(--ui-spark, var(--color-coollabs));
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.ui-sparkline-area {
+    fill: color-mix(in oklab, var(--ui-spark, var(--color-coollabs)) 12%, transparent);
+}
+
+.dark .ui-sparkline-line {
+    stroke: var(--ui-spark, var(--color-brand-light));
+}
+
+.dark .ui-sparkline-area {
+    fill: color-mix(in oklab, var(--ui-spark, var(--color-brand-light)) 14%, transparent);
+}
+
+.ui-sparkline-live {
+    position: relative;
+    width: 100%;
+}
+
+.ui-sparkline-dot {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
+    border: 1.5px solid light-dark(#fff, #181818);
+    border-radius: 99px;
+    background: var(--ui-spark, var(--color-coollabs));
+    pointer-events: none;
+}
+
+.ui-sparkline-tip {
+    position: fixed;
+    z-index: 100;
+    display: grid;
+    gap: 1px;
+    transform: translateX(-50%);
+    border: 1px solid var(--table-line);
+    border-radius: 8px;
+    background: light-dark(#fff, #1f1f21);
+    color: var(--ui-fg);
+    padding: 5px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+}
+
+.ui-sparkline-tip span {
+    color: var(--coollabs-subtle);
+    font-size: 11px;
+}
+
+/* ---------------------------------------------------------------- Area chart (x-ui.area-chart, uiAreaChart())
+   A card with the title and unit, the legend on the right, and an SVG chart drawn by the page: the values at the edge
+   of the title, the plot to the edge of the legend, the first time label at the plot start and "now" at its right
+   edge. The hover is HTML over the SVG. Line colors: --area-line-<key>. */
+.ui-area-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.875rem 1rem 0.625rem;
+    border: 1px solid var(--table-line);
+    border-radius: var(--ui-radius-lg, 12px);
+    background: color-mix(in srgb, var(--ui-fg) 0.6%, transparent);
+}
+.ui-area-chart-unit {
+    margin-left: 0.25rem;
+    color: var(--ui-fg-3);
+    font-size: 12px;
+    font-weight: 400;
+}
+.ui-area-chart-legend:not(#_) {
+    gap: 0.25rem 1rem;
+}
+.ui-area-chart-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 12px;
+}
+.ui-area-chart-swatch {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+.ui-area-chart-name {
+    color: var(--ui-fg);
+    font-weight: 500;
+}
+.ui-area-chart-value {
+    color: var(--ui-fg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.ui-area-chart-body:not(#_) {
+    position: relative;
+    flex: 1;
+    color: var(--ui-fg-3);
+}
+.ui-area-chart-svg {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    touch-action: pan-y;
+}
+.ui-area-chart-svg .ui-area-chart-grid {
+    stroke: var(--table-line);
+    stroke-dasharray: 3 4;
+}
+.ui-area-chart-svg .ui-area-chart-tick {
+    fill: var(--ui-fg-3);
+    font-size: 11px;
+}
+.ui-area-chart-svg .ui-area-chart-line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+/* The hover: a dashed line at the time, a marker on each line, and the values beside it. */
+.ui-area-chart-hover {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.ui-area-chart-cross {
+    position: absolute;
+    width: 0;
+    border-left: 1px dashed color-mix(in srgb, var(--ui-fg-3) 70%, transparent);
+    transition: left 90ms ease-out;
+}
+.ui-area-chart-marker {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 99px;
+    box-shadow: 0 0 0 2px light-dark(#fff, #181818);
+    transform: translate(-50%, -50%);
+    transition: left 90ms ease-out, top 90ms ease-out;
+}
+.ui-area-chart-tooltip {
+    position: absolute;
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--table-line);
+    border-radius: 10px;
+    background: light-dark(#fff, #1f1f21);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+    color: var(--ui-fg);
+    font-size: 12px;
+    white-space: nowrap;
+    transform: translateX(12px);
+    transition: left 90ms ease-out, transform 120ms ease-out;
+}
+.ui-area-chart-tooltip[data-flip] {
+    transform: translateX(calc(-100% - 12px));
+}
+/* Rows share one grid (dot, name, value, amount), so the values and amounts line up under each other. The columns are
+   as wide as their content and the spaces are margins: a chart without amounts has no empty column. */
+.ui-area-chart-tooltip {
+    grid-template-columns: auto auto auto auto;
+    column-gap: 0;
+}
+.ui-area-chart-tooltip-row .ui-area-chart-dot {
+    margin-right: 0.375rem;
+}
+.ui-area-chart-tooltip-amount {
+    margin-left: 0.5rem;
+}
+.ui-area-chart-tooltip-time {
+    grid-column: 1 / -1;
+    color: var(--ui-fg-3);
+    font-size: 11px;
+}
+.ui-area-chart-tooltip-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+}
+.ui-area-chart-tooltip-row b {
+    margin-left: 0.75rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.ui-area-chart-tooltip-name,
+.ui-area-chart-tooltip-amount {
+    color: var(--ui-fg-3);
+}
+.ui-area-chart-dot {
+    display: inline-block;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 99px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .ui-area-chart-cross,
+    .ui-area-chart-marker,
+    .ui-area-chart-tooltip {
+        transition: none;
+    }
+}
+
+/* ---------------------------------------------------------------- Logs
+   <x-ui.logs>: the one log viewer. Small shared controls and an x-ui.table with its pager. The Coolify view
+   uses the table's own row, cell and details classes; rows are built by resources/js/log-format.js and only
+   the current page exists. */
+.ui-logs-root {
+    min-width: 0;
+}
+
+.ui-logs {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.runtime-log-shell .ui-logs {
+    padding: 0 0.75rem 0.75rem;
+}
+
+.ui-logs[data-log-viewer="fullscreen"] {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    overflow-y: auto;
+    padding: 1rem;
+    background: var(--coollabs-base);
+}
+
+.dark .ui-logs[data-log-viewer="fullscreen"] {
+    background: var(--color-log);
+}
+
+.ui-logs-toolbar {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.ui-logs-title {
+    margin-right: auto;
+    color: var(--ui-fg-2);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.ui-logs-matches {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.125rem;
+}
+
+.ui-logs-match-count,
+.ui-logs-count {
+    color: var(--ui-fg-3);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ui-logs-match-count {
+    margin-right: 0.25rem;
+}
+
+.ui-logs-trigger-text {
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Every menu of the viewer: the compact rows of <x-ui.menu size="sm">. */
+.ui-logs-menu {
+    max-height: min(36rem, calc(100dvh - 2rem));
+}
+
+.ui-logs-menu .ui-menu-heading {
+    padding: 0.25rem 0.5rem 0.125rem;
+}
+
+.ui-logs-menu .ui-option-check {
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 4px;
+}
+
+.ui-logs-menu .ui-option-check svg {
+    width: 0.625rem;
+    height: 0.625rem;
+}
+
+.ui-logs-level-option {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+/* One compact menu row: label, All, and a small number field. */
+.ui-logs-lines {
+    display: grid;
+    gap: 0.375rem;
+    padding: 0.125rem 0.5rem 0.25rem;
+    font-size: 12.5px;
+    line-height: 1.125rem;
+}
+
+.ui-logs-lines-head {
+    display: flex;
+    min-height: 1.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.ui-logs-lines-label {
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.ui-logs-lines-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 1.5rem;
+    padding: 0 0.375rem;
+    border: 1px solid var(--input-line);
+    border-radius: var(--ui-radius-item, 6px);
+    background: var(--input-bg);
+    color: var(--ui-fg);
+    font-size: 12.5px;
+    line-height: 1.125rem;
+    outline: none;
+    appearance: textfield;
+}
+
+.ui-logs-lines-input::-webkit-outer-spin-button,
+.ui-logs-lines-input::-webkit-inner-spin-button {
+    margin: 0;
+    appearance: none;
+}
+
+.ui-logs-lines-input:focus {
+    border-color: var(--color-accent);
+}
+
+.ui-logs-menu-note {
+    padding: 0.375rem 0.5rem;
+    color: var(--ui-fg-3);
+    font-size: 11.5px;
+    line-height: 1rem;
+}
+
+.ui-logs-state {
+    display: flex;
+    min-height: 9rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    padding: 1.5rem;
+    color: var(--ui-fg-3);
+    font-size: 13px;
+    text-align: center;
+}
+
+.ui-logs-state p {
+    font-weight: 500;
+}
+
+.ui-logs-state div > span {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: 12px;
+}
+
+.ui-logs-list {
+    width: 100%;
+}
+
+.ui-logs-page-row {
+    width: 100%;
+}
+
+.ui-logs[data-wrap="false"]:is([data-log-view="plain"], [data-log-view="json"]) .ui-logs-page-row {
+    width: max-content;
+    min-width: 100%;
+}
+
+/* The rows sit one level deeper than in x-ui.table: the same line between them. */
+.ui-logs-page-row + .ui-logs-page-row > .ui-table-row {
+    border-top: 1px solid var(--table-line);
+}
+
+.ui-logs-page-row[data-current-match] > :is(.ui-table-row, .ui-logs-row) {
+    background: color-mix(in srgb, var(--ui-warning) 12%, transparent);
+}
+
+.ui-logs[data-color="true"] [data-log-level="error"] .ui-logs-message { color: var(--ui-error-text); }
+.ui-logs[data-color="true"] [data-log-level="warning"] .ui-logs-message { color: var(--ui-warning-text); }
+.ui-logs[data-color="true"] [data-log-level="info"] .ui-logs-message { color: var(--ui-blue-text); }
+.ui-logs[data-color="true"] [data-log-level="debug"] .ui-logs-message { color: var(--ui-accent-text); }
+/* With level colors the whole message has the color of its level. */
+.ui-logs[data-color="true"] .ui-logs-message [class*="ui-code-"],
+.ui-logs[data-color="true"] .ui-logs-message .ui-logs-token { color: inherit; font-style: normal; }
+
+/* Syntax colors of log text: the .ui-code-* colors, and these for values that have a meaning. */
+.ui-logs-token[data-token-level="error"] { color: var(--ui-error-text); }
+.ui-logs-token[data-token-level="warning"] { color: var(--ui-warning-text); }
+.ui-logs-token[data-token-level="info"] { color: var(--ui-blue-text); }
+.ui-logs-token[data-token-level="debug"] { color: var(--ui-accent-text); }
+.ui-logs-token[data-token-level="ok"] { color: var(--ui-success-text); }
+
+@media (max-width: 639.98px) {
+    /* Stacked rows: the details use the full width. */
+    .ui-logs-table[data-cols] .ui-table-row-details:not([hidden]) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ui-logs-table [data-log-details] {
+        grid-column: 1 / -1;
+    }
+
+    .ui-logs-table [data-log-details] > div {
+        min-width: 0;
+    }
+}
+
+/* Plain text and JSON: log lines in the same frame. */
+.ui-logs-row {
+    font-family: var(--font-logs);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.ui-logs-source {
+    margin-right: 0.625rem;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.ui-logs[data-log-view="plain"] .ui-logs-row {
+    padding: 0 0.75rem;
+    line-height: 1.45;
+    white-space: pre;
+}
+
+.ui-logs[data-log-view="plain"][data-wrap="true"] .ui-logs-row {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.ui-logs[data-log-view="json"] .ui-logs-row {
+    padding: 0.375rem 0.75rem;
+    border-bottom: 1px solid var(--ui-line);
+}
+
+.ui-logs:is([data-log-view="plain"], [data-log-view="json"]) .ui-logs-row[data-log-level="error"] { box-shadow: inset 2px 0 var(--ui-error); }
+.ui-logs:is([data-log-view="plain"], [data-log-view="json"]) .ui-logs-row[data-log-level="warning"] { box-shadow: inset 2px 0 var(--ui-warning); }
+.ui-logs:is([data-log-view="plain"], [data-log-view="json"]) .ui-logs-row[data-log-level="info"] { box-shadow: inset 2px 0 var(--ui-blue); }
+.ui-logs:is([data-log-view="plain"], [data-log-view="json"]) .ui-logs-row[data-log-level="debug"] { box-shadow: inset 2px 0 var(--ui-accent); }
+
+.ui-logs-json {
+    display: block;
+    color: var(--ui-fg-3);
+    white-space: pre;
+}
+
+.ui-logs[data-wrap="true"] .ui-logs-json {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.ui-logs-json-key { color: var(--ui-fg); }
+.ui-logs-json-string { color: var(--ui-success-text); }
+.ui-logs-json-number { color: var(--ui-blue-text); }
+.ui-logs-json-boolean { color: var(--ui-warning-text); }
+.ui-logs-json-null { color: var(--ui-fg-3); font-style: italic; }
+
+/* ---------------------------------------------------------------- Code
+   <x-ui.code> (inline) and <x-ui.code.block>: 12px mono, 8px radius, 1px
+   border, the control fill. */
+.ui-code {
+    padding: 0.0625rem 0.3125rem;
+    border: 1px solid var(--input-line);
+    border-radius: var(--ui-radius-sm, 5px);
+    background: var(--input-bg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.ui-code-block {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--input-line);
+    border-radius: var(--ui-radius, 8px);
+    background: var(--input-bg);
+}
+
+.ui-code-head {
+    display: flex;
+    min-height: 2.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.125rem 0.25rem 0.125rem 0.75rem;
+    border-bottom: 1px solid var(--input-line);
+    color: var(--coollabs-subtle);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.ui-code-pre {
+    max-height: var(--ui-code-max, none);
+    margin: 0;
+    padding: 0.75rem;
+    overflow: auto;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.6;
+    tab-size: 4;
+    outline: none;
+}
+
+.ui-code-pre:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.ui-code-block[data-wrap] .ui-code-pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ui-code-block[data-lines] .ui-code-pre code {
+    counter-reset: ui-code-line;
+}
+
+.ui-code-block[data-lines] .ui-code-line::before {
+    display: inline-block;
+    width: 2.5rem;
+    margin-right: 0.75rem;
+    color: var(--coollabs-subtle);
+    content: counter(ui-code-line);
+    counter-increment: ui-code-line;
+    opacity: 0.7;
+    text-align: right;
+    user-select: none;
+}
+
+/* Syntax colors (yaml, env, caddyfile, html: App\Support\CodeHighlight): the colors of the web library. */
+.ui-code-key { color: light-dark(#2563eb, #93c5fd); }
+.ui-code-string { color: light-dark(#15803d, #4ade80); }
+.ui-code-number { color: light-dark(#b45309, #fbbf24); }
+.ui-code-punct { color: var(--coollabs-subtle); }
+.ui-code-comment { color: var(--coollabs-subtle); font-style: italic; }
+.ui-code-site { color: light-dark(#7c3aed, #c4b5fd); }
+.ui-code-matcher { color: light-dark(#be185d, #f9a8d4); }
+.ui-code-placeholder { color: light-dark(#0e7490, #67e8f9); }
+.ui-code-attr { color: light-dark(#7c3aed, #c4b5fd); }
+
+/* ---------------------------------------------------------------- Files
+   <x-ui.files>: FileEditor of the web library, read-only (TreePane + FileTree, FileTabs, FileView + CodeLines,
+   FolderView). Side by side from a 48rem wide component (a container query, not the window), else the tree (at most
+   12rem of rows) over the file. The library's tokens: frames as the tables (--table-line, 10px), header bands
+   (--table-band), 28px tree rows, 13px text, 12px meta. */
+/* Without a line limit (lines=false) it has no height of its own: the page gives one, and the panes fill it. */
+.ui-files {
+    container-type: inline-size;
+    min-height: 0;
+}
+.ui-files-grid {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    height: 100%;
+    min-height: 0;
+}
+@container (min-width: 48rem) {
+    .ui-files-grid {
+        grid-template-columns: 17rem minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+    }
+}
+/* One file without the TreePane (tree=false): the file view takes the whole width. */
+.ui-files-grid[data-single] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+}
+.ui-files-pane,
+.ui-files-view,
+.ui-files-tabs {
+    overflow: hidden;
+    border: 1px solid var(--table-line);
+    border-radius: var(--ui-radius-card, 10px);
+}
+.ui-files-pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.ui-files-band {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.5rem;
+    padding: 0 0.5rem 0 1rem;
+    border-bottom: 1px solid var(--table-line);
+    background: var(--table-band);
+    font-size: 13px;
+}
+.ui-files-band-name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--card-fg);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ui-files-badge {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+}
+.ui-files-meta {
+    flex-shrink: 0;
+    color: var(--ui-fg-3);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.ui-files-icon {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    user-select: none;
+}
+.ui-files-tree {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.25rem 0;
+}
+@container (max-width: calc(48rem - 1px)) {
+    .ui-files-tree {
+        max-height: 12rem;
+    }
+}
+.ui-files-level {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.ui-files-row {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    width: 100%;
+    height: 1.75rem;
+    padding-right: 0.5rem;
+    color: color-mix(in srgb, var(--card-fg) 85%, transparent);
+    font-size: 13px;
+    text-align: left;
+    outline: none;
+    cursor: pointer;
+    transition: background-color 150ms;
+}
+.ui-files-row:hover,
+.ui-files-row:focus-visible {
+    background: var(--table-band);
+}
+.ui-files-row:focus-visible {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-accent) 60%, transparent);
+}
+.ui-files-row[data-active] {
+    background: var(--table-band);
+    color: var(--card-fg);
+    font-weight: 500;
+}
+.ui-files-row-name {
+    min-width: 0;
+    margin-left: 0.25rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* Small and dim, like the nav's folder chevrons; brighter on hover. */
+.ui-files-chevron {
+    width: 12px;
+    height: 12px;
+    margin: 0 1px;
+    flex-shrink: 0;
+    color: var(--ui-fg-3);
+    opacity: 0.5;
+    transition: rotate 150ms, opacity 150ms;
+}
+.ui-files-row:hover .ui-files-chevron {
+    opacity: 0.9;
+}
+.ui-files-chevron-space {
+    width: 0.875rem;
+    flex-shrink: 0;
+}
+.ui-files-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 24rem;
+}
+@container (min-width: 48rem) {
+    .ui-files-main {
+        min-height: 0;
+    }
+}
+.ui-files-tabs {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.25rem;
+    height: 2.5rem;
+    padding: 0 0.25rem;
+    overflow-x: auto;
+    background: var(--table-band);
+    scrollbar-width: none;
+}
+.ui-files-tab {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    height: 2rem;
+    border-radius: var(--ui-radius-item, 6px);
+    color: var(--ui-fg-3);
+    font-size: 13px;
+    transition: background-color 150ms, color 150ms;
+}
+.ui-files-tab:hover {
+    background: var(--table-band);
+    color: var(--card-fg);
+}
+.ui-files-tab[data-active] {
+    background: var(--ui-fill);
+    color: var(--card-fg);
+}
+.ui-files-tab-open {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 100%;
+    padding: 0 0.25rem 0 0.625rem;
+    cursor: pointer;
+}
+.ui-files-tab-name {
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ui-files-tab-close {
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-right: 0.25rem;
+    border-radius: 4px;
+    color: var(--ui-fg-3);
+    cursor: pointer;
+}
+.ui-files-tab-close:hover {
+    background: var(--ui-fill-hover);
+    color: var(--card-fg);
+}
+.ui-files-tab:not([data-active]) .ui-files-tab-close svg {
+    opacity: 0;
+}
+.ui-files-tab:hover .ui-files-tab-close svg {
+    opacity: 1;
+}
+.ui-files-body {
+    flex: 1;
+    min-height: 0;
+}
+.ui-files-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    /* clip, not hidden: the caret of the editor must not scroll the frame away from its header. */
+    overflow: clip;
+}
+.ui-files-folder {
+    height: 100%;
+    overflow-y: auto;
+}
+.ui-files-folder .ui-files-view {
+    height: auto;
+    max-height: 70vh;
+}
+.ui-files-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    background: var(--island-bg, var(--card-bg, Canvas));
+}
+/* CodeLines: 12px mono, 20px lines; the gutter stays put while the code scrolls sideways. */
+.ui-files-code {
+    display: flex;
+    width: max-content;
+    min-width: 100%;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.25rem;
+    tab-size: 4;
+}
+.ui-files-gutter {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    flex-shrink: 0;
+    padding: 0 0.75rem;
+    border-right: 1px solid var(--table-line);
+    background: var(--island-bg, var(--card-bg, Canvas));
+    color: color-mix(in srgb, var(--ui-fg-3) 60%, transparent);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+}
+.ui-files-gutter > span,
+.ui-files-line {
+    display: block;
+}
+.ui-files-code > code {
+    flex: 1;
+    min-width: 0;
+    padding: 0 0.75rem;
+}
+/* The space above and below the lines stays in place while they scroll, so no line shows cut in it. */
+.ui-files-gutter::before,
+.ui-files-gutter::after,
+.ui-files-code code::before,
+.ui-files-code code::after {
+    content: "";
+    position: sticky;
+    z-index: 1;
+    display: block;
+    height: 0.75rem;
+    margin-inline: -0.75rem;
+    background: var(--island-bg, var(--card-bg, Canvas));
+    pointer-events: none;
+}
+.ui-files-gutter::before,
+.ui-files-code code::before {
+    top: 0;
+}
+.ui-files-gutter::after,
+.ui-files-code code::after {
+    bottom: 0;
+}
+.ui-files-line {
+    position: relative;
+}
+.ui-files-guide {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    pointer-events: none;
+    /* Very subtle: the lighter line color at 60 %, so the guides help the eye without drawing it. */
+    background-image: repeating-linear-gradient(to right, color-mix(in oklab, var(--ui-line) 60%, transparent) 0 1px, transparent 1px 2ch);
+}
+/* "Lines" and its number in the file header: x-ui.input with a prefix, at the height of the header controls. */
+/* The settings pages give every <label> a bottom margin, which would push the field above the centre of the band. */
+.ui-files .ui-files-band .ui-files-limit {
+    display: block;
+    flex-shrink: 0;
+    width: 5.25rem;
+    margin: 0 0.25rem 0 0;
+}
+.ui-files .ui-files-limit .input {
+    gap: 0.375rem;
+    height: var(--ui-h-sm);
+    padding: 0 0.5rem;
+    border-radius: var(--ui-radius-sm, 5px);
+    font-size: 12px;
+}
+.ui-files .ui-files-limit .ui-input-affix {
+    margin-right: 0;
+}
+.ui-files-limit-input {
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    appearance: textfield;
+}
+.ui-files-limit-input::-webkit-inner-spin-button,
+.ui-files-limit-input::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+}
+/* The line limit. --ui-files-code: --ui-files-lines lines (20px each), the 12px strips above and below, and the sideways
+   scrollbar when it takes room (--ui-files-bar, measured by uiFiles). */
+.ui-files[data-capped] {
+    --ui-files-code: calc(var(--ui-files-lines) * 1.25rem + 1.5rem + var(--ui-files-bar, 0px));
+}
+.ui-files[data-capped] .ui-files-grid {
+    height: auto;
+}
+.ui-files[data-capped] .ui-files-main {
+    min-height: 0;
+}
+/* With the tree (as FileEditor of n4): the file area has one fixed height, the tabs, the band and the code, so opening
+   another file moves nothing on the page. A file's frame fills it, also a short file, and its code scrolls inside. */
+.ui-files[data-capped] .ui-files-grid:not([data-single]) {
+    --ui-files-area: max(16rem, calc(var(--ui-files-code) + 5.75rem + 2px));
+    grid-template-rows: auto var(--ui-files-area);
+}
+@container (min-width: 48rem) {
+    .ui-files[data-capped] .ui-files-grid:not([data-single]) {
+        grid-template-rows: var(--ui-files-area);
+    }
+}
+/* One file (tree=false): nothing else opens, so it is only as tall as its lines. */
+.ui-files[data-capped] .ui-files-grid[data-single] {
+    grid-template-rows: auto;
+}
+.ui-files[data-capped] .ui-files-grid[data-single] .ui-files-body,
+.ui-files[data-capped] .ui-files-grid[data-single] .ui-files-scroll {
+    flex: none;
+}
+.ui-files[data-capped] .ui-files-grid[data-single] .ui-files-view {
+    height: auto;
+}
+.ui-files[data-capped] .ui-files-grid[data-single] .ui-files-scroll {
+    max-height: var(--ui-files-code);
+}
+.ui-files[data-capped] .ui-files-folder .ui-files-view {
+    height: auto;
+    max-height: none;
+}
+.ui-files[data-capped] .ui-files-folder .ui-files-scroll {
+    flex: none;
+    max-height: var(--ui-files-code);
+}
+/* The editor: a textarea with invisible text exactly over the colored lines. It is as large as the code and never
+   scrolls itself, so the two cannot drift apart. */
+.ui-files-edit {
+    position: relative;
+    display: block;
+    flex: 1;
+    min-width: 0;
+}
+.ui-files-edit > code {
+    display: block;
+    padding: 0 0.75rem;
+}
+.ui-files .ui-files-edit .ui-files-input {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0.75rem;
+    overflow: hidden;
+    resize: none;
+    border: 0;
+    border-radius: 0;
+    outline: 0;
+    background: transparent;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: var(--card-fg);
+    font: inherit;
+    letter-spacing: inherit;
+    tab-size: inherit;
+    white-space: pre;
+}
+/* Beats the focus ring of form fields in the settings pages: the frame shows the focus. */
+.ui-files .ui-files-edit .ui-files-input.ui-files-input:focus:focus-visible,
+.ui-files .ui-files-edit .ui-files-input.ui-files-input:focus {
+    border: 0;
+    outline: 0;
+    box-shadow: none !important;
+}
+.ui-files-input::selection {
+    background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+}
+.ui-files-view:has(.ui-files-input:focus-visible) {
+    border-color: var(--color-accent);
+}
+/* Phones get 16px in every field (app.css, against the zoom of iOS): the lines under the textarea follow it. */
+@media (max-width: 767px) {
+    .ui-files-edit > code {
+        font-size: 16px;
+    }
+}
+
+/* ---------------------------------------------------------------- Waterfall
+   <x-ui.waterfall>, the web library's: labels as wide as the longest (at most 40 %), the timeline, the values; 12px. */
+.ui-waterfall {
+    display: grid;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr) max-content;
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    font-size: 12px;
+}
+.ui-waterfall-axis,
+.ui-waterfall-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+}
+.ui-waterfall-ticks {
+    position: relative;
+    height: 1rem;
+    color: var(--ui-fg-3);
+    font-variant-numeric: tabular-nums;
+}
+.ui-waterfall-tick {
+    position: absolute;
+    top: 0;
+    white-space: nowrap;
+}
+.ui-waterfall-row {
+    padding: 0.25rem 0;
+    border-radius: var(--ui-radius-item, 6px);
+    outline: none;
+    transition: opacity 150ms;
+}
+.ui-waterfall-row:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 60%, transparent);
+}
+.ui-waterfall-row[data-faded] {
+    opacity: 0.45;
+}
+.ui-waterfall-label {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--ui-fg-2, var(--card-fg));
+}
+.ui-waterfall-indent {
+    width: 1px;
+    height: 0.75rem;
+    flex-shrink: 0;
+    background: var(--ui-line-strong);
+}
+.ui-waterfall-track {
+    position: relative;
+    height: 1rem;
+}
+.ui-waterfall-grid {
+    position: absolute;
+    inset-block: 0;
+    width: 1px;
+    background: var(--ui-line);
+}
+.ui-waterfall-bar {
+    position: absolute;
+    top: 50%;
+    height: 0.625rem;
+    min-width: 2px;
+    border-radius: 4px;
+    transform: translateY(-50%);
+}
+.ui-waterfall-detail {
+    position: absolute;
+    top: 50%;
+    overflow: hidden;
+    color: var(--ui-fg-3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: translateY(-50%);
+}
+.ui-waterfall-value {
+    color: var(--card-fg);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+.ui-waterfall-below {
+    grid-column-start: 2;
+    overflow: hidden;
+    color: var(--ui-fg-3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- Search pill
+   <x-table.search pill>: the web library's Input variant="pill" (ux-polish .uxp-search). A button-sized icon pill;
+   a click opens it into a 13rem field (the columns grow), it stays open while it has text. */
+.button.ui-search-pill {
+    display: inline-grid;
+    height: var(--ui-h-sm);
+    min-height: var(--ui-h-sm);
+    flex: none;
+    grid-template-columns: 0.875rem minmax(0, 0fr);
+    align-items: center;
+    column-gap: 0;
+    overflow: hidden;
+    /* A square of --ui-h-sm when closed (1px border + 5px + the 14px icon); no margin of the global label rule. */
+    margin: 0;
+    padding: 0 5px;
+    border-radius: var(--ui-radius-item);
+    font-size: 12.5px;
+    cursor: text;
+    transition: grid-template-columns 260ms cubic-bezier(0.4, 0, 0.2, 1), column-gap 260ms cubic-bezier(0.4, 0, 0.2, 1),
+        padding 260ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms ease, box-shadow 150ms ease;
+}
+.button.ui-search-pill:active { scale: none; }
+.button.ui-search-pill:focus-within,
+.button.ui-search-pill:has(input:not(:placeholder-shown)) {
+    grid-template-columns: 0.875rem minmax(0, 1fr);
+    column-gap: 0.5rem;
+    padding-right: 0.5rem;
+}
+.button.ui-search-pill:focus-within {
+    box-shadow: var(--btn-drop, 0 0 #0000), 0 0 0 2px var(--ui-focus-color);
+    transition-duration: 440ms, 440ms, 440ms, 150ms, 150ms;
+    transition-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+}
+/* The 16px icon of a duotone pill: the closed pill keeps its --ui-h-sm square. */
+.button.ui-search-pill[data-duotone] {
+    grid-template-columns: 1rem minmax(0, 0fr);
+    padding: 0 4px;
+}
+.button.ui-search-pill[data-duotone]:focus-within,
+.button.ui-search-pill[data-duotone]:has(input:not(:placeholder-shown)) {
+    grid-template-columns: 1rem minmax(0, 1fr);
+    padding-right: 0.5rem;
+}
+.ui-search-pill-field {
+    position: relative;
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 120ms;
+}
+.ui-search-pill:focus-within .ui-search-pill-field,
+.ui-search-pill:has(input:not(:placeholder-shown)) .ui-search-pill-field {
+    opacity: 1;
+    transition-duration: 220ms;
+}
+.ui-search-pill-field input {
+    width: 13rem;
+    height: 1.5rem;
+    padding: 0 1.25rem 0 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ui-fg);
+    font-size: 12.5px;
+    outline: none;
+}
+.ui-search-pill-field input::placeholder { color: var(--ui-fg-3); }
+.ui-search-pill-field input::-webkit-search-cancel-button { display: none; }
+.ui-search-pill-clear {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    display: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    place-items: center;
+    border-radius: var(--ui-radius-xs);
+    color: var(--ui-fg-3);
+    cursor: pointer;
+    translate: 0 -50%;
+}
+.ui-search-pill-clear:hover { color: var(--ui-fg); }
+.ui-search-pill:has(input:not(:placeholder-shown)) .ui-search-pill-clear { display: grid; }
+
+/* ---------------------------------------------------------------- Diff
+   <x-ui.diff>: DiffView of the web library. Each file in a frame like the file viewer (--table-line, a header band),
+   12px mono lines of 20px, the number cells tinted a little more than the code; changed words marked. */
+.ui-diff {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.ui-diff-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+.ui-diff-summary {
+    color: var(--ui-fg-2);
+    font-size: 13px;
+}
+.ui-diff-plus,
+.ui-diff-minus {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.ui-diff-plus { color: var(--ui-success-text); }
+.ui-diff-minus { color: var(--ui-error-text); }
+.ui-diff-controls .ui-diff-minus { margin-left: -0.375rem; }
+.ui-diff-file {
+    overflow: hidden;
+    border: 1px solid var(--table-line);
+    border-radius: var(--ui-radius-card);
+}
+.ui-diff-head {
+    display: flex;
+    height: 2.5rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 0.5rem 0 0.375rem;
+    background: var(--table-band);
+    font-size: 13px;
+}
+.ui-diff-head[data-open] { border-bottom: 1px solid var(--table-line); }
+.ui-diff-toggle {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex: none;
+    place-items: center;
+    border-radius: 7px;
+    color: var(--ui-fg-3);
+    cursor: pointer;
+    outline: none;
+    transition: color 150ms, background-color 150ms;
+}
+.ui-diff-toggle:hover {
+    background: var(--ui-fill-hover);
+    color: var(--ui-fg);
+}
+.ui-diff-toggle:focus-visible { box-shadow: 0 0 0 2px color-mix(in oklab, var(--ui-accent) 60%, transparent); }
+.ui-diff-chevron {
+    width: 12px;
+    height: 12px;
+    transition: rotate 150ms;
+}
+.ui-diff-head[data-open] .ui-diff-chevron { rotate: 90deg; }
+.ui-diff-path {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ui-fg);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ui-diff-old,
+.ui-diff-arrow {
+    color: var(--ui-fg-3);
+    font-weight: 400;
+}
+.ui-diff-arrow { margin: 0 0.375rem; }
+.ui-diff-stats {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+.ui-diff-note {
+    padding: 1.5rem 1rem;
+    color: var(--ui-fg-3);
+    font-size: 13px;
+    text-align: center;
+}
+.ui-diff-large {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.5rem 1rem;
+    text-align: center;
+}
+.ui-diff-note-text {
+    color: var(--ui-fg-3);
+    font-size: 13px;
+}
+.ui-diff-code {
+    color: var(--ui-fg-2);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.25rem;
+}
+.ui-diff-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+/* Coolify's global table rules (row dividers, row hover, a bold padded first cell) do not apply here. */
+.ui-diff .ui-diff-table tr,
+.ui-diff .ui-diff-table tr:hover {
+    border: 0;
+    background: none;
+    color: inherit;
+}
+.ui-diff .ui-diff-table td {
+    height: 1.25rem;
+    padding: 0;
+    border: 0;
+    font-weight: 400;
+    vertical-align: top;
+}
+.ui-diff-numcol { width: var(--ui-diff-num); }
+.ui-diff .ui-diff-table .ui-diff-num {
+    padding: 0 0.5rem;
+    color: color-mix(in oklab, var(--ui-fg-3) 60%, transparent);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    user-select: none;
+}
+.ui-diff .ui-diff-table .ui-diff-num[data-kind="add"] {
+    background: color-mix(in oklab, var(--ui-success) 12%, transparent);
+    color: color-mix(in oklab, var(--ui-success-text) 70%, transparent);
+}
+.ui-diff .ui-diff-table .ui-diff-num[data-kind="del"] {
+    background: color-mix(in oklab, var(--ui-error) 12%, transparent);
+    color: color-mix(in oklab, var(--ui-error-text) 70%, transparent);
+}
+.ui-diff .ui-diff-table .ui-diff-line {
+    position: relative;
+    padding: 0 1rem 0 1.25rem;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+.ui-diff .ui-diff-table .ui-diff-line[data-kind="add"] { background: color-mix(in oklab, var(--ui-success) 8%, transparent); }
+.ui-diff .ui-diff-table .ui-diff-line[data-kind="del"] { background: color-mix(in oklab, var(--ui-error) 8%, transparent); }
+.ui-diff .ui-diff-table [data-border] { border-right: 1px solid var(--table-line); }
+.ui-diff .ui-diff-table .ui-diff-blank { background: var(--table-band); }
+.ui-diff-sign {
+    position: absolute;
+    left: 0.375rem;
+    color: var(--ui-fg-3);
+    user-select: none;
+}
+/* Square marks: a changed word is often several tokens side by side; rounded ends would notch the band. */
+.ui-diff-line[data-kind="add"] .ui-diff-mark { background: color-mix(in oklab, var(--ui-success) 25%, transparent); }
+.ui-diff-line[data-kind="del"] .ui-diff-mark { background: color-mix(in oklab, var(--ui-error) 25%, transparent); }
+.ui-diff-nonl {
+    margin-left: 0.5rem;
+    color: var(--ui-fg-3);
+    user-select: none;
+}
+.ui-diff .ui-diff-table .ui-diff-hunk td {
+    height: auto;
+    padding: 0.25rem 0.75rem;
+    background: color-mix(in oklab, var(--ui-blue) 8%, transparent);
+    color: var(--ui-fg-3);
+}
+.ui-diff-section { color: var(--ui-fg-2); }
+
+/* ---------------------------------------------------------------- Markdown
+   <x-ui.markdown>: prose for release notes, help texts and descriptions. */
+.ui-prose {
+    min-width: 0;
+    color: var(--card-fg, inherit);
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: break-word;
+}
+
+.ui-prose > :first-child {
+    margin-top: 0;
+}
+
+.ui-prose > :last-child {
+    margin-bottom: 0;
+}
+
+.ui-prose :is(p, ul, ol, blockquote, pre, table) {
+    margin: 0 0 0.75rem;
+}
+
+.ui-prose :is(h1, h2, h3, h4) {
+    margin: 1.25rem 0 0.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+}
+
+.ui-prose h1 {
+    font-size: 20px;
+}
+
+.ui-prose h2 {
+    font-size: 17px;
+}
+
+.ui-prose h3 {
+    font-size: 15px;
+}
+
+.ui-prose h4 {
+    font-size: 13px;
+}
+
+.ui-prose :is(ul, ol) {
+    padding-left: 1.25rem;
+}
+
+.ui-prose ul {
+    list-style: disc;
+}
+
+.ui-prose ol {
+    list-style: decimal;
+}
+
+.ui-prose li + li {
+    margin-top: 0.25rem;
+}
+
+.ui-prose li::marker {
+    color: var(--coollabs-subtle);
+}
+
+.ui-prose a {
+    color: var(--color-coollabs);
+    text-underline-offset: 2px;
+}
+
+.dark .ui-prose a {
+    color: var(--color-brand-light);
+}
+
+.ui-prose a:hover {
+    text-decoration: underline;
+}
+
+.ui-prose strong {
+    font-weight: 600;
+}
+
+.ui-prose :not(pre) > code {
+    padding: 0.0625rem 0.3125rem;
+    border: 1px solid var(--input-line);
+    border-radius: 5px;
+    background: var(--input-bg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+.ui-prose pre {
+    padding: 0.75rem;
+    overflow: auto;
+    border: 1px solid var(--input-line);
+    border-radius: var(--ui-radius, 8px);
+    background: var(--input-bg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+.ui-prose blockquote {
+    padding-left: 0.875rem;
+    border-left: 2px solid var(--coollabs-line);
+    color: var(--coollabs-subtle);
+}
+
+.ui-prose hr {
+    margin: 1.25rem 0;
+    border: 0;
+    border-top: 1px solid var(--table-line);
+}
+
+.ui-prose table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+    border: 1px solid var(--table-line);
+    border-radius: var(--ui-radius-lg, 10px);
+}
+
+.ui-prose th {
+    height: 2.5rem;
+    padding: 0 1rem;
+    border-bottom: 1px solid var(--table-line);
+    background: var(--table-band);
+    color: var(--coollabs-subtle);
+    font-weight: 500;
+    text-align: left;
+}
+
+.ui-prose td {
+    padding: 0.5rem 1rem;
+}
+
+.ui-prose tr + tr td {
+    border-top: 1px solid var(--table-line);
+}
+
+.ui-prose img {
+    max-width: 100%;
+}
+
+/* ---------------------------------------------------------------- Server map (experiment)
+   /servers Map view: grey country outlines, the countries with a server tinted in the brand, pins with a
+   soft halo in the status tone, arcs from the Coolify host, a card above the hovered pin. */
+.server-map {
+    position: relative;
+}
+
+.server-map-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.server-map-land path {
+    fill: color-mix(in oklab, var(--card-fg, currentColor) 14%, transparent);
+    stroke: var(--island-bg, #141414);
+    stroke-width: 0.6;
+}
+
+.server-map-land path.has-server {
+    fill: color-mix(in oklab, var(--tone, var(--coollabs-subtle, #888)) 40%, transparent);
+}
+
+/* Status colors of the map: tinted countries, arcs and pins. */
+.server-map [data-tone="success"] { --tone: var(--ui-success, #10b981); }
+.server-map [data-tone="warning"] { --tone: var(--ui-warning, #f59e0b); }
+.server-map [data-tone="error"] { --tone: var(--ui-error); }
+
+.server-map-arc {
+    fill: none;
+    stroke: var(--tone, var(--coollabs-subtle, #888));
+    stroke-opacity: 0.85;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+}
+
+.server-map-pin {
+    cursor: pointer;
+    outline: none;
+}
+
+.server-map-halo {
+    fill: color-mix(in oklab, var(--pin, var(--color-brand, #6b16ed)) 28%, transparent);
+    transition: r 150ms ease;
+}
+
+.server-map-dot {
+    fill: var(--pin, var(--color-brand, #6b16ed));
+    stroke: #fff;
+    stroke-width: 1.5;
+}
+
+.server-map-pin:is(:hover, :focus-visible) .server-map-halo {
+    r: 19;
+}
+
+.server-map-pin[data-tone="success"] { --pin: var(--ui-success, #10b981); }
+.server-map-pin[data-tone="error"] { --pin: var(--ui-error); }
+.server-map-pin[data-tone="warning"] { --pin: var(--ui-warning, #f59e0b); }
+
+.server-map-card {
+    position: absolute;
+    z-index: 10;
+    /* The width of a grid card: the map spans the island content, like the four-column grid. */
+    width: calc((100% - 2.25rem) / 4);
+    min-width: 15rem;
+    transform: translate(-50%, calc(-100% - 1.25rem));
+}
+/* Opaque: the card-tile fill is see-through, so the map showed through the card. */
+.server-map-card .card-tile {
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+    background: var(--coollabs-base, #1a1a1a);
+    border-color: color-mix(in oklab, var(--card-fg, currentColor) 12%, transparent);
+}
+
+html:not(.dark) .server-map-card .card-tile {
+    background: #ffffff;
+}
+
+.server-map-card.is-below {
+    transform: translate(-50%, 1.25rem);
+}
+
+/* Server information: "update available" badge next to the kernel, in the brand colour with a soft glow. */
+.server-info-update {
+    color: var(--ui-accent);
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ui-accent) 55%, transparent));
+}
+
+/* ---------------------------------------------------------------- Resource usage (server page)
+   A line chart of CPU, memory and disk on the left (three fifths of the section); rows with a small ring, the label,
+   an info icon and the value against its limit on the right, between subtle dotted lines. One column below 1024px. */
+.usage-split {
+    display: grid;
+    gap: 1.25rem;
+    align-items: stretch;
+}
+@media (min-width: 1024px) {
+    .usage-split {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 1rem;
+    }
+    .usage-chart {
+        grid-column: span 3;
+    }
+    .usage-rows {
+        grid-column: span 2;
+        padding-left: 1.25rem;
+        border-left: 1px dashed var(--usage-line);
+    }
+}
+.usage-split {
+    --usage-line: color-mix(in srgb, var(--ui-fg-3) 30%, transparent);
+}
+.usage-split[data-off] .usage-rows {
+    opacity: 0.5;
+}
+.usage-rows {
+    display: grid;
+    margin: 0;
+}
+.usage-row {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5625rem 0.25rem;
+}
+/* ~, not +: each row sits in a <template x-if> (Display options), so rows are not adjacent. */
+.usage-row ~ .usage-row {
+    border-top: 1px dashed var(--usage-line);
+}
+.usage-row-ring svg {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+.usage-row-ring circle {
+    stroke-width: 5;
+}
+.usage-row-label {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.375rem;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 500;
+}
+/* Build slots on a "Deployments only" server: the label struck through, the reason as the value. */
+.usage-row[data-builds-off] .usage-row-label s {
+    color: var(--ui-fg-3);
+    text-decoration-thickness: 1px;
+}
+.usage-row[data-builds-off] .usage-row-value {
+    font-variant-numeric: normal;
+}
+.usage-row-value {
+    margin: 0 0 0 auto;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ui-fg-3);
+    white-space: nowrap;
+}
+
+/* Row value: the current value stands out; the limit after "/" keeps the muted colour. */
+.usage-row-current {
+    font-weight: 600;
+    color: var(--ui-fg);
+}
+.usage-row-limit {
+    color: var(--ui-fg-3);
+}
+/* The limit with a tooltip (auto reclaim): plain text with a dotted underline, not an icon button. */
+.usage-row-limit .usage-row-limit-tip {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: inherit;
+    cursor: help;
+    text-decoration: underline dotted;
+    text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+    text-underline-offset: 3px;
+}
+
+/* The Usage chart card (x-ui.area-chart): its line colors. Validated with the dataviz skill (light on white, dark on
+   #181818): CPU blue, memory cyan, disk green (one cool family) pass every pair, also for color blindness; the GPU
+   (violet, only on a server with a GPU) passes next to disk, and the legend and the hover name every line. */
+.usage-chart {
+    --area-line-cpu: #1d4ed8;
+    --area-line-memory: #06b6d4;
+    --area-line-disk: #65a30d;
+    --area-line-gpu: #6250d6;
+}
+.dark .usage-chart {
+    --area-line-cpu: #3b6ff0;
+    --area-line-memory: #0aa5b8;
+    --area-line-disk: #65a30d;
+    --area-line-gpu: #9085e9;
+}
+/* Proxy › Metrics charts: the Usage palette (validated with the dataviz skill). A chart with two lines uses the blue and
+   cyan pair; one line is blue, cyan or green. */
+.metric-chart {
+    --area-line-cpu: #1d4ed8;
+    --area-line-memory: #06b6d4;
+    --area-line-rx: #1d4ed8;
+    --area-line-tx: #06b6d4;
+    --area-line-load: #65a30d;
+    --area-line-disk: #65a30d;
+    --area-line-requests: #1d4ed8;
+}
+.dark .metric-chart {
+    --area-line-cpu: #3b6ff0;
+    --area-line-memory: #0aa5b8;
+    --area-line-rx: #3b6ff0;
+    --area-line-tx: #0aa5b8;
+    --area-line-load: #65a30d;
+    --area-line-disk: #65a30d;
+    --area-line-requests: #3b6ff0;
+}
+.proxy-metric-chart {
+    --area-line-cpu: #1d4ed8;
+    --area-line-memory: #06b6d4;
+    --area-line-in: #1d4ed8;
+    --area-line-out: #06b6d4;
+    --area-line-connections: #65a30d;
+    --area-line-goroutines: #1d4ed8;
+    --area-line-threads: #06b6d4;
+    --area-line-heap: #06b6d4;
+    --area-line-gc: #65a30d;
+}
+.dark .proxy-metric-chart {
+    --area-line-cpu: #3b6ff0;
+    --area-line-memory: #0aa5b8;
+    --area-line-in: #3b6ff0;
+    --area-line-out: #0aa5b8;
+    --area-line-connections: #65a30d;
+    --area-line-goroutines: #3b6ff0;
+    --area-line-threads: #0aa5b8;
+    --area-line-heap: #0aa5b8;
+    --area-line-gc: #65a30d;
+}
+@media (min-width: 1024px) {
+    /* No line shown: the rows take the whole width. */
+    .usage-split[data-no-gauges] .usage-rows {
+        grid-column: 1 / -1;
+        padding-left: 0;
+        border-left: 0;
+    }
+}
+/* The check of the active time range in Display options (the menu item draws it hidden by default). */
+[aria-checked="false"] .usage-range-check {
+    visibility: hidden;
+}
+/* "Reset" in the Display options heading. */
+.usage-display-reset {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--ui-fg-3);
+}
+.usage-display-reset:not(:disabled):is(:hover, :focus-visible) {
+    color: var(--ui-fg);
+}
+.usage-display-reset:disabled {
+    opacity: 0.45;
+    cursor: default;
+}

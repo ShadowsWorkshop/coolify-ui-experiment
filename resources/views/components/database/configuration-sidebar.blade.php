@@ -9,7 +9,7 @@
 
     $configurationItems = collect([
         ['label' => 'General', 'route' => 'project.database.configuration', 'icon' => 'settings'],
-        ['label' => 'Environment Variables', 'route' => 'project.database.environment-variables', 'icon' => 'variables'],
+        ['label' => 'Variables & Secrets', 'keywords' => 'environment env', 'route' => 'project.database.environment-variables', 'icon' => 'variables'],
         ['label' => 'Persistent Storage', 'route' => 'project.database.persistent-storage', 'icon' => 'storages'],
         ['label' => 'Backups', 'route' => 'project.database.backup.index', 'icon' => 'database', 'visible' => $database->isBackupSolutionAvailable()],
         ['label' => 'Servers', 'route' => 'project.database.servers', 'icon' => 'servers'],
@@ -34,7 +34,7 @@
         ]);
 
     $menuGroups = [
-        'Settings' => ['General', 'Environment Variables', 'Persistent Storage', 'Healthcheck'],
+        'Settings' => ['General', 'Variables & Secrets', 'Persistent Storage', 'Healthcheck'],
         'Observe & troubleshoot' => ['Runtime Logs', 'Terminal', 'Files', 'Metrics', 'Security'],
         'Deploy' => ['Servers'],
         'Automation' => ['Webhooks', 'Backups'],
@@ -87,7 +87,7 @@
                     <x-reicon :name="$menuItem['icon']" class="menu-item-icon" />
                     <span class="menu-item-label">{{ $menuItem['label'] }}</span>
                     @if ($menuItem['label'] === 'Files')
-                        <x-beta-badge class="ml-auto shrink-0" />
+                        <x-ui.badge variant="tag" tone="accent" class="ml-auto shrink-0">Beta</x-ui.badge>
                     @endif
                     <x-image-scan.security-dot :status="$menuItem['security'] ?? null" />
                 </a>

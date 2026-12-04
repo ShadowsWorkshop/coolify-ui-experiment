@@ -41,7 +41,7 @@
                 'label' => $item['resource']->name,
                 'uuid' => $item['resource']->uuid,
                 'href' => match ($item['type']) {
-                    'application' => route('project.application.configuration', [
+                    'application' => route('project.application.overview', [
                         'project_uuid' => $currentProject->uuid,
                         'environment_uuid' => $currentEnvironment->uuid,
                         'application_uuid' => $item['resource']->uuid,
@@ -104,8 +104,24 @@
         request()->routeIs('admin.*') => ['Admin', 'admin.index'],
         default => [null, null],
     };
+    // The section crumb switches between the main sections (icons as in the sidebar).
+    $sectionIcons = ['Dashboard' => 'dashboard', 'Projects' => 'projects', 'Terminal' => 'terminal', 'Servers' => 'server-square',
+        'Sources' => 'sources', 'Destinations' => 'destinations', 'Registries' => 'folder', 'Storage' => 'storages',
+        'Shared Variables' => 'variables', 'Team' => 'teams', 'Notifications' => 'notifications', 'Keys & Tokens' => 'keys',
+        'Tags' => 'tags', 'Settings' => 'settings', 'Profile' => 'profile', 'Admin' => 'admin'];
+    $sectionItems = $dashboardContext ? collect([
+        ['Dashboard', 'dashboard'], ['Projects', 'project.index'], ['Servers', 'server.index'],
+        ['Destinations', 'destination.index'], ['Storage', 'storage.index'], ['Shared Variables', 'shared-variables.index'],
+        ['Team', 'team.index'], ['Notifications', 'notifications.email'], ['Keys & Tokens', 'security.private-key.index'],
+        isInstanceAdmin() ? ['Settings', 'settings.index'] : null,
+    ])->filter(fn ($section) => $section && \Illuminate\Support\Facades\Route::has($section[1]))
+        ->map(fn ($section) => ['label' => $section[0], 'href' => route($section[1]), 'icon' => $sectionIcons[$section[0]] ?? 'grid', 'active' => $section[0] === $dashboardContext])
+        ->values()->all() : [];
+    if ($dashboardContext && ! collect($sectionItems)->contains('active', true)) {
+        $sectionItems[] = ['label' => $dashboardContext, 'href' => route($dashboardContextRoute), 'icon' => $sectionIcons[$dashboardContext] ?? 'grid', 'active' => true];
+    }
 @endphp
-<div class="flex min-w-0 items-center gap-0.5 text-[13px]" data-page-context="{{ $dashboardContext }}"
+<div class="topbar-crumbs flex min-w-0 items-center gap-0.5 text-[13px]" data-page-context="{{ $dashboardContext }}"
     x-data="{
         titleRepeats: false,
         renamed: {},
@@ -124,14 +140,15 @@
     x-init="syncTitle()" x-on:livewire:navigated.window="$nextTick(() => syncTitle())"
     x-on:name-changed.window="renamed[$event.detail.uuid] = $event.detail.name">
     {{-- Team --}}
-    <div class="shrink-0" x-data="{ collapsed: false }">
+    <div class="topbar-team shrink-0" x-data="{ collapsed: false }">
         <livewire:switch-team />
     </div>
 
     @if (!$currentProject && $dashboardContext)
-        <span x-show="!titleRepeats" x-cloak class="shrink-0 px-0.5 text-neutral-300 dark:text-fg-faint">/</span>
-        <a href="{{ route($dashboardContextRoute) }}" {{ wireNavigate() }} x-show="!titleRepeats" x-cloak
-            class="flex h-8 min-w-0 items-center truncate rounded-md px-2 font-semibold text-black opacity-70 transition-[background-color,opacity] hover:bg-neutral-100 hover:opacity-100 dark:text-fg dark:hover:bg-white/[0.05]">{{ $dashboardContext }}</a>
+        <div x-show="!titleRepeats" x-cloak class="crumb-section-wrap flex min-w-0 items-center">
+            <x-breadcrumb-switcher title="Sections" switch-title="Switch section" :label="$dashboardContext" :items="$sectionItems"
+                :icon="$sectionIcons[$dashboardContext] ?? 'grid'" />
+        </div>
     @endif
 
     @if ($currentStorage)
@@ -214,17 +231,22 @@
     @endif
 
     @if ($currentProject)
-        <span class="shrink-0 text-neutral-300 dark:text-fg-faint px-0.5">/</span>
+        <span class="crumb-sep shrink-0 text-neutral-300 dark:text-fg-faint px-0.5">/</span>
         {{-- Project switcher --}}
-        <div class="relative min-w-0 shrink" x-data="{ open: false }" @keydown.escape.window="open = false">
-            <div class="flex h-8 min-w-0 items-center rounded-md opacity-70 transition-opacity hover:opacity-100">
+        <div class="crumb-item relative min-w-0 shrink" x-data="{ open: false }" @keydown.escape.window="open = false">
+            <div class="crumb-pill flex h-8 min-w-0 items-center rounded-md opacity-70 transition-opacity hover:opacity-100">
                 <a href="{{ route($projectDestinationRoute, ['project_uuid' => $currentProject->uuid]) }}" {{ wireNavigate() }} title="Go to project"
-                    class="flex h-8 min-w-0 items-center rounded-l-md pr-1 pl-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
+                    class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-md pr-1 pl-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.025]">
+                    @if (filled($currentProject->icon_path))
+                        <img src="{{ route('project.icon', ['project_uuid' => $currentProject->uuid]) }}" alt="" class="crumb-icon size-[18px] shrink-0 rounded-[5px] object-cover">
+                    @else
+                        <x-reicon name="projects" class="crumb-icon size-4 shrink-0" />
+                    @endif
                     <span class="min-w-0 truncate font-semibold text-black dark:text-fg"
                         x-text="nameOf(@js($currentProject->uuid), @js($currentProject->name))">{{ $currentProject->name }}</span>
                 </a>
                 <button type="button" @click="open = !open" @click.outside="open = false" title="Switch project"
-                    class="flex h-8 shrink-0 items-center rounded-r-md px-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
+                    class="flex h-8 shrink-0 items-center rounded-r-md px-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.025]">
                     <svg class="size-4 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24" fill="none">
                         <path d="M8 9l4-4 4 4M8 15l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
@@ -246,16 +268,17 @@
     @endif
 
     @if ($currentProject && $currentEnvironment)
-        <span class="shrink-0 text-neutral-300 dark:text-fg-faint px-0.5">/</span>
+        <span class="crumb-sep shrink-0 text-neutral-300 dark:text-fg-faint px-0.5">/</span>
         {{-- Environment switcher --}}
-        <div class="relative min-w-0 shrink" x-data="{ open: false }" @keydown.escape.window="open = false">
-            <div class="flex h-8 min-w-0 items-center rounded-md opacity-70 transition-opacity hover:opacity-100">
+        <div class="crumb-item relative min-w-0 shrink" x-data="{ open: false }" @keydown.escape.window="open = false">
+            <div class="crumb-pill flex h-8 min-w-0 items-center rounded-md opacity-70 transition-opacity hover:opacity-100">
                 <a href="{{ route('project.resource.index', ['project_uuid' => $currentProject->uuid, 'environment_uuid' => $currentEnvironment->uuid]) }}" {{ wireNavigate() }} title="Go to environment"
-                    class="flex h-8 min-w-0 items-center rounded-l-md pr-1 pl-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
+                    class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-md pr-1 pl-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.025]">
+                    <x-reicon name="layers" class="crumb-icon size-4 shrink-0" />
                     <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $currentEnvironment->name }}</span>
                 </a>
                 <button type="button" @click="open = !open" @click.outside="open = false" title="Switch environment"
-                    class="flex h-8 shrink-0 items-center rounded-r-md px-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
+                    class="flex h-8 shrink-0 items-center rounded-r-md px-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.025]">
                     <svg class="size-4 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24" fill="none">
                         <path d="M8 9l4-4 4 4M8 15l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
@@ -277,7 +300,9 @@
     @endif
 
     @if ($currentResource)
-        <x-breadcrumb-switcher title="Resources" :label="$currentResource->name" :uuid="$currentResource->uuid" :items="$resourceItems">
+        <x-breadcrumb-switcher title="Resources" :label="$currentResource->name" :uuid="$currentResource->uuid" :items="$resourceItems"
+            :icon="$currentApplication ? 'browser-code' : ($currentDatabase ? 'database' : 'layers')"
+            :icon-src="$currentApplication?->icon_path ? application_icon_url($currentApplication) : null">
             <x-slot:meta>
                 {{-- Below xl, the page heading shows the status. --}}
                 <div class="hidden xl:flex">

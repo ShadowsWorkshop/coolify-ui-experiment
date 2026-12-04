@@ -3,6 +3,7 @@
 use App\Actions\ImageScan\ScanImage;
 use App\Events\ImageScanUpdated;
 use App\Jobs\PrepareImageScannerJob;
+use App\Jobs\ServerManagerJob;
 use App\Livewire\ImageScan\ServerImageScanning;
 use App\Livewire\Server\New\ByHetzner;
 use App\Livewire\Server\New\ByIp;
@@ -91,7 +92,7 @@ describe('server image scanning page', function () {
         $this->server->settings->forceFill(['is_image_scan_enabled' => true])->saveQuietly();
         Cache::put(PrepareImageScannerJob::stateCacheKey($this->server), 'ready');
 
-        imageScanningPage()->call('disable')->assertDispatched('success', 'Image scanning turned off.');
+        imageScanningPage()->call('disable')->assertDispatched('success', 'Scanner turned off.');
 
         expect($this->server->settings->fresh()->is_image_scan_enabled)->toBeFalse()
             ->and(Cache::has(PrepareImageScannerJob::stateCacheKey($this->server)))->toBeFalse();
@@ -99,33 +100,75 @@ describe('server image scanning page', function () {
     });
 
     it('shows the off state with the turn on button', function () {
+        // The findings (the host vulnerabilities component) say that scanning is off; the Scanner section only says
+        // what it costs, next to its Enable button.
         imageScanningPage()
-            ->assertSee('Image scanning is off for '.$this->server->name.'.')
-            ->assertSee('Enable image scanning?');
+            ->assertSee('data-scanner-off', false)
+            ->assertSee('Scans use up to')
+            ->assertSee('Turn on the scanner?');
     });
 
-    it('shows only the title row and the database build time in the helper when the scanner is ready', function () {
+    it('shows the database age in the circuit and the database details when the scanner is ready', function () {
         $this->server->settings->forceFill(['is_image_scan_enabled' => true])->saveQuietly();
         Cache::put(PrepareImageScannerJob::stateCacheKey($this->server), 'ready');
         Cache::put(PrepareImageScannerJob::builtAtCacheKey($this->server), now()->subDay()->toIso8601ZuluString());
 
         imageScanningPage()
-            ->assertSee('Database built 1 day ago')
-            ->assertSee('Coolify downloads the latest vulnerability database every day')
+            ->assertSee('updated 1 day ago')
+            ->assertSee('every day at')
+            ->assertSee('Update now')
             ->assertDontSee('Update database')
             ->assertDontSee('Get scanner')
-            ->assertSee('Disable image scanning?')
+            ->assertSee('Turn off the scanner?')
             ->assertSee('Delete scanner data');
+    });
+
+    it('marks the vulnerability database out of date after two days', function () {
+        $this->server->settings->forceFill(['is_image_scan_enabled' => true])->saveQuietly();
+        Cache::put(PrepareImageScannerJob::stateCacheKey($this->server), 'ready');
+        Cache::put(PrepareImageScannerJob::builtAtCacheKey($this->server), now()->subDays(3)->toIso8601ZuluString());
+
+        imageScanningPage()
+            ->assertSee('data-state="stale"', false)
+            ->assertSee('out of date · updated 3 days ago');
+    });
+
+    it('saves the time of the daily database update and uses it for the rescan schedule', function () {
+        $this->server->settings->forceFill(['is_image_scan_enabled' => true])->saveQuietly();
+        Cache::put(PrepareImageScannerJob::stateCacheKey($this->server), 'ready');
+
+        imageScanningPage()
+            ->assertSet('scannerUpdateTime', ServerManagerJob::imageRescanTime($this->server))
+            ->set('scannerUpdateTime', '03:30')
+            ->assertDispatched('success');
+
+        expect($this->server->settings->fresh()->image_scan_time)->toBe('03:30')
+            ->and(ServerManagerJob::imageRescanCron($this->server->fresh()))->toBe('30 3 * * *');
+
+        imageScanningPage()->set('scannerUpdateTime', '25:00')->assertHasErrors('scannerUpdateTime');
+        expect($this->server->settings->fresh()->image_scan_time)->toBe('03:30');
+    });
+
+    it('updates the vulnerability database now', function () {
+        Queue::fake();
+        $this->server->settings->forceFill(['is_image_scan_enabled' => true])->saveQuietly();
+        Cache::put(PrepareImageScannerJob::stateCacheKey($this->server), 'ready');
+
+        imageScanningPage()->call('updateDatabase')->assertDispatched('success', 'Coolify is updating the vulnerability database.');
+
+        Queue::assertPushed(PrepareImageScannerJob::class, fn ($job) => $job->server->is($this->server));
     });
 
     it('shows the progress of the scanner preparation', function () {
         $this->server->settings->forceFill(['is_image_scan_enabled' => true])->saveQuietly();
         Cache::put(PrepareImageScannerJob::stateCacheKey($this->server), 'updating_database');
 
+        // The steps have the scanner; the database node works.
         imageScanningPage()
-            ->assertSee('Get scanner')
-            ->assertSee('Downloading the vulnerability database.')
-            ->assertDontSee('Database built');
+            ->assertSee('data-step="list" data-state="on"', false)
+            ->assertSee('data-step="database" data-state="run"', false)
+            ->assertSee('downloading…')
+            ->assertDontSee('updated 1');
     });
 
     it('refuses to turn on a server that another instance manages', function () {
@@ -189,7 +232,7 @@ describe('server image scanning page', function () {
             ->assertSee('Syft '.config('constants.image_scan.images.syft.version'))
             ->assertSee('Grype '.config('constants.image_scan.images.grype.version'))
             ->assertSee('regctl '.config('constants.image_scan.images.regctl.version'))
-            ->assertSee('Disk used by scanner data: 1.1 GB');
+            ->assertSee('1.1 GB');
     });
 
     it('hides the delete action only when the server is known to have no scanner data', function () {
@@ -208,10 +251,26 @@ describe('server image scanning page', function () {
         imageScanningPage()->call('deleteScannerData')->assertDontSee('Delete scanner data');
     });
 
+    it('explains a turned-on scanner that is not on the server, with one action that downloads it', function () {
+        Queue::fake();
+        $this->server->settings->forceFill(['is_image_scan_enabled' => true])->saveQuietly();
+
+        imageScanningPage()
+            ->assertSee('data-scanner-missing', false)
+            ->assertSee('Scans cannot run yet')
+            ->assertSee('Download scanner')
+            ->assertSee('Download now')
+            ->assertDontSee('Get scanner')
+            ->call('prepareScanner')
+            ->assertDispatched('success', 'Coolify is downloading the scanner tools and the vulnerability database.');
+
+        Queue::assertPushed(PrepareImageScannerJob::class);
+    });
+
     it('shows no disk usage before the job has stored it', function () {
         $this->server->settings->forceFill(['is_image_scan_enabled' => true])->saveQuietly();
 
-        imageScanningPage()->assertDontSee('Disk used by scanner data');
+        imageScanningPage()->assertSee('nothing yet')->assertDontSee('not downloaded yet');
     });
 });
 
@@ -250,7 +309,7 @@ describe('scanner time and CPU limits', function () {
             ->assertSet('scannerGrypeTimeout', '600')
             ->assertSet('scannerCpus', '1')
             ->set('scannerSyftTimeout', '1800')
-            ->assertDispatched('success', 'Syft time limit saved. It applies to the next scan.')
+            ->assertDispatched('success', 'Package list time limit saved. It applies to the next scan.')
             ->set('scannerGrypeTimeout', '1200')
             ->set('scannerCpus', '0.5')
             ->assertHasNoErrors()
@@ -481,7 +540,7 @@ describe('prepare image scanner job', function () {
 
         imageScanningPage()->assertSee($text)->assertDontSee('ghcr.io');
     })->with([
-        'pull' => ['pulling', 'Coolify could not pull the scanner images. Check that the server can reach docker.io.'],
+        'pull' => ['pulling', 'Coolify could not download the scanner tools. Check that the server can reach docker.io.'],
         'setup' => ['setup', 'Coolify could not set up the scanner storage on the server.'],
         'connection' => ['connection', 'Coolify could not connect to the server.'],
     ]);

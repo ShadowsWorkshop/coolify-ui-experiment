@@ -5,17 +5,18 @@
                 <x-forms.input id="name" label="Name" required />
                 <x-forms.input id="network" label="Network" required />
             </div>
-            <x-forms.listbox id="serverId" label="Server" required :live="true" :options="$servers
-                ->map(
-                    fn($server) => [
-                        'value' => (string) $server->id,
-                        'label' => $server->name,
-                    ],
-                )
-                ->all()" />
+            @unless ($fixedServer)
+                <x-forms.listbox id="serverId" label="Server" required :live="true" :options="$servers
+                    ->map(
+                        fn($server) => [
+                            'value' => (string) $server->id,
+                            'label' => $server->name,
+                        ],
+                    )
+                    ->all()" />
+            @endunless
             <div class="flex justify-end border-t border-neutral-200 pt-4 dark:border-white/[0.07]">
-                <x-forms.button type="submit" wire:target="submit"
-                    class="button-highlighted">
+                <x-forms.button type="submit" wire:target="submit" isHighlighted>
                     Create destination
                 </x-forms.button>
             </div>

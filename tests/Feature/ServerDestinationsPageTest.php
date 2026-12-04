@@ -58,7 +58,7 @@ test('server destinations page renders when selected server has no destinations'
         ->assertSuccessful()
         ->assertSee('Destinations')
         ->assertSee('No destinations')
-        ->assertSee('Add a destination or scan the server for existing Docker networks.')
+        ->assertSee('Add a destination, or add one of the Docker networks below.')
         ->assertDontSee('Server not found.');
 });
 

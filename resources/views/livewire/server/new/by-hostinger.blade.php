@@ -16,23 +16,22 @@
     @elseif ($current_step === 2)
         <div wire:init="loadHostingerData">
             @if ($loading_data)
-                <x-application.settings-section title="Loading Hostinger"
+                <x-ui.section title="Loading Hostinger"
                     description="Fetching data centers, plans, billing periods, and operating systems.">
                     <div class="flex min-h-40 items-center justify-center">
-                        <x-loading text="Loading Hostinger data..." />
+                        <x-ui.progress variant="spinner" text="Loading Hostinger data..." />
                     </div>
-                </x-application.settings-section>
+                </x-ui.section>
             @elseif ($provider_data_error)
-                <x-application.settings-section title="Unable to load Hostinger"
+                <x-ui.section title="Unable to load Hostinger"
                     description="The selected token could not access the provider API.">
-                    <x-callout type="error" title="Provider request failed">
+                    <x-ui.notice tone="error" title="Provider request failed">
                         <pre class="mt-2 whitespace-pre-wrap break-words text-[11px]">{{ $provider_data_error }}</pre>
-                    </x-callout>
+                    </x-ui.notice>
                     <div class="mt-4">
-                        <a class="button" href="{{ route('server.create.type', ['type' => 'hostinger']) }}"
-                            {{ wireNavigate() }}>Select another token</a>
+                        <x-ui.button :href="route('server.create.type', ['type' => 'hostinger'])" navigate>Select another token</x-ui.button>
                     </div>
-                </x-application.settings-section>
+                </x-ui.section>
             @else
                 @php
                     $dataCenterOptions = collect($data_centers)->map(fn ($dataCenter) => [
@@ -61,15 +60,13 @@
                 @endphp
 
                 <form wire:submit="submit" class="flex flex-col gap-6">
-                    <x-application.settings-section title="Hostinger server"
+                    <x-ui.section title="Hostinger server"
                         description="Choose the data center, plan, operating system, and Coolify SSH key.">
                         <x-slot:actions>
-                            <button type="submit" class="button button-highlighted"
-                                wire:loading.attr="disabled" wire:target="submit"
-                                @disabled(!$private_key_id)>
+                            <x-ui.button type="submit" variant="primary" :disabled="!$private_key_id"
+                                loading-target="submit">
                                 Buy and create
-                                <x-loading-on-button wire:loading wire:target="submit" />
-                            </button>
+                            </x-ui.button>
                         </x-slot:actions>
 
                         <div class="grid gap-4 lg:grid-cols-2">
@@ -90,30 +87,27 @@
                                 :options="$appTemplateOptions"
                                 helper="Replaces the operating system selected above. Applications and panels, such as another Coolify or CyberPanel, can conflict with the Coolify proxy on ports 80 and 443." />
                             @if ($private_keys->isEmpty())
-                                <div>
-                                    <label class="mb-1.5 flex w-fit items-center gap-1.5">Private key
-                                        <x-highlighted text="*" />
-                                    </label>
-                                    <div
-                                        class="flex min-h-8 items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2">
-                                        <span class="text-[11px] text-neutral-600 dark:text-fg-dim">A private key is required.</span>
-                                        <x-modal-input title="New Private Key">
-                                            <x-slot:content>
-                                                <button type="button" class="button">Create key</button>
-                                            </x-slot:content>
-                                            <livewire:security.private-key.create :modal_mode="true" from="server" />
-                                        </x-modal-input>
-                                    </div>
-                                </div>
+                                <x-ui.field label="Private key" required>
+                                    <x-ui.notice variant="row" tone="warning" title="A private key is required.">
+                                        <x-slot:action>
+                                            <x-modal-input title="New Private Key">
+                                                <x-slot:content>
+                                                    <x-ui.button size="sm">Create key</x-ui.button>
+                                                </x-slot:content>
+                                                <livewire:security.private-key.create :modal_mode="true" from="server" />
+                                            </x-modal-input>
+                                        </x-slot:action>
+                                    </x-ui.notice>
+                                </x-ui.field>
                             @else
                                 <x-forms.listbox id="private_key_id" label="Private key" required
                                     placeholder="Select a private key" :options="$privateKeyOptions"
                                     helper="This key is added to the Hostinger VPS automatically." />
                             @endif
                         </div>
-                    </x-application.settings-section>
+                    </x-ui.section>
 
-                    <x-application.settings-section title="Advanced options"
+                    <x-ui.section title="Advanced options"
                         description="Provider backups, account SSH keys, and post-install automation.">
                         <div class="flex flex-col gap-4">
                             <div class="-mx-2.5 grid gap-3 lg:grid-cols-2">
@@ -131,12 +125,12 @@
                                     placeholder="No post-install script" :options="$postInstallScriptOptions"
                                     helper="Hostinger runs this as /post_install after setup and writes output to /post_install.log." />
                             @endif
-                            <x-callout type="warning" title="This purchase is billed by Hostinger">
+                            <x-ui.notice tone="warning" title="This purchase is billed by Hostinger">
                                 The VPS is purchased with your Hostinger account's default payment method. Review the
                                 selected plan and billing period before continuing.
-                            </x-callout>
+                            </x-ui.notice>
                         </div>
-                    </x-application.settings-section>
+                    </x-ui.section>
                     @include('livewire.server.new.partials.image-scanning')
                 </form>
             @endif

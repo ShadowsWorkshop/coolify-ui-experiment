@@ -220,14 +220,14 @@ it('lets an admin see and restore acme.json backups from the proxy page', functi
     createAcmeBackup($this->proxyDirectory, 'acme.json.backup-20260101T000000Z-00000001', '{}');
 
     Livewire::test(Certificates::class, ['server' => $this->server])
-        ->call('loadTraefikCertificates')
-        ->assertSee('acme.json.backup-20260101T000000Z-00000001')
-        ->assertSee('2026-01-01 00:00:00 UTC')
-        ->assertSeeHtml(['restoreTraefikAcmeBackup(', 'deleteTraefikAcmeBackup('])
+        // The row: the full path (with a copy button), the time, the size, and Restore.
+        ->assertSee($this->proxyDirectory.'/acme.json.backup-20260101T000000Z-00000001')
+        ->assertSee('Jan 1, 2026 00:00')
+        ->assertSeeHtml(['restoreTraefikAcmeBackup(', 'data-proxy-backup-restore'])
         ->call('restoreTraefikAcmeBackup', 'acme.json.backup-20260101T000000Z-00000001')
         ->assertDispatched('success')
         ->assertDispatched('refreshServerShow')
-        ->assertSet('traefikCertificates', [])
+        ->assertViewHas('certificates', [])
         ->assertSee('Restart the proxy to apply TLS certificate changes.');
 
     $event = AuditEvent::query()->where('event', 'ui.proxy.acme_backup_restored')->sole();
@@ -274,7 +274,7 @@ it('lets an admin delete an acme.json backup from the proxy page', function () {
     Livewire::test(Certificates::class, ['server' => $this->server])
         ->call('deleteTraefikAcmeBackup', 'acme.json.backup-20260101T000000Z-00000001')
         ->assertDispatched('success')
-        ->assertSet('traefikAcmeBackups', []);
+        ->assertViewHas('backups', []);
 
     expect(acmeBackupFiles($this->proxyDirectory))->toBeEmpty();
 });
@@ -284,9 +284,8 @@ it('does not let a member list, restore, or delete acme.json backups', function 
     createAcmeBackup($this->proxyDirectory, 'acme.json.backup-20260101T000000Z-00000001', '{}');
 
     Livewire::test(Certificates::class, ['server' => $this->server])
-        ->call('loadTraefikCertificates')
-        ->assertSet('traefikCertificates', fn (array $certificates): bool => count($certificates) === 2)
-        ->assertSet('traefikAcmeBackups', [])
+        ->assertViewHas('certificates', fn (array $certificates): bool => count($certificates) === 2)
+        ->assertViewHas('backups', [])
         ->assertDontSee('acme.json.backup-20260101T000000Z-00000001')
         ->assertDontSeeHtml(['restoreTraefikAcmeBackup(', 'deleteTraefikAcmeBackup('])
         ->call('restoreTraefikAcmeBackup', 'acme.json.backup-20260101T000000Z-00000001')
@@ -306,8 +305,7 @@ it('does not list, restore, or delete acme.json backups of another team', functi
     createAcmeBackup($this->proxyDirectory, 'acme.json.backup-20260101T000000Z-00000001', '{}');
 
     Livewire::test(Certificates::class, ['server' => $this->server])
-        ->call('loadTraefikCertificates')
-        ->assertSet('traefikAcmeBackups', [])
+        ->assertViewHas('backups', [])
         ->call('restoreTraefikAcmeBackup', 'acme.json.backup-20260101T000000Z-00000001')
         ->assertDispatched('error')
         ->call('deleteTraefikAcmeBackup', 'acme.json.backup-20260101T000000Z-00000001')

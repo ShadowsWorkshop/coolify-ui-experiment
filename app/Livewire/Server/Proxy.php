@@ -21,13 +21,20 @@ class Proxy extends Component
 
     public ?string $selectedProxy = null;
 
+    /** configuration: Proxy › Configuration. routing: only "Routing behavior", on Proxy › Routing. */
+    public string $part = 'configuration';
+
+    /** The proxy type that the switch confirmation is for. */
+    public string $switchTo = '';
+
     public $proxySettings = null;
 
     public bool $redirectEnabled = true;
 
-    public ?string $redirectUrl = null;
+    /** A request without a route (Proxy › Routing): page (an error page, 503), redirect (to redirectUrl), plain (the proxy's own answer). */
+    public string $unknown = 'page';
 
-    public ?string $customErrorPage = null;
+    public ?string $redirectUrl = null;
 
     public bool $generateExactLabels = false;
 
@@ -43,6 +50,8 @@ class Proxy extends Component
     {
         return [
             'saveConfiguration' => 'submit',
+            // A rollback or a Traefik save on this page: "Restart required" can change.
+            'refreshServerShow' => '$refresh',
             ...$this->teamChannelListeners([
                 'ProxyStatusChangedUI' => '$refresh',
             ]),
@@ -55,7 +64,6 @@ class Proxy extends Component
             'generateExactLabels' => 'required|boolean',
             'redirectUrl' => ['nullable', new SafeExternalUrl],
             'certificateResolver' => ['nullable', 'string', 'max:255', 'regex:'.ServerSetting::TRAEFIK_CERTIFICATE_RESOLVER_PATTERN],
-            'customErrorPage' => ['nullable', 'string', proxyPageSizeRule('custom error page')],
         ];
     }
 
@@ -64,7 +72,7 @@ class Proxy extends Component
         $this->selectedProxy = $this->server->proxyType();
         $this->redirectEnabled = data_get($this->server, 'proxy.redirect_enabled', true);
         $this->redirectUrl = data_get($this->server, 'proxy.redirect_url');
-        $this->customErrorPage = $this->server->proxy_error_page;
+        $this->unknown = ! $this->redirectEnabled ? 'plain' : (filled($this->redirectUrl) ? 'redirect' : 'page');
         $this->syncData(false);
         $this->clearAppliedTraefikBranchWarning();
     }
@@ -154,6 +162,26 @@ class Proxy extends Component
         }
     }
 
+    /** The type switch of the page: to another proxy, after the confirmation. The running proxy must be stopped first. */
+    public function switchProxy(): void
+    {
+        try {
+            $this->authorize('update', $this->server);
+            if (! in_array($this->switchTo, ['TRAEFIK', 'CADDY', 'NONE'], true) || $this->switchTo === $this->server->proxyType()) {
+                return;
+            }
+            $stopped = in_array($this->server->proxy->status ?? 'exited', ['exited', 'removing'], true);
+            if (! $stopped && $this->server->proxyType() !== 'NONE') {
+                $this->dispatch('error', 'Stop the proxy first (the arrow next to Restart Proxy), then switch.');
+
+                return;
+            }
+            $this->selectProxy($this->switchTo);
+        } catch (\Throwable $e) {
+            handleError($e, $this);
+        }
+    }
+
     public function selectProxy($proxy_type)
     {
         try {
@@ -208,15 +236,26 @@ class Proxy extends Component
         }
     }
 
-    public function resetCustomErrorPage(): void
+    /** "A request without a route" changed: saved at once. A redirect needs its URL: the field shows, and Save keeps it. */
+    public function saveUnknown(): void
     {
         try {
             $this->authorize('update', $this->server);
-            $this->server->proxy_error_page = null;
+            if (! in_array($this->unknown, ['page', 'redirect', 'plain'], true)) {
+                return;
+            }
+            $enabled = $this->unknown !== 'plain';
+            $changed = (bool) data_get($this->server->proxy, 'redirect_enabled', true) !== $enabled;
+            $this->redirectEnabled = $enabled;
+            $this->server->proxy->redirect_enabled = $enabled;
+            if ($this->unknown === 'page') {
+                $this->redirectUrl = null;
+                $this->server->proxy->redirect_url = null;
+            }
             $this->server->save();
-            $this->customErrorPage = null;
+            $this->auditProxyUpdate($changed ? ['redirect_enabled'] : []);
             $this->server->setupDefaultRedirect();
-            $this->dispatch('success', 'Default error page restored.');
+            $this->dispatch('success', $this->unknown === 'redirect' && blank($this->redirectUrl) ? 'Now type the URL and save.' : 'Saved.');
         } catch (\Throwable $e) {
             handleError($e, $this);
         }
@@ -227,9 +266,11 @@ class Proxy extends Component
         try {
             $this->authorize('update', $this->server);
             $this->validate();
-            SaveProxyConfiguration::run($this->server, $this->proxySettings);
+            // The file is edited on Config Files now; a loaded one (API, old callers) is still saved.
+            if (filled($this->proxySettings)) {
+                SaveProxyConfiguration::run($this->server, $this->proxySettings);
+            }
             $this->server->proxy->redirect_url = $this->redirectUrl;
-            $this->server->proxy_error_page = filled($this->customErrorPage) ? $this->customErrorPage : null;
             $this->server->save();
             $this->saveSettings();
             auditLog('ui.server.proxy.configuration_saved', $this->proxyAuditContext());

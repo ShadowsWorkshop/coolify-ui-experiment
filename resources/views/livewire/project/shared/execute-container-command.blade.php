@@ -52,9 +52,22 @@
 
     @if ($consoleUnavailable)
         <section class="mt-8 w-full max-w-none xl:mt-0">
-            @if ($type === 'server')
+            @if ($type === 'server' && $servers->first()->isFunctional() && ! $servers->first()->isTerminalEnabled())
+                {{-- Terminal access is a field of General > Configuration. --}}
+                <x-empty size="lg" title="Terminal access is off"
+                    description="No one can open a terminal on this server or its containers from the dashboard, administrators included."
+                    icon-name="browser-terminal">
+                    <x-slot:actions>
+                        @can('update', $servers->first())
+                            <x-ui.button variant="primary" :href="route('server.general', ['server_uuid' => $servers->first()->uuid]).'#server-configuration-section'" data-terminal-access="off">Open General <x-reicon name="arrow-right" class="size-3.5" /></x-ui.button>
+                        @else
+                            <span class="text-[13px] text-neutral-500 dark:text-fg-faint">Ask a team admin to turn it on.</span>
+                        @endcan
+                    </x-slot:actions>
+                </x-empty>
+            @elseif ($type === 'server')
                 <x-empty size="lg" title="Terminal unavailable"
-                    description="This server is not functional or terminal access is disabled."
+                    description="Coolify cannot reach this server. Validate it first."
                     icon-name="browser-terminal" />
             @else
                 <x-empty size="lg" title="Terminal unavailable"

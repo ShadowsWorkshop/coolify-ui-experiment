@@ -9,6 +9,7 @@ use App\Models\Server;
 use App\Models\StandaloneDocker;
 use App\Models\StandalonePostgresql;
 use App\Models\Team;
+use App\Services\ServerCanvas;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -313,4 +314,17 @@ test('sentinel push does not broadcast ServiceChecked for an empty partial snaps
     $job->handle();
 
     Event::assertNotDispatched(ServiceChecked::class);
+});
+
+test('a push keeps the running and total containers of the server for the server tables', function () {
+    $team = Team::factory()->create();
+    $server = Server::factory()->create(['team_id' => $team->id]);
+
+    (new PushServerUpdateJob($server, ['containers' => [
+        ['name' => 'web', 'state' => 'running', 'labels' => []],
+        ['name' => 'worker', 'state' => 'running', 'labels' => []],
+        ['name' => 'old', 'state' => 'exited', 'labels' => []],
+    ]]))->handle();
+
+    expect(ServerCanvas::containerCounts($server))->toBe(['running' => 2, 'total' => 3]);
 });

@@ -265,6 +265,7 @@ class Select extends Component
                 'name' => 'MongoDB',
                 'description' => 'A NoSQL database that stores JSON-like documents.',
                 'logo' => resource_logo_url('mongodb'),
+                'logoDark' => resource_logo_url('mongodb-dark'),
             ],
             [
                 'id' => 'clickhouse',

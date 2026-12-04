@@ -43,6 +43,21 @@ it('fetches several metric types in one SSH command', function () {
         ->and($commands[0])->not->toContain('Bearer '.$this->server->settings->sentinel_token.'"');
 });
 
+it('reads one type over a longer window in the same SSH command', function () {
+    $commands = [];
+    Process::fake(function (PendingProcess $process) use (&$commands) {
+        $commands[] = remoteProcessScript($process);
+
+        return Process::result("[{\"time\":1000,\"percent\":3}]\x1e[{\"time\":900,\"mount\":\"/\",\"usedPercent\":59.4}]");
+    });
+
+    $this->server->prefetchMetrics(['cpu', 'disk'], 1, ['disk' => 10]);
+
+    expect($this->server->getCpuMetrics(1))->toBe([[1000, 3.0]])
+        ->and($this->server->getDiskMetrics(10))->toBe([[900, 59.4]])
+        ->and(array_values(array_filter($commands, fn (string $command) => str_contains($command, '/api/'))))->toHaveCount(1);
+});
+
 it('keeps the Sentinel error of one prefetched metric', function () {
     Process::fake(fn () => Process::result("[{\"time\":1000,\"percent\":1}]\x1e{\"error\":\"Unauthorized\"}"));
 

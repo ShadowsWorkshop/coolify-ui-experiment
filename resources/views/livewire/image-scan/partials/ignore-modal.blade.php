@@ -41,13 +41,10 @@
         <x-slot:content></x-slot:content>
         <form class="flex flex-col gap-4" x-on:submit.prevent="submit()">
             <p class="break-all font-mono text-[12px] text-neutral-600 dark:text-fg-dim" x-text="target"></p>
-            <div class="flex-1 form-control">
-                <label for="image-scan-ignore-reason" class="mb-1.5 flex items-center gap-1 text-sm font-medium leading-4">
-                    Reason <x-highlighted text="*" />
-                </label>
-                <textarea id="image-scan-ignore-reason" x-model="reason" rows="3" maxlength="500" required
-                    class="input scrollbar" placeholder="Why this does not affect the app"></textarea>
-            </div>
+            <x-ui.field label="Reason" for="image-scan-ignore-reason" required>
+                <x-ui.textarea id="image-scan-ignore-reason" x-model="reason" rows="3" maxlength="500" required
+                    placeholder="Why this does not affect the app" />
+            </x-ui.field>
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-forms.listbox id="image-scan-ignore-scope" label="Scope" :wire="false" x-model="scope" value="resource"
                     :options="array_values(array_filter([
@@ -74,8 +71,8 @@
             </div>
         </form>
         <x-slot:footer>
-            <x-forms.button class="normal-case!" type="button" x-on:click="$dispatch('close-modal')">Cancel</x-forms.button>
-            <x-forms.button class="normal-case!" type="button" isHighlighted x-on:click="submit()"
+            <x-forms.button type="button" x-on:click="$dispatch('close-modal')">Cancel</x-forms.button>
+            <x-forms.button type="button" isHighlighted x-on:click="submit()"
                 x-bind:disabled="saving || reason.trim() === ''">Ignore</x-forms.button>
         </x-slot:footer>
     </x-modal-input>

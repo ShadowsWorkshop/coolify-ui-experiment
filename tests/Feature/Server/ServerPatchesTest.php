@@ -3,11 +3,14 @@
 use App\Actions\Server\CheckUpdates;
 use App\Actions\Server\ConfigureAutomaticSecurityUpdates;
 use App\Actions\Server\RebootServer;
+use App\Actions\Server\RemoveUnusedPackages;
 use App\Actions\Server\UpdatePackage;
 use App\Events\ServerPackagesUpdateFinished;
 use App\Events\ServerPatchCheckFinished;
 use App\Jobs\ServerManagerJob;
 use App\Jobs\ServerPatchCheckJob;
+use App\Jobs\ServerSystemUpdateJob;
+use App\Livewire\Server\Security\Automation;
 use App\Livewire\Server\Security\Patches;
 use App\Models\AuditEvent;
 use App\Models\InstanceSettings;
@@ -94,6 +97,31 @@ describe('patch check job', function () {
         Notification::assertSentTo($this->team, ServerPatchCheck::class);
     });
 
+    it('installs all updates right after a scheduled check when that is on, not after a manual one', function () {
+        Queue::fake();
+        CheckUpdates::shouldRun()->andReturn(patchesTestResult());
+        $this->server->settings->forceFill(['is_auto_system_updates_enabled' => true, 'auto_system_updates_schedule' => 'after-check'])->saveQuietly();
+
+        runPatchesTestJob($this->server, manual: true);
+        Queue::assertNotPushed(ServerSystemUpdateJob::class);
+
+        runPatchesTestJob($this->server);
+        Queue::assertPushed(ServerSystemUpdateJob::class, fn ($job) => $job->server->is($this->server));
+    });
+
+    it('runs the full update from the system update job, only while it is on', function () {
+        $this->server->settings->forceFill(['patch_check_result' => patchesTestResult(), 'patch_checked_at' => now()])->saveQuietly();
+        $activity = Activity::query()->create(['log_name' => 'default', 'description' => '', 'properties' => []]);
+        UpdatePackage::shouldRun()->once()->withArgs(fn (...$args) => ($args['all'] ?? $args[4] ?? false) === true)->andReturn($activity);
+
+        (new ServerSystemUpdateJob($this->server->fresh()))->handle();
+
+        $this->server->settings->forceFill(['is_auto_system_updates_enabled' => true])->saveQuietly();
+        (new ServerSystemUpdateJob($this->server->fresh()))->handle();
+
+        expect(AuditEvent::query()->where('event', 'automation.server.system_updates_started')->sole()->metadata['result'])->toBe('started');
+    });
+
     it('sends the failure notification only when the check changes from ok to error', function () {
         CheckUpdates::shouldRun()->andReturn(
             ['osId' => 'ubuntu', 'package_manager' => 'apt', 'error' => 'apt is locked'],
@@ -138,7 +166,7 @@ describe('check frequency', function () {
     });
 
     it('accepts presets and cron expressions that run at most once per hour', function (string $frequency, bool $valid) {
-        expect(Patches::isValidPatchCheckFrequency($frequency))->toBe($valid);
+        expect(Automation::isValidPatchCheckFrequency($frequency))->toBe($valid);
     })->with([
         ['daily', true],
         ['hourly', true],
@@ -152,15 +180,26 @@ describe('check frequency', function () {
         $this->actingAs($this->admin);
         session(['currentTeam' => $this->team]);
 
-        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
-            ->set('patchCheckFrequency', 'daily')
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
+            ->assertSet('frequency', '')
+            ->set('frequency', 'daily')
             ->call('submit')
             ->assertDispatched('success')
-            ->set('patchCheckFrequency', '* * * * *')
+            ->set('frequency', 'custom')->set('cron', '* * * * *')
             ->call('submit')
             ->assertDispatched('error');
 
         expect($this->server->settings->fresh()->patch_check_frequency)->toBe('daily');
+
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
+            ->assertSet('frequency', 'daily')
+            ->set('frequency', 'custom')->set('cron', '30 4 * * 1')
+            ->call('submit')
+            ->assertDispatched('success')
+            ->assertSee('Check for updates');
+
+        expect($this->server->settings->fresh()->patch_check_frequency)->toBe('30 4 * * 1');
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])->assertSet('frequency', 'custom')->assertSet('cron', '30 4 * * 1');
     });
 });
 
@@ -187,7 +226,7 @@ describe('patches page', function () {
         Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
             ->call('checkForUpdates')
             ->assertSet('checking', true)
-            ->assertSee('Inspecting installed packages');
+            ->assertSee('Checking for updates…');
 
         Queue::assertPushed(ServerPatchCheckJob::class, fn ($job) => $job->manual && $job->server->is($this->server));
     });
@@ -215,9 +254,11 @@ describe('patches page', function () {
         session(['currentTeam' => $this->team]);
 
         Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
-            ->assertSee('Server is up to date')
-            ->assertSee('Held back updates')
-            ->assertSee('Phased rollout')
+            ->assertSee('Nothing to update')
+            ->assertSee('2 updates are held back on the server')
+            ->assertSee('Held back: phased rollout')
+            ->assertSee('Held back on the server')
+            ->assertDontSee('id="select-package-tzdata"', false)
             ->assertSee('26.2-0ubuntu1~24.04.2')
             ->assertSee('2025b-0ubuntu0.24.04.1')
             ->call('updatePackage', 'tzdata')
@@ -290,7 +331,6 @@ describe('patches authorization', function () {
         session(['currentTeam' => $otherTeam]);
 
         $component->call('checkForUpdates')->assertDispatched('error');
-        $component->set('patchCheckFrequency', 'daily')->call('submit')->assertDispatched('error');
 
         Queue::assertNothingPushed();
         expect($this->server->settings->fresh()->patch_check_frequency)->toBeNull();
@@ -325,11 +365,115 @@ describe('security, reboot, and risk', function () {
         $this->server->settings->forceFill(['patch_check_result' => $result, 'patch_checked_at' => now()])->saveQuietly();
 
         Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
-            ->assertSee('1 security update')
-            ->assertSee('Reboot required')
+            ->assertSee('Action required')
+            ->assertSee('1 security update waiting')
+            ->assertSee('Reboot needed')
             ->assertSee('Reboot server')
-            ->assertSee(CheckUpdates::RISK_LABELS['docker'])
+            ->assertSee('Available updates')
+            ->assertSee('Docker restarts: every container on this server stops and starts again.')
+            ->assertSee(CheckUpdates::IMPACT_LABELS['docker'])
             ->assertSeeInOrder(['docker-ce', 'curl']);
+    });
+
+    it('builds the update plan from the selection', function () {
+        $result = (new CheckUpdates)->addUpdateDetails([
+            'osId' => 'debian', 'package_manager' => 'apt', 'total_updates' => 3,
+            'updates' => [
+                ['package' => 'curl', 'new_version' => '7.88.1-10+deb12u15', 'repository' => 'oldstable'],
+                ['package' => 'openssh-server', 'new_version' => '1:9.2p1-2+deb12u10', 'repository' => 'oldstable-security'],
+                ['package' => 'libc6', 'new_version' => '2.36-9+deb12u14', 'repository' => 'oldstable'],
+            ],
+        ], 'apt');
+        $result['reboot_required'] = false;
+        $this->server->settings->forceFill(['patch_check_result' => $result, 'patch_checked_at' => now()])->saveQuietly();
+
+        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+            ->assertSee('1 with security fixes')
+            ->assertSee('The SSH server restarts.')
+            ->assertSee('The server needs a reboot to apply libc6.')
+            ->assertSee('Update all')
+            ->assertDontSee('upl-step', false)
+            ->assertSee('Automatic security updates are off')
+            ->assertSee(route('server.security.automation', ['server_uuid' => $this->server->uuid]), false)
+            ->assertSee('data-type="security"', false)
+            ->assertSee('data-type="normal"', false)
+            ->assertSee('Update now')
+            ->set('selectedPackages', ['curl'])
+            ->assertSee('Nothing restarts, and no reboot is needed.')
+            ->assertSee('Update 1 selected')
+            ->set('kind', 'restart')
+            ->assertSee('data-package="openssh-server"', false)
+            ->assertSee('data-package="libc6"', false)
+            ->assertDontSee('data-package="curl"', false)
+            ->set('kind', 'security')
+            ->assertSee('data-package="openssh-server"', false)
+            ->assertDontSee('data-package="libc6"', false);
+    });
+
+    it('shows the unused packages and the history with the runs of Coolify', function () {
+        $activity = Activity::query()->create(['log_name' => 'default', 'description' => '', 'properties' => ['server_uuid' => $this->server->uuid]]);
+        $other = Activity::query()->create(['log_name' => 'default', 'description' => '', 'properties' => ['server_uuid' => 'another-server']]);
+        $result = [...patchesTestResult(1), 'unused' => ['criu', 'libnet1'], 'history' => [
+            ['at' => now()->subMinutes(10)->toIso8601ZuluString(), 'source' => 'coolify', 'command' => null, 'user' => null, 'counts' => ['upgrade' => 1],
+                'packages' => [['package' => 'openssl', 'action' => 'upgrade', 'from' => '3.0.13-0ubuntu3.1', 'to' => '3.0.13-0ubuntu3.4']], 'error' => null],
+            ['at' => now()->subDay()->toIso8601ZuluString(), 'source' => 'automatic', 'command' => null, 'user' => null, 'counts' => ['upgrade' => 2, 'install' => 1],
+                'packages' => [['package' => 'tzdata', 'action' => 'upgrade', 'from' => 'a', 'to' => 'b']], 'error' => null],
+            ['at' => now()->subDays(2)->toIso8601ZuluString(), 'source' => 'command', 'command' => 'apt-get install -y fail2ban', 'user' => null, 'counts' => ['install' => 3],
+                'packages' => [], 'error' => null],
+        ]];
+        $this->server->settings->forceFill(['patch_check_result' => $result, 'patch_checked_at' => now()])->saveQuietly();
+        $run = fn (array $metadata, $at) => AuditEvent::query()->create([
+            'team_id' => $this->team->id, 'event' => 'ui.server.packages_update_finished', 'source' => 'ui', 'actor_type' => 'system', 'description' => 'Package update finished', 'action' => 'packages_update_finished', 'level' => 'info',
+            'resource_type' => 'server', 'resource_uuid' => $this->server->uuid, 'metadata' => $metadata, 'created_at' => $at,
+        ]);
+        $run(['packages' => ['openssl'], 'result' => 'success', 'activity_id' => $activity->id, 'actor_name' => 'Ada'], now()->subMinutes(9));
+        $run(['packages' => 'all', 'result' => 'failed', 'activity_id' => $activity->id, 'actor_name' => 'Grace'], now()->subHours(3));
+
+        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+            ->assertSee('Remove all 2')
+            ->assertSee('2 unused packages')
+            ->assertSeeInOrder(['criu', 'libnet1'])
+            ->assertSeeInOrder(['Updated 1 package', 'Coolify · Ada', 'Update all packages', 'Coolify · Grace', 'Failed', 'Updated 2 and installed 1 package', 'Automatic updates', 'Installed 3 packages', 'Command'])
+            ->assertSee('apt-get install -y fail2ban')
+            ->call('showLog', $activity->id)
+            ->assertDispatched('activityMonitor', $activity->id)
+            ->call('showLog', $other->id)
+            ->assertDispatched('error', message: 'The log of this run is no longer kept.');
+    });
+
+    it('removes one, the selected or all unused packages, only those of the last check', function () {
+        $this->server->settings->forceFill(['patch_check_result' => [...patchesTestResult(0), 'unused' => [
+            ['package' => 'criu', 'version' => '3.17.1-2+deb12u2'], ['package' => 'libnet1', 'version' => '1.1.6+dfsg-3.2'],
+        ]], 'patch_checked_at' => now()])->saveQuietly();
+        $activity = Activity::query()->create(['log_name' => 'default', 'description' => '', 'properties' => []]);
+        RemoveUnusedPackages::shouldRun()->once()->withArgs(fn ($server, $packageManager, $packages) => $packages === ['criu'])->andReturn($activity);
+        RemoveUnusedPackages::shouldRun()->once()->withArgs(fn ($server, $packageManager, $packages) => $packages === ['criu', 'libnet1'])->andReturn($activity);
+
+        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+            ->assertSee('data-unused="libnet1"', false)
+            ->call('removeUnusedPackage', 'criu')
+            ->assertDispatched('activityMonitor', $activity->id)
+            ->call('removeUnusedPackage', 'curl; reboot')
+            ->assertDispatched('error', message: 'These packages are not unused in the last check.')
+            ->call('toggleAllUnused')
+            ->assertSet('selectedUnused', ['criu', 'libnet1'])
+            ->assertSee('Remove 2 selected')
+            ->call('removeSelectedUnused')
+            ->assertSet('selectedUnused', []);
+
+        expect(RemoveUnusedPackages::removeCommands('apt', ['criu', 'libnet1']))->toBe(["env DEBIAN_FRONTEND=noninteractive apt-get -y remove 'criu' 'libnet1'"])
+            ->and(RemoveUnusedPackages::removeCommands('dnf', ['criu']))->toBeNull();
+    });
+
+    it('ignores an item of Action required, also for the server Overview', function () {
+        $this->server->settings->forceFill(['patch_check_result' => [...patchesTestResult(0), 'reboot_required' => true], 'patch_checked_at' => now()])->saveQuietly();
+
+        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+            ->assertSee('data-attention="reboot"', false)
+            ->call('ignoreAttention', 'reboot')
+            ->assertSee('data-ignored="reboot"', false)
+            ->call('restoreAttention', 'reboot')
+            ->assertSee('data-attention="reboot"', false);
     });
 
     it('reboots the server for an admin and checks it again later', function () {
@@ -387,13 +531,13 @@ describe('automatic security updates', function () {
     it('turns automatic security updates on and off with the saved time', function () {
         $this->server->settings->forceFill(['auto_security_updates_time' => '04:30'])->saveQuietly();
         ConfigureAutomaticSecurityUpdates::shouldRun()->once()
-            ->with(Mockery::on(fn ($server) => $server->is($this->server)), 'apt', true, '04:30');
+            ->with(Mockery::on(fn ($server) => $server->is($this->server)), 'apt', true, '04:30', false, false);
         ConfigureAutomaticSecurityUpdates::shouldRun()->once()
-            ->with(Mockery::on(fn ($server) => $server->is($this->server)), 'apt', false, '04:30');
+            ->with(Mockery::on(fn ($server) => $server->is($this->server)), 'apt', false, '04:30', false, false);
 
-        $component = Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+        $component = Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
             ->assertSee('Turn on automatic security updates?')
-            ->assertSee('all containers on this server stop and start again')
+            ->assertSee('A kernel fix waits for a reboot')
             ->call('toggleAutomaticSecurityUpdates')
             ->assertDispatched('success')
             ->assertSet('autoSecurityUpdates', true);
@@ -406,22 +550,22 @@ describe('automatic security updates', function () {
     it('does not let the client turn on automatic updates without the confirmed action', function () {
         ConfigureAutomaticSecurityUpdates::shouldRun()->never();
 
-        expect(fn () => Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])->set('autoSecurityUpdates', true))
+        expect(fn () => Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])->set('autoSecurityUpdates', true))
             ->toThrow(CannotUpdateLockedPropertyException::class);
     });
 
     it('applies a new maintenance window only when automatic updates are on', function () {
         ConfigureAutomaticSecurityUpdates::shouldRun()->once()
-            ->with(Mockery::on(fn ($server) => $server->is($this->server)), 'apt', true, '05:00');
+            ->with(Mockery::on(fn ($server) => $server->is($this->server)), 'apt', true, '05:00', false, false);
 
-        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
             ->set('autoSecurityUpdatesTime', '04:00')
             ->call('submit')
             ->assertDispatched('success');
         expect($this->server->settings->fresh()->auto_security_updates_time)->toBe('04:00');
 
         $this->server->settings->forceFill(['is_auto_security_updates_enabled' => true])->saveQuietly();
-        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
             ->set('autoSecurityUpdatesTime', '05:00')
             ->call('submit')
             ->assertDispatched('success');
@@ -430,9 +574,9 @@ describe('automatic security updates', function () {
 
     it('turns on automatic updates with the time in the field, also when it is not saved yet', function () {
         ConfigureAutomaticSecurityUpdates::shouldRun()->once()
-            ->with(Mockery::on(fn ($server) => $server->is($this->server)), 'apt', true, '05:45');
+            ->with(Mockery::on(fn ($server) => $server->is($this->server)), 'apt', true, '05:45', false, false);
 
-        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
             ->set('autoSecurityUpdatesTime', '05:45')
             ->call('toggleAutomaticSecurityUpdates')
             ->assertDispatched('success');
@@ -445,7 +589,7 @@ describe('automatic security updates', function () {
     it('keeps the setting off when the server commands fail', function () {
         ConfigureAutomaticSecurityUpdates::shouldRun()->once()->andThrow(new RuntimeException('apt-get failed'));
 
-        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
             ->call('toggleAutomaticSecurityUpdates')
             ->assertDispatched('error')
             ->assertSet('autoSecurityUpdates', false);
@@ -457,17 +601,92 @@ describe('automatic security updates', function () {
         $this->server->settings->forceFill(['patch_check_result' => [...patchesTestResult(0), 'package_manager' => 'pacman']])->saveQuietly();
         ConfigureAutomaticSecurityUpdates::shouldRun()->never();
 
-        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
-            ->assertSee('this server uses pacman')
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
+            ->assertSee('This server uses pacman: Coolify checks for updates')
             ->assertDontSee('Turn on automatic security updates?')
             ->call('toggleAutomaticSecurityUpdates')
             ->assertDispatched('error');
     });
 
+    it('turns on the reboot and the Docker fixes, only while the security updates are on', function () {
+        ConfigureAutomaticSecurityUpdates::shouldRun()->once()
+            ->with(Mockery::on(fn ($server) => $server->is($this->server)), 'apt', true, '03:00', true, false);
+        ConfigureAutomaticSecurityUpdates::shouldRun()->once()
+            ->with(Mockery::on(fn ($server) => $server->is($this->server)), 'apt', true, '03:00', true, true);
+
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
+            ->assertSee('off · fixes wait for you')
+            ->call('toggleAutoReboot')
+            ->assertDispatched('error');
+        expect($this->server->settings->fresh()->is_auto_reboot_enabled)->toBeFalse();
+
+        $this->server->settings->forceFill(['is_auto_security_updates_enabled' => true])->saveQuietly();
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
+            ->assertSee('Reboot after a kernel fix?')
+            ->assertSee('Allow fixes that restart Docker?')
+            ->assertSee('skipped · install by hand')
+            ->call('toggleAutoReboot')
+            ->assertSet('autoReboot', true)
+            ->call('toggleDockerUpdates')
+            ->assertSet('dockerUpdates', true)
+            ->assertSee('Docker restarts');
+
+        expect($this->server->settings->fresh())
+            ->is_auto_reboot_enabled->toBeTrue()
+            ->is_auto_docker_updates_enabled->toBeTrue();
+    });
+
+    it('installs all updates on a schedule or right after a scheduled check, and checks at the chosen time', function () {
+        ConfigureAutomaticSecurityUpdates::shouldRun()->never();
+
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
+            ->assertSee('off · your team is told')
+            ->assertSee('Install all updates automatically?')
+            ->call('toggleSystemUpdates')
+            ->assertSet('systemInstall', true)
+            ->call('saveSystemWhen', 'sunday')
+            ->assertSet('systemWhen', 'sunday')
+            ->call('saveSystemWhen', 'hourly')
+            ->assertDispatched('error')
+            ->call('saveCheckTime', '05:30')
+            ->assertSet('checkTime', '05:30');
+
+        $server = $this->server->fresh();
+        expect(ServerManagerJob::systemUpdateCron($server))->toBe('0 4 * * 0')
+            ->and(ServerManagerJob::patchCheckCron($server))->toBe('30 5 * * 0');
+
+        $server->settings->forceFill(['patch_check_frequency' => 'daily', 'auto_system_updates_schedule' => 'after-check'])->saveQuietly();
+        $server = $server->fresh();
+        expect(ServerManagerJob::patchCheckCron($server))->toBe('30 5 * * *')
+            ->and(ServerManagerJob::systemUpdateCron($server))->toBeNull();
+
+        // A custom cron keeps its own time.
+        $server->settings->forceFill(['patch_check_frequency' => '15 2 * * 3'])->saveQuietly();
+        expect(ServerManagerJob::patchCheckCron($server->fresh()))->toBe('15 2 * * 3');
+    });
+
+    it('saves the check frequency and the time from their dropdowns', function () {
+        ConfigureAutomaticSecurityUpdates::shouldRun()->never();
+
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
+            ->call('saveFrequency', 'daily')
+            ->assertDispatched('success')
+            ->call('saveFrequency', 'custom')
+            ->assertSee('Cron expression')
+            ->call('saveTime', '04:30')
+            ->assertDispatched('error');
+        expect($this->server->settings->fresh()->patch_check_frequency)->toBe('daily');
+
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
+            ->call('saveTime', '04:30')
+            ->assertDispatched('success');
+        expect($this->server->settings->fresh()->auto_security_updates_time)->toBe('04:30');
+    });
+
     it('rejects an invalid maintenance window', function () {
         ConfigureAutomaticSecurityUpdates::shouldRun()->never();
 
-        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
             ->set('autoSecurityUpdatesTime', '25:00')
             ->call('submit')
             ->assertDispatched('error');
@@ -477,7 +696,7 @@ describe('automatic security updates', function () {
         $member = User::factory()->create();
         $this->team->members()->attach($member, ['role' => 'admin']);
         $this->actingAs($member);
-        $component = Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid]);
+        $component = Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid]);
         $member->teams()->updateExistingPivot($this->team->id, ['role' => 'member']);
         $member->unsetRelation('teams');
         ConfigureAutomaticSecurityUpdates::shouldRun()->never();
@@ -545,7 +764,7 @@ describe('audit trail', function () {
     it('records a change of the automatic security updates', function () {
         ConfigureAutomaticSecurityUpdates::shouldRun()->once();
 
-        Livewire::test(Patches::class, ['server_uuid' => $this->server->uuid])
+        Livewire::test(Automation::class, ['server_uuid' => $this->server->uuid])
             ->call('toggleAutomaticSecurityUpdates');
 
         $event = AuditEvent::query()->where('event', 'ui.server.auto_security_updates_updated')->sole();

@@ -185,6 +185,10 @@ final class DeploymentImageScan
             $baselineMissing = $running === null && ! ($image !== null && in_array($image['id'], $this->blockedImageIds(), true));
         }
         $reused = $image !== null ? $this->completedImageScan($image['id']) : null;
+        if ($reused === null) {
+            // Also the start of the "Scan image" step of the deployment page (App\Support\DeploymentSteps).
+            $this->deployment->addLogEntry('Scanning the image for vulnerabilities.');
+        }
         try {
             $scan = $reused ?? $this->scanWhenLockFree($imageRef);
         } catch (DeploymentException $e) {

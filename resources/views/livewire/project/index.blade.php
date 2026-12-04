@@ -3,56 +3,40 @@
         Projects | Coolify
     </x-slot>
 
-    <div x-data="projectsIndex()" class="w-full">
-        <header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div x-data="projectsIndex()" x-keep-on-back="viewMode sortBy page pageSize search" class="flex w-full flex-col gap-5 lg:gap-(--island-gap)">
+        <section @class(['flex flex-col gap-4', 'section-island' => $projects->isNotEmpty()])>
+        <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h1 class="min-w-0 truncate text-[24px]! leading-7! font-semibold! tracking-tight!">Projects</h1>
             @can('createAnyResource')
                 <div class="w-fit shrink-0">
                     <x-modal-input title="New Project">
                         <x-slot:content>
-                            <button type="button"
-                                class="button button-highlighted">
+                            <x-ui.button variant="primary">
                                 <x-reicon name="plus" class="size-3.5" />
                                 New project
-                            </button>
+                            </x-ui.button>
                         </x-slot:content>
                         <livewire:project.add-empty />
                     </x-modal-input>
                 </div>
             @endcan
         </header>
-
-        @if ($projects->isEmpty())
-            <x-empty title="No projects yet"
-                description="Create a project to organize your environments and resources."
-                icon-name="projects">
-                <x-slot:contents>
-                    <a class="text-[12px] font-medium text-coollabs hover:underline dark:text-brand-light"
-                        href="{{ route('onboarding') }}" {{ wireNavigate() }}>
-                        Open onboarding
-                    </a>
-                </x-slot:contents>
-            </x-empty>
-        @else
-            <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            @if ($projects->isNotEmpty())
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="relative w-full sm:max-w-sm">
-                    <x-reicon name="search"
-                        class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                    <input x-model.debounce.150ms="search" x-on:input="page = 1" type="search"
-                        placeholder="Search projects"
-                        class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-8! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint">
-                    <button x-cloak x-show="search" x-on:click="search = ''; page = 1" type="button"
-                        class="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                        aria-label="Clear search">
-                        <span class="text-sm leading-none">×</span>
-                    </button>
+                    <x-ui.input type="search" icon="search" x-model.debounce.150ms="search" x-on:input="page = 1"
+                        placeholder="Search projects" aria-label="Search projects" class="pr-7!" />
+                    <x-ui.button variant="ghost" square size="sm" label="Clear search" x-cloak x-show="search"
+                        x-on:click="search = ''; page = 1" class="absolute! top-1/2 right-1 size-6! -translate-y-1/2">
+                        <x-ui.icon name="x" :size="12" />
+                    </x-ui.button>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
                     <div :class="viewMode === 'grid' ? '' : 'min-[641px]:hidden'">
                         <x-table.dropdown panel-class="w-52!">
                             <x-slot:trigger>
-                                <button type="button" class="button" aria-haspopup="listbox" :aria-expanded="open">
+                                <x-ui.button aria-haspopup="listbox" x-bind:aria-expanded="open">
                                     <svg class="size-3.5 opacity-65" viewBox="0 0 24 24" fill="none"
                                         aria-hidden="true">
                                         <path d="M8 5v14m0 0-3-3m3 3 3-3M16 19V5m0 0-3 3m3-3 3 3"
@@ -60,7 +44,7 @@
                                             stroke-linejoin="round" />
                                     </svg>
                                     Sort
-                                </button>
+                                </x-ui.button>
                             </x-slot:trigger>
                                 <template x-for="option in sortOptions" :key="option.value">
                                     <button type="button"
@@ -82,137 +66,40 @@
                 </div>
             </div>
 
-            <div x-cloak x-show="viewMode === 'grid'">
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <template x-for="project in paginatedProjects" :key="project.uuid">
-                        <article
-                            class="group relative flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
-                            <a :href="project.href" {{ wireNavigate() }} class="absolute inset-0 rounded-xl"
-                                :aria-label="`Open ${project.name}`"></a>
-                            <div class="flex items-start gap-3">
-                                <div
-                                    class="resource-glyph flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500">
-                                    <template x-if="project.iconUrl">
-                                        <img :src="project.iconUrl" :alt="`${project.name} icon`" class="h-full w-full rounded-lg object-cover">
-                                    </template>
-                                    <template x-if="!project.iconUrl">
-                                        <x-reicon name="projects" class="size-4" />
-                                    </template>
-                                </div>
-                                <div class="min-w-0 flex-1 self-center">
-                                    <h2
-                                        class="truncate text-[13px]! leading-4! font-semibold! text-black dark:text-fg"
-                                        x-text="project.name"></h2>
-                                    <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint"
-                                        x-show="project.description?.trim()"
-                                        x-text="project.description"></p>
-                                </div>
-                            </div>
+            @endif
+        </section>
 
-                            <div class="mt-auto flex items-center justify-between gap-3 border-t border-neutral-100 pt-2.5 dark:border-white/[0.06]">
-                                <p class="project-card-stats relative z-10 min-w-0">
-                                    <b x-text="project.environmentCount"></b>
-                                    <span x-text="Number(project.environmentCount) === 1 ? 'environment' : 'environments'"></span>
-                                    <span class="project-card-stats-dot" aria-hidden="true">&middot;</span>
-                                    <b x-text="project.resourceCount"></b>
-                                    <span x-text="Number(project.resourceCount) === 1 ? 'resource' : 'resources'"></span>
-                                </p>
+        @if ($projects->isEmpty())
+            <x-empty title="No projects yet"
+                description="Create a project to organize your environments and resources."
+                icon-name="projects">
+                <x-slot:contents>
+                    <a class="text-[12px] font-medium text-coollabs hover:underline dark:text-brand-light"
+                        href="{{ route('onboarding') }}" {{ wireNavigate() }}>
+                        Open onboarding
+                    </a>
+                </x-slot:contents>
+            </x-empty>
+        @else
+            <section class="section-island" x-cloak x-show="favoriteProjects.length > 0" aria-label="Favorites">
+                <x-section-heading title="Favorites"
+                    subtitle="Your pinned projects, always one click away. Star any project to add it here." />
+                @include('livewire.project.partials.project-items', ['items' => 'favoriteProjects'])
+            </section>
 
-                                <div class="relative z-10 flex shrink-0 items-center gap-0.5">
-                                    <a x-show="project.addResourceHref" :href="project.addResourceHref"
-                                        {{ wireNavigate() }}
-                                        class="card-icon-button flex size-7.5 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black"
-                                        title="Add resource" :aria-label="`Add resource to ${project.name}`">
-                                        <x-reicon name="plus" class="size-3" />
-                                    </a>
-                                    <a x-show="project.settingsHref" :href="project.settingsHref" {{ wireNavigate() }}
-                                        class="card-icon-button flex size-7.5 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black"
-                                        title="Project settings" :aria-label="`Open settings for ${project.name}`">
-                                        <x-reicon name="settings" class="size-3" />
-                                    </a>
-                                </div>
-                            </div>
-                        </article>
-                    </template>
+            <section class="section-island" x-show="otherProjects.length > 0" aria-label="Projects">
+                <div class="section-heading mb-3 min-w-0">
+                    <h2 class="min-w-0 truncate text-[length:var(--section-heading-size,14px)]! leading-[var(--section-heading-leading,1.25rem)]! font-semibold! text-black dark:text-fg"
+                        x-text="favoriteProjects.length ? 'Other projects' : 'All projects'"></h2>
+                    <p class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-faint" x-text="othersSummary"></p>
                 </div>
-                <x-client-pagination total="filteredProjects.length" x-show="filteredProjects.length > 0" class="mt-3 rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]"
-                    summary="`${rangeStart}-${rangeEnd} of ${filteredProjects.length}`" page-size-model="pageSize"
+                @include('livewire.project.partials.project-items', ['items' => 'paginatedProjects'])
+                <x-client-pagination total="otherProjects.length" x-show="otherProjects.length > pageSize || page > 1" class="mt-3"
+                    summary="`${rangeStart}-${rangeEnd} of ${otherProjects.length}`" page-size-model="pageSize"
                     storage-key="coolify.page-size.projects" :options="[12, 24, 48, 96]" />
-            </div>
+            </section>
 
-            <div x-show="viewMode === 'table'"
-                class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
-                <div
-                    class="projects-table-grid border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-faint">
-                    <x-table.sort-header label="Project" asc="name-asc" desc="name-desc" then="page = 1" />
-                    <x-table.sort-header label="Contents" asc="resources-asc" desc="resources-desc" first="desc" then="page = 1" />
-                    <x-table.sort-header label="Created" asc="created-asc" desc="created-desc" first="desc" then="page = 1" />
-                    <x-table.sort-header label="Description" asc="description-asc" desc="description-desc" then="page = 1"
-                        class="project-description" />
-                    <span class="text-right">Actions</span>
-                </div>
-
-                <template x-for="project in paginatedProjects" :key="project.uuid">
-                    <div
-                        class="projects-table-grid group min-h-14 items-center border-b border-neutral-200 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.07] dark:hover:bg-white/[0.025]">
-                        <div class="flex min-w-0 items-center gap-3">
-                            <div
-                                class="resource-glyph flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500">
-                                <template x-if="project.iconUrl">
-                                    <img :src="project.iconUrl" :alt="`${project.name} icon`" class="h-full w-full rounded-lg object-cover">
-                                </template>
-                                <template x-if="!project.iconUrl">
-                                    <x-reicon name="projects" class="size-4" />
-                                </template>
-                            </div>
-                            <a :href="project.href" {{ wireNavigate() }}
-                                class="truncate text-[13px] font-semibold text-black hover:underline dark:text-fg"
-                                x-text="project.name"></a>
-                        </div>
-
-                        <div class="flex items-center gap-3 text-[12px] font-medium text-neutral-600 dark:text-fg-dim">
-                            <span class="inline-flex items-center gap-1" data-tooltip="Environments"
-                                aria-label="Environments">
-                                <x-reicon name="layers" class="size-3.5 text-neutral-400 dark:text-fg-faint" />
-                                <span x-text="project.environmentCount"></span>
-                            </span>
-                            <span class="inline-flex items-center gap-1" data-tooltip="Resources" aria-label="Resources">
-                                <x-reicon name="grid" class="size-3.5 text-neutral-400 dark:text-fg-faint" />
-                                <span x-text="project.resourceCount"></span>
-                            </span>
-                        </div>
-                        <div class="truncate text-[12px] text-neutral-500 dark:text-fg-dim"
-                            x-text="project.createdAt"></div>
-                        <p class="project-description truncate text-[12px] text-neutral-500 dark:text-fg-dim"
-                            x-text="project.description || '-'"></p>
-
-                        <div class="flex items-center justify-end gap-0.5">
-                            <a x-show="project.addResourceHref" :href="project.addResourceHref" {{ wireNavigate() }}
-                                class="flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                title="Add resource" :aria-label="`Add resource to ${project.name}`">
-                                <x-reicon name="plus" class="size-3.5" />
-                            </a>
-                            <a x-show="project.settingsHref" :href="project.settingsHref" {{ wireNavigate() }}
-                                class="flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                title="Project settings" :aria-label="`Open settings for ${project.name}`">
-                                <x-reicon name="settings" class="size-3.5" />
-                            </a>
-                        </div>
-                    </div>
-                </template>
-                <x-client-pagination total="filteredProjects.length" x-show="filteredProjects.length > 0"
-                    summary="`${rangeStart}-${rangeEnd} of ${filteredProjects.length}`" page-size-model="pageSize"
-                    storage-key="coolify.page-size.projects" :options="[12, 24, 48, 96]" />
-            </div>
-
-            <div x-show="filteredProjects.length === 0"
-                class="flex min-h-52 flex-col items-center justify-center rounded-xl border border-neutral-200 bg-white px-6 text-center dark:border-white/[0.08] dark:bg-white/[0.05]">
-                <x-reicon name="search" class="mb-3 size-6 text-neutral-300 dark:text-fg-faint" />
-                <p class="text-[13px] font-medium">No matching projects</p>
-                <p class="mt-1 text-[12px] text-neutral-500 dark:text-fg-dim">
-                    Try a different search.
-                </p>
-            </div>
+            <x-ui.empty x-show="filteredProjects.length === 0" title="No matching projects" description="Try a different search." icon="search" size="sm" />
         @endif
     </div>
 </div>
@@ -267,14 +154,26 @@
                 const order = direction === 'desc' ? -1 : 1;
                 const compare = (first, second) => typeof first === 'number' ?
                     first - second :
-                    first.localeCompare(second);
+                    first.localeCompare(second, undefined, { numeric: true, sensitivity: 'base' });
 
                 return projects.sort((first, second) =>
                     order * compare(sortValue(first), sortValue(second)) ||
-                    first.name.localeCompare(second.name));
+                    first.name.localeCompare(second.name, undefined, { numeric: true, sensitivity: 'base' }));
+            },
+            // Starred projects get their own island; the pager is for the others.
+            get favoriteProjects() {
+                return this.filteredProjects.filter((project) => project.starred);
+            },
+            get otherProjects() {
+                return this.filteredProjects.filter((project) => !project.starred);
+            },
+            get othersSummary() {
+                const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+                const sum = (key) => this.otherProjects.reduce((total, project) => total + Number(project[key]), 0);
+                return `${this.favoriteProjects.length ? 'Everything else in your workspace' : 'Everything in your workspace'}: ${plural(this.otherProjects.length, 'project')}, ${plural(sum('environmentCount'), 'environment')} and ${plural(sum('resourceCount'), 'resource')}.`;
             },
             get totalPages() {
-                return Math.max(1, Math.ceil(this.filteredProjects.length / this.pageSize));
+                return Math.max(1, Math.ceil(this.otherProjects.length / this.pageSize));
             },
             get paginatedProjects() {
                 if (this.page > this.totalPages) {
@@ -282,13 +181,13 @@
                 }
 
                 const start = (this.page - 1) * this.pageSize;
-                return this.filteredProjects.slice(start, start + this.pageSize);
+                return this.otherProjects.slice(start, start + this.pageSize);
             },
             get rangeStart() {
-                return this.filteredProjects.length === 0 ? 0 : ((this.page - 1) * this.pageSize) + 1;
+                return this.otherProjects.length === 0 ? 0 : ((this.page - 1) * this.pageSize) + 1;
             },
             get rangeEnd() {
-                return Math.min(this.page * this.pageSize, this.filteredProjects.length);
+                return Math.min(this.page * this.pageSize, this.otherProjects.length);
             },
             setViewMode(mode) {
                 this.viewMode = mode;

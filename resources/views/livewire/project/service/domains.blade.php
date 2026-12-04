@@ -70,11 +70,9 @@
     {{-- Toolbar --}}
     <div id="domains-section" class="flex flex-wrap items-center gap-2">
         @if ($domainGroups->isNotEmpty())
-            <div class="relative w-full sm:w-64">
-                <x-reicon name="search"
-                    class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                <input type="search" x-model="domainSearch" aria-label="Search services or domains"
-                    class="input h-8! w-full pl-8! text-[13px]!" placeholder="Search services or domains" />
+            <div class="w-full sm:w-64">
+                <x-ui.input type="search" icon="search" control-class="input h-(--ui-h-md)! text-[13px]!" x-model="domainSearch"
+                    aria-label="Search services or domains" placeholder="Search services or domains" />
             </div>
         @endif
         <div class="ml-auto flex flex-wrap items-center gap-2">
@@ -86,11 +84,10 @@
                     <x-modal-input title="Add domain" :closeOutside="false" :wireIgnore="false"
                         canGate="update" :canResource="$service">
                         <x-slot:content>
-                            <button type="button"
-                                class="button button-highlighted">
+                            <x-ui.button variant="primary">
                                 <x-reicon name="plus" class="size-3.5" />
                                 Add domain
-                            </button>
+                            </x-ui.button>
                         </x-slot:content>
                         <form wire:submit="addDomain" class="application-settings-form flex flex-col gap-4">
                             {{-- Always show which service receives the domain --}}
@@ -165,8 +162,8 @@
                 @endphp
                 <section id="service-domain-group-{{ $appId }}" wire:key="service-domain-group-{{ $appId }}"
                     x-show="matchesDomainSearch(@js($heading.' '.$rows->pluck('url')->implode(' ')))"
-                    class="application-settings-section-body is-flush overflow-visible">
-                    <div class="flex w-full flex-wrap items-center gap-3 rounded-t-lg border-b border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+                    class="application-settings-section-body overflow-visible lg:p-6!">
+                    <div class="mb-3 flex w-full flex-wrap items-center gap-3">
                         <span class="min-w-0 flex-1 truncate text-sm font-medium text-black dark:text-white">{{ $heading }}</span>
                         @if ($hasHttpsDomains)
                             <div class="flex w-full items-center gap-2 sm:w-auto service-domains-https">
@@ -217,43 +214,14 @@
     @endif
 
     {{-- One dialog for the address and domain settings. --}}
-    <div class="relative h-auto w-auto" :class="{ 'z-40': modalOpen }"
-        @keydown.window.escape="if (modalOpen) { closeEditDomain() }">
-        <template x-teleport="body">
-            <div x-show="modalOpen" class="fixed inset-0 z-99 overflow-y-auto" x-cloak>
-                <div x-show="modalOpen" x-transition:enter="ease-out duration-100"
-                    x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                    x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100"
-                    x-transition:leave-end="opacity-0"
-                    class="absolute inset-0 h-full w-full bg-black/50 backdrop-blur-[2px]"
-                    @click="closeEditDomain()"></div>
-                <div class="relative flex min-h-full items-start justify-center p-4 sm:items-center">
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                        x-transition:enter="ease-out duration-100"
-                        x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave="ease-in duration-100"
-                        x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                        class="application-settings-form application-settings-section relative flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden lg:w-auto lg:min-w-2xl lg:max-w-4xl"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-modal)">
-                        <header class="flex-nowrap!">
-                            <h3 class="min-w-0 flex-1 truncate">Domain settings</h3>
-                            <button type="button" @click="closeEditDomain()" class="icon-button shrink-0"
-                                aria-label="Close">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-                        <div class="application-settings-section-body relative min-h-0 flex-1 overflow-y-auto">
+    <x-ui.dialog.panel show="modalOpen" close="closeEditDomain()" title="Domain settings" size="auto"
+        :autofocus="false" panel-class="w-full lg:w-auto lg:min-w-2xl lg:max-w-4xl">
                             <form wire:submit="updateDomain" class="flex flex-col gap-4">
                                 <div x-show="editingServiceLabel" x-cloak class="w-full">
-                                    <div class="mb-1.5 flex h-4 w-full items-center gap-1.5">
-                                        <label class="mb-0! flex items-center gap-1 text-sm font-medium leading-4">Service application</label>
-                                    </div>
-                                    <input type="text" class="input" readonly x-bind:value="editingServiceLabel" />
-                                    <p class="mt-1 text-[12px] text-neutral-500 dark:text-fg-dim">
-                                        Domains stay on the service they were added to. Remove and re-add to move.
-                                    </p>
+                                    <x-ui.field label="Service application" for="service-domain-editing-service"
+                                        description="Domains stay on the service they were added to. Remove and re-add to move.">
+                                        <x-ui.input id="service-domain-editing-service" readonly x-bind:value="editingServiceLabel" />
+                                    </x-ui.field>
                                 </div>
 
                                 <x-forms.domain-input id="editingDomainParts" errorId="editingDomain" />
@@ -303,57 +271,28 @@
                                         @endunless
                                     </div>
                             @endcan
-
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </template>
-    </div>
+    </x-ui.dialog.panel>
 
     <x-domain-conflict-modal :conflicts="$domainConflicts" :showModal="$showDomainConflictModal"
         confirmAction="confirmDomainUsage" />
 
     @if ($showPortWarningModal)
-        <div x-data="{ modalOpen: true }"
-            @keydown.escape.window="modalOpen = false; $wire.call('cancelRemovePort')"
-            :class="{ 'z-40': modalOpen }" class="relative">
-            <template x-teleport="body">
-                <div x-show="modalOpen"
-                    class="fixed inset-0 z-99 flex min-h-full items-center justify-center overflow-y-auto p-4" x-cloak>
-                    <div class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"></div>
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                        class="application-settings-form application-settings-section relative w-full lg:min-w-[36rem] lg:max-w-2xl"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-modal)">
-                        <header>
-                            <h3>Use a different port?</h3>
-                            <button type="button"
-                                @click="modalOpen = false; $wire.call('cancelRemovePort')"
-                                class="icon-button" aria-label="Close">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-                        <div class="application-settings-section-body">
-                            <x-callout type="warning" title="Port requirement" class="mb-4">
-                                This service requires port <strong>{{ $requiredPort }}</strong> to function correctly.
-                                One or more of your domains use port <strong>{{ $requestedPort }}</strong>.
-                            </x-callout>
-
-                            <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                <x-forms.button type="button" wire:click="confirmRemovePort"
-                                    @click="modalOpen = false" isError>
-                                    Use port {{ $requestedPort }} anyway
-                                </x-forms.button>
-                                <x-forms.button type="button"
-                                    wire:click="cancelRemovePort"
-                                    @click="modalOpen = false">
-                                    Keep port {{ $requiredPort }}
-                                </x-forms.button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </template>
+        <div x-data="{ modalOpen: true }" :class="{ 'z-40': modalOpen }" class="relative">
+            <x-ui.dialog.panel show="modalOpen" close="modalOpen = false; $wire.call('cancelRemovePort')"
+                title="Use a different port?" size="lg">
+                <x-callout type="warning" title="Port requirement">
+                    This service requires port <strong>{{ $requiredPort }}</strong> to function correctly.
+                    One or more of your domains use port <strong>{{ $requestedPort }}</strong>.
+                </x-callout>
+                <x-slot:footer>
+                    <x-forms.button type="button" wire:click="cancelRemovePort" @click="modalOpen = false">
+                        Keep port {{ $requiredPort }}
+                    </x-forms.button>
+                    <x-forms.button type="button" wire:click="confirmRemovePort" @click="modalOpen = false" isError>
+                        Use port {{ $requestedPort }} anyway
+                    </x-forms.button>
+                </x-slot:footer>
+            </x-ui.dialog.panel>
         </div>
     @endif
     @include('livewire.project.shared.dns-provider-management')

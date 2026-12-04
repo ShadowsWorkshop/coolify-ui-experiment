@@ -3,12 +3,8 @@
         <div wire:poll.3s="checkDownloads" class="hidden"></div>
     @endif
     @isset($backup)
-        <section class="application-settings-section overflow-hidden">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Executions</h2>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
+        <x-ui.section title="Executions" class="overflow-hidden">
+            <x-slot:actions>
                     <x-forms.button wire:click="cleanupFailed">Clean failed backups</x-forms.button>
                     <x-modal-confirmation title="Cleanup Deleted Backup Entries?" isErrorButton
                         submitAction="cleanupDeleted()" :actions="[
@@ -22,29 +18,27 @@
                             <x-forms.button isError>Clean deleted entries</x-forms.button>
                         </x-slot:trigger>
                     </x-modal-confirmation>
-                </div>
-            </div>
+            </x-slot:actions>
 
-            <div @if (! $skip) wire:poll.5000ms="refreshBackupExecutions" @endif
-                class="application-settings-section-body p-0!">
+            <div @if (! $skip) wire:poll.5000ms="refreshBackupExecutions" @endif>
                 @if ($executions_count === 0)
-                    <div class="p-4">
+                    <div>
                         <x-empty size="sm" title="No backup executions"
                             description="Execution history appears here after the schedule runs."
                             icon-name="browser-terminal" />
                     </div>
                 @else
-                    <div class="data-table deployment-table-scroll backup-executions-table-scroll">
-                        <div
-                            class="data-table-header backup-executions-table-grid h-auto rounded-none px-4 py-2.5 text-[11px]">
-                            <span>Status</span>
-                            <span>Database</span>
-                            <span>Archive</span>
-                            <span>Time</span>
-                            <span>Size</span>
-                            <span>Availability</span>
-                            <span class="text-right">Actions</span>
-                        </div>
+                    <x-ui.table :collapse="false" label="Backup executions"
+                        table-class="backup-executions-table-scroll">
+                        <x-slot:head class="backup-executions-table-grid h-auto rounded-none px-4 py-2.5 text-[11px]">
+                            <x-ui.table.th>Status</x-ui.table.th>
+                            <x-ui.table.th>Database</x-ui.table.th>
+                            <x-ui.table.th>Archive</x-ui.table.th>
+                            <x-ui.table.th>Time</x-ui.table.th>
+                            <x-ui.table.th>Size</x-ui.table.th>
+                            <x-ui.table.th>Availability</x-ui.table.th>
+                            <x-ui.table.th align="right">Actions</x-ui.table.th>
+                        </x-slot:head>
                         @php
                             $server = $this->server();
                         @endphp
@@ -82,17 +76,16 @@
                                     $deleteActions[] = 'This backup execution record will be deleted.';
                                 }
                             @endphp
-                            <div wire:key="{{ data_get($execution, 'id') }}"
-                                class="backup-execution-row border-b border-neutral-200 dark:border-white/[0.06]">
-                                <div class="data-table-row backup-executions-table-grid min-h-14 px-4 py-2.5">
-                                    <div class="flex items-center gap-2">
+                            <x-ui.table.row wire:key="{{ data_get($execution, 'id') }}"
+                                class="backup-executions-table-grid min-h-14 px-4 py-2.5">
+                                    <x-ui.table.cell class="flex items-center gap-2">
                                         <x-status-badge :status="$executionStatusLabel"
                                             :type="$executionStatusType" :pulse="$executionStatus === 'running'" />
-                                    </div>
-                                    <div class="truncate text-[12px] font-medium text-black dark:text-fg">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell class="truncate text-[12px] font-medium text-black dark:text-fg">
                                         {{ data_get($execution, 'database_name') ?: ($backup->dump_all ? 'All databases' : '-') }}
-                                    </div>
-                                    <div class="flex min-w-0 items-center gap-1">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell class="flex min-w-0 items-center gap-1">
                                         @if (filled(data_get($execution, 'filename')))
                                             <span class="truncate font-mono text-[12px] text-black dark:text-fg"
                                                 title="{{ data_get($execution, 'filename') }}">{{ basename(data_get($execution, 'filename')) }}</span>
@@ -100,9 +93,9 @@
                                         @else
                                             <span class="text-neutral-500 dark:text-fg-faint">-</span>
                                         @endif
-                                    </div>
-                                    <div class="text-[11px] text-neutral-500 dark:text-fg-faint"
-                                        title="Started: {{ formatDateInServerTimezone(data_get($execution, 'created_at'), $server) }}@if ($executionStatus !== 'running')&#10;Ended: {{ formatDateInServerTimezone(data_get($execution, 'finished_at'), $server) }}@endif">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell class="text-[11px] text-neutral-500 dark:text-fg-faint"
+                                        :title="'Started: '.formatDateInServerTimezone(data_get($execution, 'created_at'), $server).($executionStatus !== 'running' ? chr(10).'Ended: '.formatDateInServerTimezone(data_get($execution, 'finished_at'), $server) : '')">
                                         @if ($executionStatus === 'running')
                                             Running for {{ calculateDuration(data_get($execution, 'created_at'), now()) }}
                                         @else
@@ -111,11 +104,11 @@
                                             </div>
                                             <div>{{ $finishedAt->diffForHumans() }} · {{ calculateDuration(data_get($execution, 'created_at'), $finishedAt) }}</div>
                                         @endif
-                                    </div>
-                                    <div class="tabular-nums text-neutral-500 dark:text-fg-dim">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell class="tabular-nums text-neutral-500 dark:text-fg-dim">
                                         {{ data_get($execution, 'size') ? formatBytes(data_get($execution, 'size')) : '-' }}
-                                    </div>
-                                    <div class="flex flex-wrap items-center gap-1.5">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell class="flex flex-wrap items-center gap-1.5">
                                         <x-status-badge
                                             :status="data_get($execution, 'local_storage_deleted', false) ? 'Local deleted' : 'Local'"
                                             :type="data_get($execution, 'local_storage_deleted', false) ? 'neutral' : 'success'" />
@@ -143,14 +136,13 @@
                                                     ? 'neutral'
                                                     : (data_get($execution, 's3_uploaded') ? 'success' : 'error')" />
                                         @endif
-                                    </div>
-                                    <div class="flex items-center justify-end gap-1">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.actions>
                                         @if ($executionStatus === 'success')
-                                            <button type="button" class="icon-button shrink-0"
-                                                x-on:click="download_file('{{ data_get($execution, 'id') }}')"
-                                                title="Download backup" aria-label="Download backup">
+                                            <x-ui.button variant="ghost" square class="shrink-0" label="Download backup"
+                                                x-on:click="download_file('{{ data_get($execution, 'id') }}')">
                                                 <x-reicon name="upload" class="size-3.5 rotate-180" />
-                                            </button>
+                                            </x-ui.button>
                                         @endif
                                         <x-modal-confirmation title="Confirm Backup Deletion?" isErrorButton
                                             submitAction="deleteBackup({{ data_get($execution, 'id') }})"
@@ -159,48 +151,46 @@
                                         confirmationLabel="Enter the backup filename to confirm."
                                         shortConfirmationLabel="Backup Filename">
                                             <x-slot:trigger>
-                                                <button type="button"
-                                                    class="icon-button shrink-0 text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300"
-                                                    title="Delete backup" aria-label="Delete backup">
+                                                <x-ui.button variant="ghost" square danger label="Delete backup"
+                                                    class="shrink-0 text-red-500 dark:text-red-400">
                                                     <x-reicon name="trash" class="size-3.5" />
-                                                </button>
+                                                </x-ui.button>
                                             </x-slot:trigger>
                                         </x-modal-confirmation>
-                                    </div>
-                                </div>
+                                    </x-ui.table.actions>
                                 @if (data_get($execution, 'message'))
-                                    <div class="px-4 pb-3">
+                                    <x-ui.table.cell class="col-span-full">
                                         <pre @class([
                                             'max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-5',
                                             'text-red-600 dark:text-red-400' => $executionStatus === 'failed',
                                             'text-neutral-500 dark:text-fg-faint' => $executionStatus !== 'failed',
                                         ])>{{ data_get($execution, 'message') }}</pre>
-                                    </div>
+                                    </x-ui.table.cell>
                                 @endif
-                            </div>
+                            </x-ui.table.row>
                         @endforeach
-                        </div>
+                    </x-ui.table>
 
                     <div
-                        class="flex min-h-11 items-center justify-between border-t border-neutral-200 px-4 text-[11px] text-neutral-500 dark:border-white/[0.08] dark:text-fg-faint">
+                        class="flex min-h-11 items-center justify-between text-[11px] text-neutral-500 dark:text-fg-faint mt-3">
                         <span>
                             {{ $skip + 1 }}-{{ min($skip + $defaultTake, $executions_count) }} of
                             {{ $executions_count }}
                         </span>
                         <div class="flex items-center gap-1">
-                            <button type="button" class="icon-button" @disabled(! $showPrev)
-                                wire:click="previousPage('{{ $defaultTake }}')" aria-label="Previous page">
+                            <x-ui.button variant="ghost" square label="Previous page" :disabled="! $showPrev"
+                                wire:click="previousPage('{{ $defaultTake }}')">
                                 <x-reicon name="arrow-right" class="size-3.5 rotate-180" />
-                            </button>
-                            <button type="button" class="icon-button" @disabled(! $showNext)
-                                wire:click="nextPage('{{ $defaultTake }}')" aria-label="Next page">
+                            </x-ui.button>
+                            <x-ui.button variant="ghost" square label="Next page" :disabled="! $showNext"
+                                wire:click="nextPage('{{ $defaultTake }}')">
                                 <x-reicon name="arrow-right" class="size-3.5" />
-                            </button>
+                            </x-ui.button>
                         </div>
                     </div>
                 @endif
             </div>
-        </section>
+        </x-ui.section>
     @endisset
 </div>
 

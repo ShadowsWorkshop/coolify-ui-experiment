@@ -1,10 +1,10 @@
 <div>
     @if ($isInstalled)
-        <x-callout type="success" title="Sysbox is installed">
+        <x-ui.notice tone="success" title="Sysbox is installed">
             Jobs get a private Docker daemon in an unprivileged container.
-        </x-callout>
+        </x-ui.notice>
     @else
-        <x-callout type="warning" title="Sysbox is not installed">
+        <x-ui.notice tone="warning" title="Sysbox is not installed">
             Isolated Docker needs the Sysbox runtime. Coolify installs Sysbox
             {{ config('constants.github_runner.sysbox.version') }} from the official package
             (Debian and Ubuntu, kernel 5.12 or newer). Docker reloads its configuration, and
@@ -17,6 +17,6 @@
                     </x-forms.button>
                 </div>
             @endcan
-        </x-callout>
+        </x-ui.notice>
     @endif
 </div>

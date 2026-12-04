@@ -2,6 +2,53 @@
 
 <div class="application-settings-form flex w-full flex-col gap-6">
     @if ($server->proxyType())
+        @if ($part !== 'routing')
+        {{-- The proxy of the server, as Connection type: the chosen one in the spotlight, the others on the switch board. --}}
+        @php
+            $proxyTypes = [
+                'TRAEFIK' => ['label' => 'Traefik', 'line' => 'The default proxy of Coolify', 'icon' => 'network'],
+                'CADDY' => ['label' => 'Caddy', 'line' => 'The Caddy integration of Coolify', 'icon' => 'shield-star'],
+                'NONE' => ['label' => 'None', 'line' => 'You run your own proxy, outside Coolify', 'icon' => 'sliders'],
+            ];
+            $canSwitch = auth()->user()?->can('update', $server) ?? false;
+        @endphp
+        {{-- Traefik with its settings: the layout of the Connection page (.cx-page): this section and the sections of
+             Traefik at the left, the flow of a request at the right (resources/css/ui/traefik-features.css, .tfp). --}}
+        @php
+            $traefikPage = $server->proxyType() === ProxyTypes::TRAEFIK->value && (auth()->user()?->can('view', $server) ?? false)
+                && \App\Support\TraefikSettings::mode($server) === 'managed';
+        @endphp
+        @if ($traefikPage)
+            <div class="cx-page tfp" data-traefik-page>
+        @endif
+        <x-ui.section id="server-proxy-overview-section" title="Proxy type"
+            info="The reverse proxy of this server: it sends each domain to its resource and gets the HTTPS certificates. To switch, stop the proxy first; the new proxy starts with its default configuration.">
+            <x-ui.type-switch :options="$proxyTypes" :value="$server->proxyType()" noun="proxy" model="'{{ $server->proxyType() }}'"
+                choose="$wire.switchTo = type; $dispatch('open-dialog', { id: 'proxy-switch-confirm' })" :locked="$canSwitch ? 'false' : 'true'" data-proxy-type />
+            @if ($server->proxy->last_applied_settings && $server->proxy->last_saved_settings !== $server->proxy->last_applied_settings)
+                <x-ui.notice variant="row" tone="warning" icon="refresh" class="mt-4" title="Restart required" detail="The saved configuration differs from the running one. Restart the proxy to use it." />
+            @elseif ($server->hasPendingProxyConfiguration())
+                <x-ui.notice variant="row" tone="warning" icon="refresh" class="mt-4" title="Restart required" detail="Restart the proxy to apply TLS certificate changes." />
+            @endif
+        </x-ui.section>
+        {{-- Traefik: its settings, right after the type (their own form: forms do not nest). Routing behavior comes last. --}}
+        @if ($server->proxyType() === ProxyTypes::TRAEFIK->value)
+            @can('view', $server)
+                <livewire:server.proxy.traefik-configuration :server="$server" wire:key="traefik-configuration-{{ $server->id }}" />
+            @endcan
+        @endif
+        @if ($traefikPage)
+            {{-- The last section of the left column. --}}
+            @if ($server->proxySet())
+                <livewire:server.proxy.config-versions :server="$server" wire:key="proxy-config-versions-{{ $server->id }}" />
+            @endif
+            </div>
+        @endif
+        @if ($canSwitch)
+            <x-ui.confirm id="proxy-switch-confirm" title="Switch the proxy?" confirm-label="Switch proxy" action="switchProxy"
+                description="Coolify starts the new proxy with its default configuration; a custom configuration of the old proxy is not kept. Redeploy your resources after the switch when their labels are for the active proxy only." />
+        @endif
+        @endif
         @if ($selectedProxy !== 'NONE')
             <form wire:submit="submit" class="contents">
                 <x-unsaved-bar action="submit" />
@@ -9,137 +56,18 @@
                 <fieldset class="contents" wire:loading.attr="disabled"
                     wire:target="submit,resetProxyConfiguration">
 
-                <x-application.settings-section id="server-proxy-overview-section" title="Proxy configuration"
-                    helper="Configure the reverse proxy and request handling for this server.">
-                    <x-slot:actions>
-                        <div class="flex items-center gap-2">
-                            <x-status-badge :status="str($server->proxy->status)->headline()"
-                                :type="str($server->proxy->status)->contains('running') ? 'success' : 'neutral'" />
-                            @if ($server->proxy->status === 'exited' || $server->proxy->status === 'removing')
-                                @can('update', $server)
-                                    <x-modal-confirmation title="Confirm Proxy Switching?"
-                                        buttonTitle="Switch proxy" submitAction="changeProxy"
-                                        :actions="['Custom proxy configurations may be reset to their default settings.']"
-                                        warningMessage="Review the proxy switching guide before continuing."
-                                        step2ButtonText="Switch Proxy" :confirmWithText="false"
-                                        :confirmWithPassword="false" />
-                                @endcan
-                            @else
-                                <x-forms.button canGate="update" :canResource="$server"
-                                    wire:click="$dispatch('error', 'The running proxy must be stopped before switching.')">
-                                    Switch proxy
-                                </x-forms.button>
-                            @endif
-                        </div>
-                    </x-slot:actions>
-
-                    @if (
-                        $server->proxy->last_applied_settings &&
-                            $server->proxy->last_saved_settings !== $server->proxy->last_applied_settings)
-                        <x-callout type="warning" title="Your configuration changed, please restart the proxy." />
-                    @elseif ($server->hasPendingProxyConfiguration())
-                        <x-callout type="warning" title="Restart required">
-                            Restart the proxy to apply TLS certificate changes.
-                        </x-callout>
-                    @else
-                        <div class="flex items-start gap-3">
-                            <div
-                                class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-fg-dim">
-                                <x-reicon name="servers" class="size-4" />
-                            </div>
-                            <div>
-                                <p class="text-sm font-medium text-neutral-950 dark:text-fg">
-                                    {{ str($server->proxyType())->title() }}
-                                </p>
-                                <p class="mt-1 text-xs text-neutral-500 dark:text-fg-dim">
-                                    Saved and running configuration are synchronized.
-                                </p>
-                            </div>
-                        </div>
-                    @endif
-                </x-application.settings-section>
-
-                <x-application.settings-section id="server-proxy-routing-section" title="Routing behavior"
-                    helper="Control generated labels and requests that do not match a running resource.">
-                    <div class="grid gap-4 lg:grid-cols-2">
-                        <x-forms.listbox id="generateExactLabels" label="Generated labels"
-                            helper="<ul class='list-disc space-y-1 pl-4'><li><span class='font-semibold'>All supported proxies:</span> Traefik and Caddy labels are both generated, so switching the proxy keeps routing working.</li><li><span class='font-semibold'>Active proxy only:</span> generates fewer labels, but all resources must be redeployed to become accessible again after each proxy switch.</li></ul>"
-                            onChange="instantSave" :options="[
-                                ['value' => false, 'label' => 'Labels for all supported proxies'],
-                                ['value' => true, 'label' => 'Labels for the active proxy only'],
-                            ]" />
-                        <x-forms.listbox id="redirectEnabled" label="Unknown requests"
-                            helper="Control the 503 response for unknown hosts and stopped services. Custom request handling shows an error page or redirects to a URL."
-                            onChange="instantSaveRedirect" :options="[
-                                ['value' => false, 'label' => 'Return the default 503 response'],
-                                ['value' => true, 'label' => 'Use custom request handling'],
-                            ]" />
-                        @if ($redirectEnabled)
-                            <x-forms.input canGate="update" :canResource="$server"
-                                placeholder="https://app.coolify.io" id="redirectUrl"
-                                label="Redirect URL"
-                                helper="Leave empty to return a 503 response instead of redirecting." />
-                        @endif
-                        @if ($server->proxyType() === ProxyTypes::TRAEFIK->value)
-                            <x-forms.input canGate="update" :canResource="$server" placeholder="letsencrypt"
-                                id="certificateResolver" label="Certificate resolver"
-                                helper="Traefik certificate resolver for generated HTTPS routes. Leave empty if Traefik uses your own certificates (for example Cloudflare Origin CA certificates in a dynamic configuration). Redeploy resources to apply the change." />
-                        @endif
-                    </div>
-                    @if ($redirectEnabled && ! $server->isSwarm())
-                        <div class="mt-4 flex flex-col gap-2">
-                            <x-forms.textarea canGate="update" :canResource="$server" id="customErrorPage" rows="10"
-                                monospace label="Custom error page (HTML)"
-                                placeholder="Leave empty to use the Coolify default error page."
-                                helper="One self-contained HTML file (max {{ \App\Models\Server::PROXY_ERROR_PAGE_MAX_BYTES / 1024 }} KB) with inline CSS and images. Visitors see it with a 503 status for unknown domains and for stopped, deploying or unhealthy resources. A Redirect URL takes priority over this page." />
-                            @can('update', $server)
-                                <div class="flex gap-2">
-                                    <x-forms.button type="button" wire:click="resetCustomErrorPage">Reset to
-                                        default</x-forms.button>
-                                </div>
-                            @endcan
-                        </div>
-                    @endif
-                </x-application.settings-section>
-
-                @php
-                    $proxyTitle =
-                        $server->proxyType() === ProxyTypes::TRAEFIK->value
-                            ? 'Traefik configuration'
-                            : 'Caddy configuration';
-                @endphp
-
-                @if ($server->proxyType() === ProxyTypes::TRAEFIK->value || $server->proxyType() === 'CADDY')
-                    <x-application.settings-section id="server-proxy-file-section" :title="$proxyTitle"
-                        x-init="$wire.loadProxyConfiguration()"
-                        helper="Edit the generated proxy compose configuration used on this server.">
-                        <x-slot:actions>
-                            @can('update', $server)
-                                @if ($proxySettings)
-                                    <x-modal-confirmation title="Reset Proxy Configuration?"
-                                        buttonTitle="Reset configuration"
-                                        submitAction="resetProxyConfiguration" :actions="[
-                                            'Reset the proxy configuration to Coolify defaults.',
-                                            'Remove custom ports, entrypoints, and other manual changes.',
-                                        ]" confirmationText="{{ $server->name }}"
-                                        confirmationLabel="Confirm by entering the server name"
-                                        shortConfirmationLabel="Server Name"
-                                        step2ButtonText="Reset Configuration"
-                                        :confirmWithPassword="false" :confirmWithText="true" />
-                                @endif
-                            @endcan
-                        </x-slot:actions>
-
-                        @if ($server->proxyType() === ProxyTypes::TRAEFIK->value)
+                {{-- The Traefik version: notices for an unpinned, outdated or old minor version (Managed and Manual). --}}
+                @if ($part !== 'routing' && $server->proxyType() === ProxyTypes::TRAEFIK->value && ($this->traefikVersionForWarning === 'latest' || $this->isTraefikOutdated || $this->newerTraefikBranchAvailable))
+                    <div class="flex flex-col gap-3" data-traefik-version-notices>
                             @if ($this->traefikVersionForWarning === 'latest')
-                                <x-callout type="warning" title="Unpinned Traefik version">
+                                <x-ui.notice tone="warning" title="Unpinned Traefik version">
                                     The proxy uses the <span class="font-mono">latest</span> tag. Pin
                                     <span class="font-mono">traefik:{{ $this->latestTraefikVersion }}</span>
                                     for predictable updates.
-                                </x-callout>
+                                </x-ui.notice>
                             @endif
                             @if ($this->isTraefikOutdated)
-                                <x-callout type="warning" title="Traefik patch update available">
+                                <x-ui.notice tone="warning" title="Traefik patch update available">
                                     {{ $server->detected_traefik_version ? 'Running version' : 'Configured image' }}
                                     v{{ ltrim($this->traefikVersionForWarning, 'v') }}. The latest patch
                                     for this branch is {{ $this->latestTraefikVersion }}. Test the update before applying it
@@ -147,64 +75,93 @@
                                     <a class="font-medium underline"
                                         href="https://coolify.io/docs/core/networking/proxy/traefik/update"
                                         target="_blank">Learn how to update Traefik.</a>
-                                </x-callout>
+                                </x-ui.notice>
                             @endif
                             @if ($this->newerTraefikBranchAvailable)
-                                <x-callout type="info" title="New Traefik minor version available">
+                                <x-ui.notice tone="info" title="New Traefik minor version available">
                                     {{ $this->newerTraefikBranchAvailable }} is available (latest patch:
                                     {{ $this->latestNewerTraefikVersion }}). Review the Traefik changelog for breaking
                                     changes before upgrading.
                                     <a class="font-medium underline"
                                         href="https://coolify.io/docs/core/networking/proxy/traefik/update"
                                         target="_blank">Learn how to update Traefik.</a>
-                                </x-callout>
+                                </x-ui.notice>
                             @endif
-                        @elseif ($this->outdatedCaddyImage)
-                            <x-server.caddy-image-outdated-callout :image="$this->outdatedCaddyImage" />
-                        @endif
-
-                        <div wire:loading.flex wire:target="loadProxyConfiguration" role="status"
-                            class="mt-4 hidden flex-col gap-2">
-                            <span class="sr-only">Loading proxy configuration</span>
-                            <x-skeleton class="h-2.5 w-56 rounded-full" />
-                            <x-skeleton class="h-96 w-full rounded-lg" />
-                        </div>
-
-                        @if ($proxySettings)
-                            <div class="relative mt-4" wire:loading.class="pointer-events-none opacity-50"
-                                wire:target="submit,resetProxyConfiguration" aria-live="polite">
-                                <div wire:loading.flex wire:target="submit,resetProxyConfiguration"
-                                    class="absolute inset-0 z-20 hidden items-center justify-center rounded-lg bg-white/75 backdrop-blur-[1px] dark:bg-black/55">
-                                    <div
-                                        class="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-medium text-neutral-700 shadow-sm ring-1 ring-neutral-200 dark:bg-coolgray-100 dark:text-fg dark:ring-white/10">
-                                        <x-loading />
-                                        Updating proxy configuration…
-                                    </div>
-                                </div>
-                                <x-forms.textarea canGate="update" :canResource="$server" useMonacoEditor
-                                    monacoEditorLanguage="yaml"
-                                    label="Configuration file · {{ $this->configurationFilePath }}"
-                                    name="proxySettings" id="proxySettings" rows="30" />
-                            </div>
-                        @endif
-                    </x-application.settings-section>
+                    </div>
                 @endif
+
+                @if ($part !== 'routing' && $server->proxyType() === 'CADDY' && $this->outdatedCaddyImage)
+                    <x-server.caddy-image-outdated-callout :image="$this->outdatedCaddyImage" />
+                @endif
+
+                {{-- On Proxy › Routing (part "routing"). --}}
+                @if ($part === 'routing')
+                @php
+                    $isTraefik = $server->proxyType() === ProxyTypes::TRAEFIK->value;
+                    // The resolvers of Proxy › Configuration; while docker-compose.yml is managed manually, the name is typed.
+                    $resolverNames = $isTraefik && \App\Support\TraefikSettings::mode($server) === 'managed'
+                        ? collect(\App\Support\TraefikSettings::for($server)['resolvers'])->pluck('name')->push($certificateResolver)->filter()->unique()->values()
+                        : null;
+                @endphp
+                <x-ui.section id="server-proxy-routing-section" title="Routing behavior"
+                    info="What holds for every route that Coolify makes for a resource, and what a request gets when no route matches it. Traefik routes a container that has the labels of Coolify (traefik.enable=true) and is on a Docker network of Coolify; Coolify adds the labels when you deploy a resource that has a domain.">
+                    <div class="grid gap-4">
+                        {{-- One row: the labels of a resource | the certificate resolver | a request without a route. --}}
+                        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                            <x-forms.listbox id="generateExactLabels" label="Labels of a resource"
+                                helper="The labels that Coolify adds to a resource with a domain, so the proxy routes to it. For all proxies: you can switch the proxy and the routes keep working. For the active proxy only: fewer labels, but redeploy every resource after you switch the proxy."
+                                onChange="instantSave" :options="[
+                                    ['value' => false, 'label' => 'For Traefik and Caddy'],
+                                    ['value' => true, 'label' => 'For the active proxy only'],
+                                ]" />
+                            @if ($isTraefik)
+                                @if ($resolverNames !== null)
+                                    <x-forms.listbox id="certificateResolver" label="Certificate resolver" onChange="instantSave"
+                                        helper="The resolver that gets the certificates of the HTTPS routes that Coolify makes (Proxy › Configuration has the resolvers). None: Traefik uses your own certificates, for example Cloudflare Origin CA certificates in a dynamic configuration file. Redeploy the resources to apply a change."
+                                        :options="[...$resolverNames->map(fn ($name) => ['value' => $name, 'label' => $name])->all(), ['value' => null, 'label' => 'None: your own certificates']]" />
+                                @else
+                                    <x-forms.input canGate="update" :canResource="$server" placeholder="letsencrypt"
+                                        id="certificateResolver" label="Certificate resolver"
+                                        helper="The resolver of your docker-compose.yml that gets the certificates of the HTTPS routes that Coolify makes. Empty: Traefik uses your own certificates. Redeploy the resources to apply a change." />
+                                @endif
+                            @endif
+                            <x-forms.listbox id="unknown" label="A request without a route" onChange="saveUnknown"
+                                helper="What a visitor gets for a hostname that no route has, and for a resource that is stopped, deploying or unhealthy. An error page: a page that you can change, with status 503. A redirect: the browser goes to your URL. The plain answer of the proxy: 404 from Traefik, with no page."
+                                :options="[
+                                    ['value' => 'page', 'label' => 'An error page (503)'],
+                                    ['value' => 'redirect', 'label' => 'A redirect to a URL'],
+                                    ['value' => 'plain', 'label' => 'The plain answer of the proxy'],
+                                ]" />
+                        </div>
+                        @if ($unknown === 'redirect')
+                            <x-forms.input canGate="update" :canResource="$server" placeholder="https://example.com" id="redirectUrl" label="Redirect URL"
+                                helper="Every request without a route goes to this URL. Empty: the error page shows." />
+                        @elseif ($unknown === 'page' && ! $server->isSwarm())
+                            {{-- Traefik: the Error page feature opens; Caddy has the pages on Config Files. --}}
+                            <x-ui.notice variant="row" tone="accent" icon="file" title="Visitors get the error page"
+                                :detail="$isTraefik ? 'Change it in Proxy › Configuration.' : 'Change it in Config Files.'" data-proxy-error-page-link>
+                                <x-slot:action>
+                                    <x-ui.button size="sm" :href="$isTraefik ? route('server.proxy', ['server_uuid' => $server->uuid, 'feature' => 'errorpage']) : route('server.proxy.config', ['server_uuid' => $server->uuid]).'#server-proxy-error-page-section'" navigate>Change the page <x-reicon name="arrow-right" variant="duotone" class="size-3.5" /></x-ui.button>
+                                </x-slot:action>
+                            </x-ui.notice>
+                        @endif
+                    </div>
+                </x-ui.section>
+                @endif
+
                 </fieldset>
             </form>
+
+        @elseif($part === 'routing')
         @elseif($selectedProxy === 'NONE')
-            <x-application.settings-section title="Custom proxy"
+            <x-ui.section title="Custom proxy"
                 helper="Coolify will not manage a reverse proxy for this server.">
-                <x-slot:actions>
-                    @can('update', $server)
-                        <x-forms.button wire:click.prevent="changeProxy">Switch proxy</x-forms.button>
-                    @endcan
-                </x-slot:actions>
-                <x-callout type="info" title="Custom proxy selected">
+                <x-ui.notice tone="info" title="Custom proxy selected">
                     Configure and operate the proxy outside Coolify.
-                </x-callout>
-            </x-application.settings-section>
+                </x-ui.notice>
+            </x-ui.section>
         @else
-            <x-application.settings-section title="Proxy configuration"
+            <x-ui.section title="Proxy configuration"
                 helper="Choose the reverse proxy implementation for this server.">
                 @can('update', $server)
                     <div class="grid gap-3 lg:grid-cols-3">
@@ -213,26 +170,32 @@
                             ['value' => 'TRAEFIK', 'title' => 'Traefik', 'description' => 'Use the default Coolify proxy.'],
                             ['value' => 'CADDY', 'title' => 'Caddy', 'description' => 'Use the Coolify Caddy integration.'],
                         ] as $proxyOption)
-                            <button type="button" wire:click="selectProxy('{{ $proxyOption['value'] }}')"
-                                class="rounded-lg p-4 text-left ring-1 ring-neutral-200 transition-colors hover:bg-neutral-50 dark:ring-white/[0.08] dark:hover:bg-white/[0.04]">
+                            <x-ui.button variant="none" wire:click="selectProxy('{{ $proxyOption['value'] }}')"
+                                class="rounded-lg p-4 text-left ring-1 ring-neutral-200 transition-colors hover:bg-neutral-50 dark:ring-white/[0.08] dark:hover:bg-white/[0.02]">
                                 <p class="text-sm font-medium text-neutral-950 dark:text-fg">
                                     {{ $proxyOption['title'] }}
                                 </p>
                                 <p class="mt-1 text-xs leading-5 text-neutral-500 dark:text-fg-dim">
                                     {{ $proxyOption['description'] }}
                                 </p>
-                            </button>
+                            </x-ui.button>
                         @endforeach
                     </div>
                 @else
-                    <x-callout type="danger" title="Insufficient permissions">
+                    <x-ui.notice tone="danger" title="Insufficient permissions">
                         You do not have permission to select a proxy for this server.
-                    </x-callout>
+                    </x-ui.notice>
                 @endcan
-            </x-application.settings-section>
+            </x-ui.section>
         @endif
-    @else
-        <x-application.settings-section title="Proxy configuration"
+        {{-- Caddy, and Traefik with a docker-compose.yml managed by hand: one column, so the versions come last. --}}
+        @if ($part !== 'routing' && ! $traefikPage && $server->proxySet())
+            @can('view', $server)
+                <livewire:server.proxy.config-versions :server="$server" wire:key="proxy-config-versions-{{ $server->id }}" />
+            @endcan
+        @endif
+    @elseif ($part !== 'routing')
+        <x-ui.section title="Proxy configuration"
             helper="Choose the reverse proxy implementation for this server.">
             @can('update', $server)
                 <div class="grid gap-3 lg:grid-cols-3">
@@ -241,16 +204,16 @@
                         ['value' => 'TRAEFIK', 'title' => 'Traefik', 'description' => 'Use the default Coolify proxy.'],
                         ['value' => 'CADDY', 'title' => 'Caddy', 'description' => 'Use the Coolify Caddy integration.'],
                     ] as $proxyOption)
-                        <button type="button" wire:click="selectProxy('{{ $proxyOption['value'] }}')"
-                            class="rounded-lg p-4 text-left ring-1 ring-neutral-200 transition-colors hover:bg-neutral-50 dark:ring-white/[0.08] dark:hover:bg-white/[0.04]">
+                        <x-ui.button variant="none" wire:click="selectProxy('{{ $proxyOption['value'] }}')"
+                            class="rounded-lg p-4 text-left ring-1 ring-neutral-200 transition-colors hover:bg-neutral-50 dark:ring-white/[0.08] dark:hover:bg-white/[0.02]">
                             <p class="text-sm font-medium text-neutral-950 dark:text-fg">{{ $proxyOption['title'] }}</p>
                             <p class="mt-1 text-xs leading-5 text-neutral-500 dark:text-fg-dim">
                                 {{ $proxyOption['description'] }}
                             </p>
-                        </button>
+                        </x-ui.button>
                     @endforeach
                 </div>
             @endcan
-        </x-application.settings-section>
+        </x-ui.section>
     @endif
 </div>

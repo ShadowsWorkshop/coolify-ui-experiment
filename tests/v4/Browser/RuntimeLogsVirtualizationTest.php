@@ -28,253 +28,115 @@ beforeEach(function () {
     });
 });
 
-it('renders 50,000 runtime log lines with only the visible rows in the DOM', function () {
-    $page = visit('/login')
-        ->fill('email', 'test@example.com')
-        ->fill('password', 'password')
-        ->click('Login')
-        ->assertSee('Dashboard')
-        ->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs");
-
-    $page->assertSee('log line 00001');
-
-    expect($page->script('document.querySelectorAll("[data-log-line]").length'))->toBeLessThan(100);
-
-    // Scroll to the end: the last line is rendered, the first line is not.
-    $page->script('(() => { const el = document.getElementById("logsContainer"); el.scrollTop = el.scrollHeight; })()');
-    $page->wait(0.5)
-        ->assertSee('log line 50000')
-        ->assertDontSee('log line 00001');
-
-    expect($page->script('document.querySelectorAll("[data-log-line]").length'))->toBeLessThan(100);
-
-    $page->screenshot(filename: 'runtime-logs-virtualized-end');
-});
-
-it('searches all loaded lines and highlights matches', function () {
-    $page = visit('/login')
+function openSentinelLogs(): mixed
+{
+    return visit('/login')
         ->fill('email', 'test@example.com')
         ->fill('password', 'password')
         ->click('Login')
         ->assertSee('Dashboard');
+}
 
-    $page->script('localStorage.setItem("coolify-log-text-view", "false")');
+it('shows 50,000 lines a page at a time, newest first', function () {
+    $page = openSentinelLogs()->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs");
+
+    $page->assertSee('log line 50000')
+        ->assertDontSee('log line 00001')
+        ->assertSee('1–25 of 50000');
+
+    expect($page->script('document.querySelectorAll("[data-log-line]").length'))->toBe(25);
+
+    $page->click('[data-log-pager] [aria-label="Next page"]')
+        ->wait(0.3)
+        ->assertSee('log line 49975')
+        ->assertDontSee('log line 50000');
+
+    $page->screenshot(filename: 'runtime-logs-paged');
+});
+
+it('searches all loaded lines, highlights matches and goes to the next one', function () {
+    $page = openSentinelLogs();
+
+    $page->script('localStorage.setItem("coolify-log-format", "coolify")');
     $page->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs")
-        ->assertSee('log line 00001')
-        ->type('input[aria-label="Find in logs"]', 'line 4999')
+        ->assertSee('log line 50000')
+        ->click('[data-log-search] .ui-search-pill')
+        ->type('[data-log-search] input', 'line 4999')
         ->wait(0.6)
-        ->assertSee('log line 49990')
-        ->assertDontSee('log line 00001');
+        ->assertSee('log line 49990');
 
     expect($page->script('document.querySelectorAll(".log-highlight").length'))->toBe(10)
         ->and($page->script('document.querySelector(".log-highlight").textContent'))->toBe('line 4999');
 
-    // Row details still open inside the virtual list.
-    $page->click('log line 49990')
+    $page->click('[data-log-match="next"]')
         ->wait(0.3);
 
-    expect($page->script('document.querySelectorAll(".runtime-log-detail").length'))->toBe(1)
-        ->and($page->script('document.querySelector(".runtime-log-detail").textContent'))->toBe('log line 49990');
-
-    $page->screenshot(filename: 'runtime-logs-virtualized-search');
+    expect($page->script('[...document.querySelectorAll("[data-log-match-count]")].find((el) => el.offsetParent).textContent'))->toBe('1 of 10');
 });
 
 it('moves ctrl+f to the log search and lets a second ctrl+f reach the browser', function () {
-    $page = visit('/login')
-        ->fill('email', 'test@example.com')
-        ->fill('password', 'password')
-        ->click('Login')
-        ->assertSee('Dashboard')
-        ->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs");
+    $page = openSentinelLogs()->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs");
 
-    $page->assertSee('log line 00001')
-        ->assertSee('Ctrl+F')
+    $page->assertSee('log line 50000')
         ->script('document.activeElement.blur()');
 
     $page->keys('body', 'Control+f');
 
     expect($page->script('document.activeElement.getAttribute("aria-label")'))->toBe('Find in logs');
 
-    // In the search field, Ctrl+F is not intercepted, so the browser find can open.
     expect($page->script('(() => {
         const event = new KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true, cancelable: true });
         document.activeElement.dispatchEvent(event);
         return event.defaultPrevented;
     })()'))->toBeFalse();
-
-    $page->screenshot(filename: 'runtime-logs-find-shortcut');
 });
 
-it('streams only new lines and appends them to the loaded log', function () {
-    $page = visit('/login')
-        ->fill('email', 'test@example.com')
-        ->fill('password', 'password')
-        ->click('Login')
-        ->assertSee('Dashboard')
-        ->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs");
+it('adds streamed lines at the top while Live is on', function () {
+    $page = openSentinelLogs()->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs");
 
-    $page->assertSee('log line 00001')
-        ->click('[title="Stream Logs"]')
+    $page->assertSee('log line 50000')
         ->wait(3)
-        ->click('[title="Follow Logs"]')
-        ->wait(0.5)
-        ->assertSee('streamed line after since')
-        ->assertSee('log line 50000');
+        ->assertSee('streamed line after since');
 
-    Process::assertRan(fn ($process) => str_contains($process->command, 'docker logs --since 2026-09-28T10:13:53.000050000Z -t coolify-sentinel'));
-
-    $page->screenshot(filename: 'runtime-logs-virtualized-stream');
+    expect($page->script('document.querySelector("[data-log-line]").textContent'))->toContain('streamed line after since');
 });
 
 it('falls back to the default level filters when the saved filters are invalid', function () {
-    $page = visit('/login')
-        ->fill('email', 'test@example.com')
-        ->fill('password', 'password')
-        ->click('Login')
-        ->assertSee('Dashboard');
+    $page = openSentinelLogs();
 
     $page->script('localStorage.setItem("coolify-log-filters", "{")');
     $page->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs")
-        ->assertSee('log line 00001');
+        ->assertSee('log line 50000');
 
-    // A valid saved preference is still applied.
     $page->script('localStorage.setItem("coolify-log-filters", JSON.stringify({ info: false }))');
     $page->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs")
         ->wait(1)
-        ->assertDontSee('log line 00001');
-
-    $page->screenshot(filename: 'runtime-logs-invalid-saved-filters');
+        ->assertDontSee('log line 50000');
 });
 
-it('opens runtime logs in text view and remembers the choice', function () {
-    $page = visit('/login')
-        ->fill('email', 'test@example.com')
-        ->fill('password', 'password')
-        ->click('Login')
-        ->assertSee('Dashboard');
+it('switches the log format and remembers the choice', function () {
+    $page = openSentinelLogs();
 
-    $page->script('localStorage.removeItem("coolify-log-text-view")');
+    $page->script('localStorage.removeItem("coolify-log-format")');
     $page->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs")
-        ->assertSee('log line 00001');
+        ->assertSee('log line 50000');
 
-    expect($page->script('document.getElementById("logs").classList.contains("runtime-log-text-view")'))->toBeTrue()
-        ->and($page->script('document.querySelector("[data-log-line]").getBoundingClientRect().height'))->toBeLessThan(24);
+    expect($page->script('document.querySelector("[data-log-view]").dataset.logView'))->toBe('coolify')
+        ->and($page->script('document.querySelectorAll("[data-log-line] [data-log-badge]").length'))->toBeGreaterThan(0);
 
-    // Rows rendered for the default view sit against each other.
-    expect($page->script('(() => {
-        const rows = [...document.querySelectorAll(".runtime-log-virtual-row")].sort((a, b) => a.dataset.index - b.dataset.index);
-        return rows.slice(1).every((row, i) => row.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom < 1);
-    })()'))->toBeTrue();
-
-    $page->click('log line 00001')
+    $page->click('[data-log-display-options]')
+        ->click('[data-log-format="plain"]')
         ->wait(0.3);
 
-    expect($page->script('document.querySelectorAll(".runtime-log-detail").length'))->toBe(0);
+    expect($page->script('document.querySelector("[data-log-line]").textContent'))->toBe('log line 50000');
 
-    // Turning text view off leaves the grid.
-    $page->click('[title="View Options"]')
-        ->click('button:visible:has-text("Text view")')
+    $page->click('[data-log-format="json"]')
         ->wait(0.3);
 
-    $page->screenshot(filename: 'runtime-logs-view-menu');
-
-    expect($page->script('document.getElementById("logs").classList.contains("runtime-log-text-view")'))->toBeFalse()
-        ->and($page->script('document.querySelector("[data-log-line]").getBoundingClientRect().height'))->toBeGreaterThan(24);
-
-    // A short line shows everything in the row, so it has nothing to expand.
-    $page->click('log line 00001')
-        ->wait(0.3);
-
-    expect($page->script('document.querySelectorAll(".runtime-log-detail").length'))->toBe(0)
-        ->and($page->script('document.querySelectorAll("[data-log-line][data-expandable]").length'))->toBe(0);
-
-    $page->click('[title="View Options"]')
-        ->click('button:visible:has-text("Text view")')
-        ->wait(0.3);
-
-    $page->screenshot(filename: 'runtime-logs-text-view');
+    expect($page->script('JSON.parse(document.querySelector("[data-log-line]").textContent).message'))->toBe('log line 50000');
 
     $page->navigate("/server/{$this->stack['server']->uuid}/sentinel/logs")
-        ->assertSee('log line 00001');
+        ->assertSee('log line 50000');
 
-    expect($page->script('document.getElementById("logs").classList.contains("runtime-log-text-view")'))->toBeTrue();
-});
-
-it('keeps log text left aligned and the first line against the top of the viewport', function () {
-    $application = createBrowserApplication($this->stack, ['uuid' => 'app-runtime-logs']);
-    $lines = implode("\n", array_map(
-        fn (int $i) => sprintf('2026-09-28T10:00:%02dZ layout line %05d', $i, $i),
-        range(1, 40),
-    ));
-    Process::fake(function (PendingProcess $process) use ($lines) {
-        $command = is_array($process->command) ? implode(' ', $process->command) : (string) $process->command;
-        if (str_contains($command, 'docker logs')) {
-            return Process::result(output: $lines);
-        }
-        if (str_contains($command, 'docker ps')) {
-            return Process::result(output: json_encode([
-                'ID' => 'appcontainer',
-                'Names' => 'appcontainer',
-                'State' => 'running',
-                'Labels' => 'coolify.pullRequestId=0,com.docker.compose.service=web',
-            ])."\n");
-        }
-
-        return Process::result();
-    });
-
-    $url = applicationConfigurationUrl($this->stack['project'], $this->stack['environment'], $application).'/logs';
-    $page = visit('/login')
-        ->fill('email', 'test@example.com')
-        ->fill('password', 'password')
-        ->click('Login')
-        ->assertSee('Dashboard');
-
-    $page->script('localStorage.setItem("pageWidth", "full"); localStorage.removeItem("coolify-log-text-view");');
-    $page->resize(1800, 960)
-        ->navigate($url)
-        ->wait(1)
-        ->assertSee('layout line 00001');
-
-    expect($page->script(<<<'JS'
-        (() => {
-            const line = document.querySelector('[data-log-line]');
-            const viewport = document.getElementById('logsContainer');
-            const style = getComputedStyle(line);
-            const topGap = Math.abs(line.getBoundingClientRect().top - viewport.getBoundingClientRect().top);
-            const main = document.querySelector('main');
-            const workspace = document.querySelector('.runtime-logs-workspace');
-            const column = document.querySelector('.runtime-logs-column');
-            const padding = parseFloat(getComputedStyle(main).paddingBottom);
-            const bottomGap = main.getBoundingClientRect().bottom - workspace.getBoundingClientRect().bottom;
-            const widthGap = Math.abs(workspace.getBoundingClientRect().width - column.getBoundingClientRect().width);
-            return viewport.scrollTop === 0 && topGap < 2 && Math.abs(bottomGap - padding) < 2 && widthGap < 2
-                && style.textAlign !== 'center' && style.alignItems !== 'center';
-        })()
-    JS))->toBeTrue();
-
-    $fullWidth = $page->script('document.querySelector(".runtime-logs-workspace").getBoundingClientRect().width');
-
-    $page->script('localStorage.setItem("pageWidth", "centered")');
-    $page->navigate($url)
-        ->assertSee('layout line 00001');
-
-    expect($page->script('document.querySelector(".runtime-logs-workspace").getBoundingClientRect().width'))
-        ->toBeLessThan($fullWidth);
-
-    $page->resize(390, 844)
-        ->assertSee('layout line 00001');
-
-    expect($page->script(<<<'JS'
-        (() => {
-            const line = document.querySelector('[data-log-line]');
-            const style = getComputedStyle(line);
-            const viewport = document.getElementById('logsContainer');
-            const topGap = Math.abs(line.getBoundingClientRect().top - viewport.getBoundingClientRect().top);
-            return viewport.scrollTop === 0 && topGap < 2
-                && style.flexDirection === 'column'
-                && style.alignItems === 'flex-start'
-                && (style.textAlign === 'left' || style.textAlign === 'start');
-        })()
-    JS))->toBeTrue();
+    expect($page->script('document.querySelector("[data-log-view]").dataset.logView'))->toBe('json');
 });

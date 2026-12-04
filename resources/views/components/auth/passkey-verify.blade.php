@@ -46,9 +46,9 @@
             }
         },
     }">
-    <x-forms.button class="w-full justify-center" type="button" x-on:click="verify()" x-bind:disabled="loading">
+    <x-ui.button class="w-full justify-center" x-on:click="verify()" x-bind:disabled="loading">
         {{ $label }}
-    </x-forms.button>
+    </x-ui.button>
     <template x-if="error">
         <x-auth.alert type="error"><span x-text="error"></span></x-auth.alert>
     </template>

@@ -12,12 +12,12 @@
             </div>
         @else
             <div class="application-settings-form w-full">
-                <x-application.settings-section title="Sentinel"
+                <x-ui.section title="Sentinel"
                     helper="Monitor server and container health while collecting metrics.">
-                    <x-empty size="sm" title="Server validation required"
+                    <x-ui.empty size="sm" title="Server validation required"
                         description="Validate this server before enabling Sentinel."
-                        icon-name="dashboard" />
-                </x-application.settings-section>
+                        icon="dashboard" />
+                </x-ui.section>
             </div>
         @endif
     </div>

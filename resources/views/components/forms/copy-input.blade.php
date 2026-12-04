@@ -1,15 +1,7 @@
 @props(['text', 'label' => null])
 
-<div class="w-full">
-    @if ($label)
-        <label class="flex gap-1 items-center mb-1 text-sm font-medium text-black dark:text-white">{{ $label }}</label>
-    @endif
-    <div class="relative">
-        <input type="text" value="{{ $text }}"
-            class="input input-with-copy-button bg-white dark:bg-coolgray-100 dark:read-only:bg-coolgray-100 dark:read-only:text-white"
-            readonly
-            @keydown.prevent @paste.prevent @cut.prevent @drop.prevent
-            @focus="$event.target.select()">
-        <x-copy-button :value="$text" class="absolute top-1/2 right-2 -translate-y-1/2" />
-    </div>
-</div>
+{{-- Read-only value with a copy button, on <x-ui.field> + <x-ui.input>. docs/ui/forms.md#adopted-components --}}
+<x-ui.field class="w-full" :label="$label">
+    <x-ui.input :value="$text" readonly :lock="false" :copy="\Illuminate\Support\Js::from($text)->toHtml()"
+        x-on:keydown.prevent="" x-on:paste.prevent="" x-on:cut.prevent="" x-on:drop.prevent="" x-on:focus="$event.target.select()" />
+</x-ui.field>

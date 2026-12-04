@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Server;
 
+use App\Actions\Star\ToggleStar;
+use App\Livewire\Concerns\ReadsServerUsage;
 use App\Livewire\Concerns\RemembersCanvasView;
 use App\Models\Server;
 use Illuminate\Database\Eloquent\Collection;
@@ -9,7 +11,7 @@ use Livewire\Component;
 
 class Index extends Component
 {
-    use RemembersCanvasView;
+    use ReadsServerUsage, RemembersCanvasView;
 
     public ?Collection $servers = null;
 
@@ -24,8 +26,20 @@ class Index extends Component
         $this->servers = Server::ownedByCurrentTeamCached();
     }
 
+    /**
+     * Stars or unstars a server of the current team. Returns the new state.
+     */
+    public function toggleStar(string $uuid): bool
+    {
+        $server = Server::ownedByCurrentTeam()->where('uuid', $uuid)->firstOrFail();
+
+        return app(ToggleStar::class)->handle(auth()->user(), $server);
+    }
+
     public function render()
     {
-        return view('livewire.server.index');
+        return view('livewire.server.index', [
+            'starredServerIds' => ToggleStar::starredIds(auth()->user(), Server::class),
+        ]);
     }
 }

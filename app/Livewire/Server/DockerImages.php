@@ -93,10 +93,11 @@ class DockerImages extends Component
                 return;
             }
             $containersByImage = $this->containersByImage();
+            $details = $this->imageDetails();
             $this->images = format_docker_command_output_to_json(
                 instant_remote_process(["docker image ls --no-trunc --format '{{json .}}'"], $this->server, false)
             )
-                ->map(fn (array $image) => $this->summarize($image, $containersByImage))
+                ->map(fn (array $image) => [...$this->summarize($image, $containersByImage), ...($details[(string) data_get($image, 'ID')] ?? [])])
                 ->values()
                 ->all();
             $this->usage = $this->diskUsage();
@@ -105,6 +106,40 @@ class DockerImages extends Component
         } finally {
             $this->loaded = true;
         }
+    }
+
+    public function refreshImages(): void
+    {
+        $this->load();
+        $this->dispatch('success', 'Images refreshed.');
+    }
+
+    /**
+     * Platform, digests and labels of each image, for the row details.
+     *
+     * @return array<string, array{platform: string, digests: list<string>, labels: array<string, string>}>
+     */
+    private function imageDetails(): array
+    {
+        $output = instant_remote_process(
+            ['docker image ls -q --no-trunc | sort -u | xargs -r docker image inspect --format \'{{.Id}}{{"\\t"}}{{.Os}}/{{.Architecture}}{{"\\t"}}{{range .RepoDigests}}{{.}} {{end}}{{"\\t"}}{{json .Config.Labels}}\' 2>/dev/null || true'],
+            $this->server,
+            false
+        );
+        $details = [];
+        foreach (explode("\n", (string) $output) as $line) {
+            $parts = explode("\t", trim($line), 4);
+            if (count($parts) !== 4 || $parts[0] === '') {
+                continue;
+            }
+            $details[$parts[0]] = [
+                'platform' => trim($parts[1], '/'),
+                'digests' => array_values(array_filter(explode(' ', trim($parts[2])))),
+                'labels' => array_map('strval', (array) (json_decode($parts[3], true) ?? [])),
+            ];
+        }
+
+        return $details;
     }
 
     public function delete(string $reference, string $password = ''): void
@@ -137,21 +172,21 @@ class DockerImages extends Component
      * read from `docker ps --format {{.Image}}`, because that column shows whatever
      * reference the container was started with, which may be a tag that has since moved.
      *
-     * @return array<string, array<int, string>>
+     * @return array<string, array<string, string>> image ID => [container name => state]
      */
     private function containersByImage(): array
     {
         $output = instant_remote_process(
-            ["docker ps -a --no-trunc --format '{{.ID}}' | xargs -r docker container inspect --format '{{.Image}}#{{.Name}}' 2>/dev/null || true"],
+            ["docker ps -a --no-trunc --format '{{.ID}}' | xargs -r docker container inspect --format '{{.Image}}#{{.Name}}#{{.State.Status}}' 2>/dev/null || true"],
             $this->server,
             false
         );
 
         return str($output ?? '')->explode("\n")
-            ->map(fn ($line) => explode('#', trim($line), 2))
-            ->filter(fn ($parts) => count($parts) === 2 && $parts[0] !== '')
+            ->map(fn ($line) => explode('#', trim($line), 3))
+            ->filter(fn ($parts) => count($parts) >= 2 && $parts[0] !== '')
             ->groupBy(fn ($parts) => $parts[0])
-            ->map(fn ($rows) => $rows->map(fn ($parts) => ltrim($parts[1], '/'))->sort()->values()->all())
+            ->map(fn ($rows) => $rows->mapWithKeys(fn ($parts) => [ltrim($parts[1], '/') => $parts[2] ?? 'unknown'])->sortKeys(SORT_NATURAL)->all())
             ->all();
     }
 
@@ -196,7 +231,9 @@ class DockerImages extends Component
             'created' => data_get($image, 'CreatedSince'),
             // Docker prints "2024-05-01 10:00:00 +0000 UTC"; the trailing zone name breaks strtotime().
             'created_at' => strtotime(str((string) data_get($image, 'CreatedAt'))->replaceMatches('/ [A-Z]+$/', '')->value()) ?: 0,
-            'containers' => $containersByImage[$id] ?? [],
+            'containers' => array_keys($containersByImage[$id] ?? []),
+            'container_states' => $containersByImage[$id] ?? [],
+            'created_full' => str((string) data_get($image, 'CreatedAt'))->replaceMatches('/ [A-Z]+$/', '')->value(),
         ];
     }
 

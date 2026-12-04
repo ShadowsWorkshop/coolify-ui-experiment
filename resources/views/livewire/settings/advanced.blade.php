@@ -68,7 +68,7 @@
                         <x-callout type="info" title="MCP endpoint" class="mt-4">
                             <div class="flex items-center gap-1">
                                 <code>{{ url('/mcp') }}</code>
-                                <x-copy-button :value="url('/mcp')" label="Copy MCP endpoint" />
+                                <x-ui.clipboard :value="url('/mcp')" label="Copy MCP endpoint" />
                             </div>
                             Authenticate with a bearer token from
                             <a href="{{ route('security.api-tokens') }}" class="font-medium underline" {{ wireNavigate() }}>Keys & Tokens → API Tokens</a>.

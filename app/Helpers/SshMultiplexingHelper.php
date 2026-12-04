@@ -486,7 +486,28 @@ class SshMultiplexingHelper
 
     private static function muxSocket(Server $server): string
     {
-        return '/var/www/html/storage/app/ssh/mux/mux_'.$server->uuid;
+        return self::MUX_DIRECTORY.'/mux_'.$server->uuid.self::muxUserSuffix();
+    }
+
+    private const MUX_DIRECTORY = '/var/www/html/storage/app/ssh/mux';
+
+    /**
+     * One socket for each system user. Only the user that made a socket can use it (mode 600), and the web server
+     * (www-data) and the queue worker and scheduler (root) run as different users: with one shared name, the web
+     * server could not reuse a socket that the worker made and opened a new SSH connection for every command. The
+     * owner of the socket folder keeps the plain name.
+     */
+    private static function muxUserSuffix(): string
+    {
+        static $suffix;
+
+        return $suffix ??= function_exists('posix_geteuid') ? self::muxUserSuffixFor(@fileowner(self::MUX_DIRECTORY), posix_geteuid()) : '';
+    }
+
+    /** The part after the server uuid in a socket name: empty for the owner of the folder (or no folder), else ".u<uid>". */
+    public static function muxUserSuffixFor(int|false $folderOwner, int $uid): string
+    {
+        return $folderOwner === false || $folderOwner === $uid ? '' : '.u'.$uid;
     }
 
     private static function escapedUserAtHost(Server $server): string

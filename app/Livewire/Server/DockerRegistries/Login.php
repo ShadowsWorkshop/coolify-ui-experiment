@@ -142,19 +142,25 @@ class Login extends Component
         $hostRules = $this->editRegistry === null && isset($preset['host_pattern']) ? ['regex:'.$preset['host_pattern']] : [];
         $this->validate([
             'registry' => ['required', 'string', 'max:255', 'regex:'.DockerRegistryLogins::REGISTRY_PATTERN, ...$hostRules],
-            'username' => ['required', 'string', 'max:255', 'regex:/^[^\\s]+$/'],
-            'password' => ['required', 'string', 'max:20000'],
+            // Both empty: a registry that needs no login. Otherwise both are needed.
+            'username' => ['nullable', 'required_with:password', 'string', 'max:255', 'regex:/^[^\\s]+$/'],
+            'password' => ['nullable', 'required_with:username', 'string', 'max:20000'],
         ], [
             'registry.regex' => $hostRules
                 ? "Enter a valid {$preset['label']} host, for example {$preset['placeholder']}. Choose Other for a different registry."
                 : 'Enter a registry host, for example ghcr.io or registry.example.com:5000.',
             'username.regex' => 'The username must not contain spaces.',
+            'username.required_with' => 'Enter the username too, or leave both empty for a registry without login.',
+            'password.required_with' => 'Enter the password too, or leave both empty for a registry without login.',
         ]);
+        $withoutLogin = blank($this->username) && blank($this->password);
 
         $failures = [];
         foreach ($servers as $server) {
             try {
-                DockerRegistryLogins::login($server, $this->registry, $this->username, $this->password);
+                $withoutLogin
+                    ? DockerRegistryLogins::addWithoutLogin($server, $this->registry)
+                    : DockerRegistryLogins::login($server, $this->registry, $this->username, $this->password);
                 DockerRegistryLogins::audit($server, $this->auditAction(), $this->registry);
                 $this->dispatch('registryLoginsChanged', serverId: $server->id);
             } catch (Throwable $exception) {
@@ -171,7 +177,11 @@ class Login extends Component
             return;
         }
 
-        $this->dispatch('success', $this->editRegistry ? "Updated the login for {$this->registry}." : "Logged in to {$this->registry}.");
+        $this->dispatch('success', match (true) {
+            $withoutLogin => "Added {$this->registry} without a login.",
+            $this->editRegistry !== null => "Updated the login for {$this->registry}.",
+            default => "Logged in to {$this->registry}.",
+        });
         if ($this->editRegistry === null) {
             $this->reset('provider', 'registry', 'username', 'selectedServers');
         }

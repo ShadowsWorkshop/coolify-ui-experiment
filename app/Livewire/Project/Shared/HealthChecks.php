@@ -59,6 +59,9 @@ class HealthChecks extends Component
     #[Validate(['boolean'])]
     public bool $customHealthcheckFound = false;
 
+    /** Inside the Health check feature dialog of an application: only the fields, each saves at once. */
+    public bool $dialog = false;
+
     protected function rules(): array
     {
         return [

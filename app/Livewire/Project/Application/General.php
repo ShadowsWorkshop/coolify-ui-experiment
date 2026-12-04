@@ -12,6 +12,7 @@ use App\Rules\ValidGitBranch;
 use App\Rules\ValidGitRepositoryUrl;
 use App\Services\Dns\ManagedDnsRecordCleanup;
 use App\Services\Dns\ResourceDnsRecords;
+use App\Services\DockerRegistryLogins;
 use App\Support\ValidationPatterns;
 use App\Traits\AuditsApplicationSettings;
 use Exception;
@@ -19,6 +20,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\Features\SupportEvents\Event;
 
@@ -135,11 +137,31 @@ class General extends Component
 
     public $customLabels;
 
+    /** Features: the open settings dialog (FEATURES key), its dialog, and the "Add features" dialog. */
+    public ?string $feature = null;
+
+    public bool $featureDialog = false;
+
+    public bool $featureCatalog = false;
+
+    /** @var array<string, ?string> Registry => user name of the logins of the server (Docker image card), see loadRegistryLogins(). */
+    public array $registryLogins = [];
+
+    public bool $registryLoginsLoaded = false;
+
+    /** The categories of "Add features": key => [name, icon]. */
+    public const FEATURE_GROUPS = [
+        'protection' => ['Protection', 'shield-alert'],
+        'deployment' => ['Deployment', 'deploy-canvas'],
+        'build' => ['Build', 'code'],
+        'container' => ['Container', 'box2'],
+        'proxy' => ['Proxy', 'network'],
+    ];
+
     public bool $labelsChanged = false;
 
     public bool $initLoadingCompose = false;
 
-    public bool $networkingModalOpen = false;
 
     public ?string $initialDockerComposeLocation = null;
 
@@ -567,12 +589,162 @@ class General extends Component
             if ($this->isContainerLabelReadonlyEnabled) {
                 $this->resetDefaultLabels(false);
             }
-            if ($oldPortsExposes !== $this->portsExposes) {
-                $this->dispatch('applicationNetworkingUpdated')->to(InternalAccess::class);
-            }
             $this->dispatch('configurationChanged');
         } catch (\Throwable $e) {
             return handleError($e, $this);
+        }
+    }
+
+    /**
+     * The optional features of the General page (Features section and "Add features"): key => group, icon, name, line
+     * (what it does), on, value (the card text when on) and unavailable (why it cannot be added, or null). A feature
+     * that is off has today's default.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function features(): array
+    {
+        $compose = $this->buildPack === 'dockercompose';
+        $labelsByHand = ! $this->application->settings->is_container_label_readonly_enabled;
+        $features = [
+            'auth' => ['protection', 'lock', 'Basic authentication', 'Visitors sign in with a user and a password before they see the app.',
+                (bool) $this->application->is_http_basic_auth_enabled,
+                'User '.($this->application->http_basic_auth_username ?: 'not set').' · '.$this->httpBasicAuthHashAlgorithm,
+                $labelsByHand ? 'Not with custom labels: the labels set the sign-in.' : null, ! $compose],
+            'pre' => ['deployment', 'time-back', 'Pre-deployment command', 'Runs in the container that runs now, before the new version starts.',
+                filled($this->application->pre_deployment_command), (string) $this->application->pre_deployment_command, null, true],
+            'post' => ['deployment', 'check-circle', 'Post-deployment command', 'Runs in the new container after the deployment, for example to warm a cache.',
+                filled($this->application->post_deployment_command), (string) $this->application->post_deployment_command, null, true],
+            'labels' => ['container', 'tags', 'Custom labels', 'Edit the container labels by hand, for example for proxy rules that Coolify does not make.',
+                $labelsByHand, trans_choice('{1} 1 label, edited by hand|[2,*] :count labels, edited by hand', max(1, count(array_filter(explode("\n", (string) $this->customLabels))))),
+                null, ! $compose],
+            'runoptions' => ['container', 'sliders', 'Docker run options', 'Extra docker run options, for example --cap-add or --ulimit.',
+                filled($this->application->custom_docker_run_options), (string) $this->application->custom_docker_run_options, null, ! $compose],
+        ];
+
+        $own = collect($features)
+            ->filter(fn (array $feature) => $feature[7])
+            ->map(fn (array $feature) => [...array_combine(['group', 'icon', 'name', 'line', 'on', 'value', 'unavailable', 'shown'], $feature), 'default' => false, 'removable' => $feature[4], 'owner' => 'general'])
+            ->all();
+
+        // The former Advanced page: its component keeps its settings and opens their dialog (open-advanced-feature).
+        return [...$own, ...Advanced::featuresFor($this->application)];
+    }
+
+    /** A feature of the Advanced component changed: read the application again for the cards. */
+    #[On('advanced-features-changed')]
+    public function refreshFeatures(): void
+    {
+        $this->application->refresh();
+    }
+
+    /**
+     * The registries the server is logged in to (Docker › Registries of the server), for the registry choice of a
+     * Docker image application. Only the names and user names: the credentials stay on the server.
+     */
+    public function loadRegistryLogins(): void
+    {
+        $this->authorize('view', $this->application);
+        try {
+            $server = $this->application->destination->server;
+            $this->registryLogins = $server->isFunctional()
+                ? collect(DockerRegistryLogins::forServer($server))->map(fn (array $login) => $login['username'])->all()
+                : [];
+        } catch (\Throwable) {
+            $this->registryLogins = [];
+        }
+        $this->registryLoginsLoaded = true;
+    }
+
+    /** A link to a feature that is off (Advanced, ?feature=…): show the Add features list. */
+    #[On('open-feature-catalog')]
+    public function openFeatureCatalog(): void
+    {
+        $this->featureCatalog = true;
+    }
+
+    /** Opens the settings of a feature; a feature that is off is turned on in the form (it saves with Save). */
+    public function openFeature(string $key): void
+    {
+        $this->authorize('update', $this->application);
+        $feature = $this->features()[$key] ?? null;
+        if (! $feature || (! $feature['on'] && $feature['unavailable'])) {
+            return;
+        }
+        if ($key === 'auth') {
+            $this->isHttpBasicAuthEnabled = true;
+        }
+        if ($key === 'labels') {
+            $this->isContainerLabelReadonlyEnabled = false;
+        }
+        $this->resetErrorBag();
+        $this->featureCatalog = false;
+        $this->feature = $key;
+        $this->featureDialog = true;
+    }
+
+    /** Save in a feature dialog: the normal save of the page (its rules and side effects), then the dialog closes. */
+    public function saveFeature(): void
+    {
+        $this->authorize('update', $this->application);
+        if ($this->feature === 'auth' && (blank($this->httpBasicAuthUsername) || blank($this->httpBasicAuthPassword))) {
+            blank($this->httpBasicAuthUsername) && $this->addError('httpBasicAuthUsername', 'Enter a user name.');
+            blank($this->httpBasicAuthPassword) && $this->addError('httpBasicAuthPassword', 'Enter a password.');
+
+            return;
+        }
+        if (in_array($this->feature, ['pre', 'post', 'runoptions'], true)) {
+            $property = ['pre' => 'preDeploymentCommand', 'post' => 'postDeploymentCommand', 'runoptions' => 'customDockerRunOptions'][$this->feature];
+            if (blank($this->{$property})) {
+                $this->addError($property, 'Enter a value.');
+
+                return;
+            }
+        }
+        $this->submit();
+        if ($this->getErrorBag()->isEmpty() && ! $this->showDomainConflictModal) {
+            $this->featureDialog = false;
+            $this->feature = null;
+        }
+    }
+
+    /** Remove in a feature dialog: back to the default (no sign-in, no command, labels by Coolify, no run options). */
+    public function removeFeature(): void
+    {
+        try {
+            $this->authorize('update', $this->application);
+            match ($this->feature) {
+                'auth' => $this->application->forceFill(['is_http_basic_auth_enabled' => false])->save(),
+                'pre' => $this->application->forceFill(['pre_deployment_command' => null, 'pre_deployment_command_container' => null])->save(),
+                'post' => $this->application->forceFill(['post_deployment_command' => null, 'post_deployment_command_container' => null])->save(),
+                'runoptions' => $this->application->forceFill(['custom_docker_run_options' => null])->save(),
+                'labels' => $this->application->settings->forceFill(['is_container_label_readonly_enabled' => true])->save(),
+                default => null,
+            };
+            $name = $this->features()[$this->feature]['name'] ?? 'Feature';
+            $this->application->refresh();
+            $this->syncData();
+            if ($this->feature === 'labels' || $this->feature === 'auth') {
+                // Coolify writes the labels again (with or without the sign-in).
+                $this->resetDefaultLabels(true);
+            }
+            $this->featureDialog = false;
+            $this->feature = null;
+            $this->dispatch('configurationChanged');
+            $this->dispatch('success', $name.' removed.');
+        } catch (\Throwable $e) {
+            handleError($e, $this);
+        }
+    }
+
+    /** Closing a feature dialog without Save: a feature that was turned on in the form goes back to its saved state. */
+    public function updatedFeatureDialog(bool $open): void
+    {
+        if (! $open) {
+            $this->isHttpBasicAuthEnabled = (bool) $this->application->is_http_basic_auth_enabled;
+            $this->isContainerLabelReadonlyEnabled = (bool) $this->application->settings->is_container_label_readonly_enabled;
+            $this->feature = null;
+            $this->resetErrorBag();
         }
     }
 
@@ -644,7 +816,7 @@ class General extends Component
             $this->authorize('update', $this->application);
 
             $uuid = new_public_id();
-            $domain = generateUrl(server: $this->application->destination->server, random: $uuid);
+            $domain = generateDomainList(server: $this->application->destination->server, random: $uuid);
             $sanitizedKey = normalizeComposeServiceName($serviceName);
             $this->parsedServiceDomains[$sanitizedKey]['domain'] = $domain;
 
@@ -722,14 +894,14 @@ class General extends Component
 
             $server = data_get($this->application, 'destination.server');
             if ($server) {
-                $fqdn = generateUrl(server: $server, random: $this->application->uuid);
+                $fqdn = generateDomainList(server: $server, random: $this->application->uuid);
                 $this->fqdn = $fqdn;
                 $this->syncData(toModel: true);
                 $this->application->save();
                 $this->application->refresh();
                 $this->syncData();
                 $this->resetDefaultLabels();
-                $this->dispatch('success', 'Wildcard domain generated.');
+                $this->dispatch('success', 'Domain generated.');
             }
         } catch (\Throwable $e) {
             return handleError($e, $this);
@@ -858,7 +1030,6 @@ class General extends Component
             $this->validate();
 
             $oldPortsExposes = $this->application->ports_exposes;
-            $oldCustomNetworkAliases = $this->application->custom_network_aliases;
             $oldIsContainerLabelEscapeEnabled = $this->application->settings->is_container_label_escape_enabled;
             $oldDockerComposeLocation = $this->initialDockerComposeLocation;
             $oldBaseDirectory = $this->application->base_directory;
@@ -1001,10 +1172,6 @@ class General extends Component
             $dnsCleanup->queueReleaseOfRemovedHostnames($this->application, $previousDnsHostnames, $this->application->team()->id);
             app(ResourceDnsRecords::class)->queueAutomaticRecords($this->application, $previousDnsHostnames);
             $this->syncData();
-            if ($oldPortsExposes !== $this->application->ports_exposes || $oldCustomNetworkAliases !== $this->application->custom_network_aliases) {
-                $this->dispatch('applicationNetworkingUpdated')->to(InternalAccess::class);
-            }
-            $this->networkingModalOpen = false;
             $showToaster && ! $warning && $this->dispatch('success', 'Application settings updated!');
         } catch (\Throwable $e) {
             $this->application->refresh();

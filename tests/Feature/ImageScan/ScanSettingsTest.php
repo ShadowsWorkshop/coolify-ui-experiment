@@ -108,7 +108,7 @@ describe('instance scope', function () {
         $admin = scanSettingsInstanceAdmin();
 
         scanSettingsAs($admin, Team::find(0), 'instance')
-            ->assertDontSee('Use Coolify default')
+            ->assertDontSee('Use Settings')
             ->set('gateMode', '')
             ->assertHasErrors('gateMode')
             ->set('onScanError', '')
@@ -147,7 +147,7 @@ describe('instance page', function () {
 describe('team scope', function () {
     it('saves the team rules and stores null for the Coolify default', function () {
         scanSettingsAs($this->admin, $this->team, 'team', (string) $this->team->id)
-            ->assertSee('Use Coolify default (Off)')
+            ->assertSee('Use Settings page (Off)')
             ->set('gateMode', 'on')
             ->assertDispatched('success');
 
@@ -214,9 +214,31 @@ describe('server scope', function () {
         ]);
 
         scanSettingsAs($this->admin, $this->team, 'server', $this->server->uuid)
-            ->assertSee('Use team default (Strict)')
-            ->assertSee('Use Coolify default (Deploy anyway)')
+            ->assertSee('Use team setting (Strict)')
+            ->assertSee('Use team setting (Deploy anyway)')
             ->assertSee('Block deploys applies only to apps.');
+    });
+
+    it('shows Block deploys on the server page as cards, with the other rules in a panel under them', function () {
+        test()->actingAs($this->admin);
+        session(['currentTeam' => $this->team]);
+        $page = fn () => Livewire::test(ScanSettings::class, ['scopeType' => 'server', 'scopeUuid' => $this->server->uuid, 'embedded' => true]);
+
+        // Default: the default card is chosen and names the setting it uses; the scan-fails rule waits for blocking.
+        $page()
+            ->assertSee('data-scan-rules', false)
+            ->assertSee('Use team setting')
+            ->assertSee('now: Never block')
+            ->assertSeeHtml('data-gate="default"
+                    aria-pressed="true"')
+            ->assertSee('Only when deploys can be blocked.');
+
+        // A card click saves Block deploys.
+        $page()->call('$set', 'gateMode', 'strict')
+            ->assertSeeHtml('data-gate="strict"
+                    aria-pressed="true"')
+            ->assertDontSee('Only when deploys can be blocked.');
+        expect(scanSettingsRow($this->server)?->gate_mode)->toBe(ImageScanGateMode::Strict);
     });
 
     it('saves the server rules and stores null for the inherited value', function () {
@@ -582,8 +604,8 @@ describe('count medium problems', function () {
         $admin = scanSettingsInstanceAdmin();
 
         scanSettingsAs($admin, Team::find(0), 'instance')
-            ->assertSee('Count medium problems')
-            ->assertSee('Medium problems that an update fixes give a security update. Problems that attackers are likely to use always count.')
+            ->assertSee('Count medium vulnerabilities')
+            ->assertSee('Medium vulnerabilities that an update fixes give a security update. Vulnerabilities with a known or likely exploit always count.')
             ->set('countMedium', '')
             ->assertHasErrors('countMedium')
             ->set('countMedium', '1')
@@ -599,7 +621,7 @@ describe('count medium problems', function () {
         Queue::fake([RefreshImageScanSummariesJob::class]);
 
         scanSettingsAs($this->admin, $this->team, 'team', (string) $this->team->id)
-            ->assertSee('Use Coolify default (No)')
+            ->assertSee('Use Settings page (No)')
             ->set('countMedium', '1')
             ->assertDispatched('success');
 
@@ -616,7 +638,7 @@ describe('count medium problems', function () {
         ImageScanPolicy::query()->create(['scope_type' => $this->team->getMorphClass(), 'scope_id' => $this->team->id, 'count_medium' => true]);
 
         scanSettingsAs($this->admin, $this->team, 'server', $this->server->uuid)
-            ->assertSee('Use team default (Yes)')
+            ->assertSee('Use team setting (Yes)')
             ->set('countMedium', '0')
             ->assertDispatched('success');
 

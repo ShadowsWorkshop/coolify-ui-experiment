@@ -8,6 +8,7 @@ use App\Models\LocalFileVolume;
 use App\Models\LocalPersistentVolume;
 use App\Services\DeploymentConfiguration\Concerns\SummarizesDiffText;
 use App\Support\DomainPortOverrides;
+use App\Support\ReplicaBalancer;
 use Illuminate\Support\Arr;
 
 class ApplicationConfigurationSnapshot
@@ -333,7 +334,10 @@ class ApplicationConfigurationSnapshot
             'limits_cpu_shares' => 'CPU shares',
             'swarm_replicas' => 'Swarm replicas',
             'swarm_placement_constraints' => 'Swarm placement constraints',
-        ])->map(fn (string $label, string $key): array => $this->item($key, $label, data_get($this->application, $key), 'redeploy'))->values()->all();
+        ])->map(fn (string $label, string $key): array => $this->item($key, $label, data_get($this->application, $key), 'redeploy'))
+            ->push($this->item('replicas', 'Replicas', data_get($this->application, 'settings.replicas'), 'redeploy'))
+            ->push($this->item('replica_balancer', 'Replica load balancer', ReplicaBalancer::of($this->application), 'redeploy'))
+            ->values()->all();
     }
 
     /**

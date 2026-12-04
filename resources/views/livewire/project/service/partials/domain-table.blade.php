@@ -4,20 +4,20 @@
     $gridClass = 'service-domains-overview-grid';
 @endphp
 
-<div class="data-table w-full">
+<x-ui.table :collapse="false" class="w-full" label="Domains">
     @if ($showHeader)
-        <div class="data-table-header {{ $gridClass }}">
-            <span>Domain</span>
+        <x-slot:head :class="$gridClass">
+            <x-ui.table.th>Domain</x-ui.table.th>
             @if ($showServiceColumn)
-                <span>Service</span>
+                <x-ui.table.th align="center">Service</x-ui.table.th>
             @endif
-            <span>Protocol redirect</span>
-                <span>Domain redirect</span>
-                <span>Internal port</span>
-                <span>Search indexing</span>
-                <span>DNS status</span>
-            <span class="text-right">Actions</span>
-        </div>
+            <x-ui.table.th align="center">Protocol redirect</x-ui.table.th>
+            <x-ui.table.th align="center">Domain redirect</x-ui.table.th>
+            <x-ui.table.th align="center">Internal port</x-ui.table.th>
+            <x-ui.table.th align="center">Search indexing</x-ui.table.th>
+            <x-ui.table.th align="center">DNS status</x-ui.table.th>
+            <x-ui.table.th align="right">Actions</x-ui.table.th>
+        </x-slot:head>
     @endif
     @foreach ($rows as $row)
         @php
@@ -61,13 +61,8 @@
             }
         @endphp
 
-        <div wire:key="svc-domain-{{ $row['service_application_id'] ?? 'x' }}-{{ md5(($isSuggested ? 's:' : '') . $row['url']) }}"
-            class="env-table-item">
-            <div @class([
-                'data-table-row',
-                $gridClass,
-                'domains-row-suggested' => $isSuggested,
-            ])>
+        <x-ui.table.row wire:key="svc-domain-{{ $row['service_application_id'] ?? 'x' }}-{{ md5(($isSuggested ? 's:' : '') . $row['url']) }}"
+            @class([$gridClass, 'domains-row-suggested' => $isSuggested])>
                 <div class="flex min-w-0 flex-col gap-1">
                     <div class="flex min-w-0 items-center gap-2">
                         @if ($isSuggested)
@@ -96,7 +91,7 @@
                             </a>
                         @endif
                         @if ($isSuggested && ! empty($row['suggestion_label']))
-                            <span class="table-badge table-badge-warning shrink-0">{{ $row['suggestion_label'] }}</span>
+                            <x-ui.badge variant="tag" tone="warning" class="shrink-0">{{ $row['suggestion_label'] }}</x-ui.badge>
                         @endif
                     </div>
                     @if ($isSuggested && filled($row['dns_message']))
@@ -151,7 +146,7 @@
                 <div class="service-domain-dns flex min-w-0 items-center">
                     @if ($row['dns_status'] === 'failed')
                         <x-status-badge as="button" @click="$dispatch('open-dns-records-modal')" :status="$dnsLabel" :type="$dnsType"
-                            title="View DNS records to fix" class="cursor-pointer hover:bg-neutral-200 dark:hover:bg-white/[0.1]" />
+                            title="View DNS records to fix" class="cursor-pointer hover:bg-neutral-200 dark:hover:bg-white/[0.05]" />
                     @elseif ($row['dns_status'] === 'checking')
                         <x-status-badge dynamic :title="$row['dns_message']">
                             <x-loading compact aria-label="Checking DNS" />
@@ -166,12 +161,11 @@
                 <div class="service-domain-actions flex items-center justify-end gap-1">
                     @can('update', $service)
                         @if ($isSuggested)
-                            <button type="button" wire:click="checkDomainDns({{ $index }})"
-                                wire:loading.attr="disabled"
-                                wire:target="checkDomainDns({{ $index }}),checkAllDns"
-                                class="icon-button shrink-0" title="Check DNS" aria-label="Check DNS">
+                            <x-ui.button variant="ghost" square label="Check DNS" class="shrink-0"
+                                wire:click="checkDomainDns({{ $index }})" wire:loading.attr="disabled"
+                                wire:target="checkDomainDns({{ $index }}),checkAllDns">
                                 <x-reicon name="refresh" class="size-3.5" />
-                            </button>
+                            </x-ui.button>
                             @if ($row['needs_force_add'] ?? false)
                                 <x-forms.button canGate="update" :canResource="$service"
                                     wire:click="addSuggestedDomain({{ $index }})" isError
@@ -215,7 +209,6 @@
                         @endif
                     @endcan
                 </div>
-            </div>
-        </div>
+        </x-ui.table.row>
     @endforeach
-</div>
+</x-ui.table>

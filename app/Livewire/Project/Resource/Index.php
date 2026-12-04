@@ -116,7 +116,7 @@ class Index extends Component
         $projectUuid = $this->project->uuid;
         $environmentUuid = $this->environment->uuid;
         $this->applications = $this->applications->map(function ($application) use ($projectUuid, $environmentUuid) {
-            $application->hrefLink = route('project.application.configuration', [
+            $application->hrefLink = route('project.application.overview', [
                 'project_uuid' => $projectUuid,
                 'environment_uuid' => $environmentUuid,
                 'application_uuid' => $application->uuid,

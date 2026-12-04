@@ -115,9 +115,8 @@
                 : { sidebar: mixHex('#0c0c0e', accent, 0.1), selected: mixHex('#1c1c1f', accent, 0.3), accent, background: mixHex('#0f0f11', accent, 0.12) };
         };
         window.customThemePresets = [
-            // The built-in Dark theme, not a custom theme. Its colors start the fields when the user edits it. The sidebar is
-            // the color that the Dark sidebar shows: #120e1a with its 9% purple wash.
-            { name: 'Coolify', theme: null, swatch: { sidebar: '#1a0f2d', selected: '#1c1c1c', accent: '#6b16ed', background: '#0a0a0a' } },
+            // The built-in Dark theme, not a custom theme. Its colors start the fields when the user edits it.
+            { name: 'Coolify', theme: null, swatch: { sidebar: '#141414', selected: '#242424', accent: '#6b16ed', background: '#141414' } },
             { name: 'Midnight', theme: { sidebar: '#0f172a', selected: '#2e4a7d', accent: '#f2458f', background: '#1a2338' } },
             { name: 'Forest', theme: { sidebar: '#12342b', selected: '#2c6e57', accent: '#f4b860', background: '#1b2a25' } },
             { name: 'Ember', theme: { sidebar: '#3b1410', selected: '#8f2d1f', accent: '#ffb86b', background: '#241816' } },
@@ -159,13 +158,15 @@
             }
             document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme.background);
         };
+        window.storedIconStyle = () => localStorage.iconStyle === 'outline' ? 'outline' : 'duotone';
+        window.storedLayout = () => localStorage.layout === 'default' ? 'default' : 'islands';
         window.storedUiScale = () => ['80', '90', '100'].includes(localStorage.uiScale) ? localStorage.uiScale : '100';
         window.applyStoredTheme = () => {
             const root = document.documentElement;
             const theme = localStorage.theme === 'purple' ? 'custom' : (localStorage.theme || 'dark');
-            root.dataset.navStyle = localStorage.navStyle === 'floating' ? 'floating' : 'default';
-            root.dataset.navItems = localStorage.navItems === 'flat' ? 'flat' : '3d';
             root.dataset.uiScale = window.storedUiScale();
+            root.dataset.iconStyle = window.storedIconStyle();
+            root.dataset.layout = window.storedLayout();
             localStorage.theme = theme;
             if (localStorage.themeColor) localStorage.themeColor = window.normalizeThemeColor(localStorage.themeColor);
             if (theme === 'custom') {
@@ -181,81 +182,14 @@
             root.style.setProperty('--theme-accent-foreground', window.themeAccentForeground(localStorage.themeColor));
             document.querySelector('meta[name=theme-color]')?.setAttribute('content', isDark ? '#101010' : '#ffffff');
         };
-        // Time lines for chart tooltips. By default only the browser time zone is shown;
-        // the "Chart times" option on the Appearance page adds the UTC time.
-        window.chartTooltipTime = (timestamp, { seconds = true } = {}) => {
-            const format = (timeZone) => new Date(timestamp).toLocaleString(undefined, {
-                month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-                ...(seconds ? { second: '2-digit' } : {}),
-                hourCycle: 'h23',
-                ...(timeZone ? { timeZone, timeZoneName: 'short' } : {}),
-            });
-            if (localStorage.getItem('chartTimes') !== 'utc') {
-                return `<div class="apexcharts-tooltip-custom-title">${format()}</div>`;
-            }
-            const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-            return `<div class="apexcharts-tooltip-custom-title">Your time: ${format(localTimeZone)}</div>
-                <div class="apexcharts-tooltip-custom-title">UTC: ${format('UTC')}</div>`;
-        };
-        // Shows the tooltip at the same time on every chart of a group while one of them is hovered.
-        // ApexCharts' own chart.group needs equal widths and equal x ranges, so it does not
-        // fit side-by-side cards. Instead, replay the hover as a mouse event at the matching x.
-        // Charts can join a group from separate scripts; charts removed from the page drop out.
-        window.chartSyncGroups ??= {};
-        window.syncChartTooltips = (group, charts) => {
-            const grid = chart => chart.el.querySelector('.apexcharts-grid')?.getBoundingClientRect();
-            const hoverArea = chart => chart.el.querySelector('.apexcharts-svg');
-            const hide = chart => hoverArea(chart)?.dispatchEvent(new MouseEvent('mouseout', { clientX: 0, clientY: -1 }));
-            const peers = source => window.chartSyncGroups[group].filter(chart => chart !== source && chart.el.isConnected);
-
-            window.chartSyncGroups[group] = [
-                ...(window.chartSyncGroups[group] ?? []).filter(chart => chart.el.isConnected),
-                ...charts,
-            ];
-
-            charts.forEach(source => {
-                source.el.addEventListener('mousemove', event => {
-                    // Replayed events are untrusted; skip them so charts do not echo each other.
-                    const rect = grid(source);
-                    const { minX, maxX } = source.w.globals;
-                    if (!event.isTrusted || !rect?.width || !(maxX > minX)) {
-                        return;
-                    }
-                    // ApexCharts hides the source tooltip outside the plot grid; hide the peers too.
-                    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
-                        peers(source).forEach(hide);
-                        return;
-                    }
-                    const timestamp = minX + (event.clientX - rect.left) / rect.width * (maxX - minX);
-
-                    peers(source).forEach(chart => {
-                        const target = grid(chart);
-                        const { minX: min, maxX: max } = chart.w.globals;
-                        if (!target?.width || !(max > min) || timestamp < min || timestamp > max) {
-                            hide(chart);
-                            return;
-                        }
-                        hoverArea(chart)?.dispatchEvent(new MouseEvent('mousemove', {
-                            clientX: target.left + (timestamp - min) / (max - min) * target.width,
-                            clientY: target.top + target.height / 2,
-                        }));
-                    });
-                });
-                source.el.addEventListener('mouseleave', () => peers(source).forEach(hide));
-            });
-        };
-        // Alpine state for the theme controls on the Appearance page (x-data="themeControls()").
         window.themeControls = () => ({
             theme: localStorage.getItem('theme') === 'purple' ? 'custom' : (localStorage.getItem('theme') || 'dark'),
             customTheme: window.storedCustomTheme(),
             pageWidth: localStorage.getItem('pageWidth') || 'centered',
-            navStyle: localStorage.getItem('navStyle') === 'floating' ? 'floating' : 'default',
-            navItems: localStorage.getItem('navItems') === 'flat' ? 'flat' : '3d',
             chartTimes: localStorage.getItem('chartTimes') === 'utc' ? 'utc' : 'local',
             uiScale: window.storedUiScale(),
+            iconStyle: window.storedIconStyle(),
+            layout: window.storedLayout(),
             presets: window.customThemePresets,
             // The custom theme dialog edits a draft; Save applies it. A null draft is the built-in Dark theme.
             dialogOpen: false,
@@ -334,20 +268,20 @@
                 localStorage.setItem('pageWidth', width);
                 window.dispatchEvent(new CustomEvent('page-width-changed', { detail: width }));
             },
-            setNavStyle(style) {
-                this.navStyle = style;
-                localStorage.setItem('navStyle', style);
-                document.documentElement.dataset.navStyle = style;
-            },
-            setNavItems(style) {
-                this.navItems = style;
-                localStorage.setItem('navItems', style);
-                document.documentElement.dataset.navItems = style;
-            },
             setUiScale(scale) {
                 this.uiScale = scale;
                 localStorage.setItem('uiScale', scale);
                 document.documentElement.dataset.uiScale = scale;
+            },
+            setLayout(layout) {
+                this.layout = layout;
+                localStorage.setItem('layout', layout);
+                document.documentElement.dataset.layout = layout;
+            },
+            setIconStyle(style) {
+                this.iconStyle = style;
+                localStorage.setItem('iconStyle', style);
+                document.documentElement.dataset.iconStyle = style;
             },
             setChartTimes(value) {
                 this.chartTimes = value;
@@ -369,7 +303,7 @@
         /* The page background in the saved theme before app.css loads, so a full page load does not
            paint the browser default (white with a light OS theme). :where() keeps app.css in charge after it loads. */
         :where(html) { background-color: oklch(98.5% 0 0); }
-        :where(html.dark) { background-color: oklch(14.48% 0 0); }
+        :where(html.dark) { background-color: #141414; }
         :where(html[data-theme="custom"]) { background-color: var(--theme-bg); }
     </style>
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -433,7 +367,6 @@
     @auth
         <script type="text/javascript" src="{{ URL::asset('js/echo.js') }}"></script>
         <script type="text/javascript" src="{{ URL::asset('js/pusher.js') }}"></script>
-        <script type="text/javascript" src="{{ URL::asset('js/apexcharts.js') }}"></script>
         <script type="text/javascript" src="{{ URL::asset('js/purify.min.js') }}"></script>
     @endauth
 </head>
@@ -510,11 +443,6 @@
         }
 
         let theme = localStorage.theme
-        let cpuColor = '#1e90ff'
-        let ramColor = '#00ced1'
-        // Chart text follows the CSS text color, so it stays readable after a theme change without a re-render
-        // (for example a page that Livewire restores from its cache on Back).
-        const textColor = 'currentColor'
         let editorBackground = '#181818'
         let editorTheme = 'blackboard'
 
@@ -524,40 +452,12 @@
                 theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
             }
             if (theme == 'dark' || (theme == 'custom' && document.documentElement.classList.contains('dark'))) {
-                cpuColor = '#1e90ff'
-                ramColor = '#00ced1'
                 editorBackground = '#181818'
                 editorTheme = 'blackboard'
             } else {
-                cpuColor = '#1e90ff'
-                ramColor = '#00ced1'
                 editorBackground = '#ffffff'
                 editorTheme = null
             }
-        }
-        // Chart legend in a card header: one entry per series with its last known value.
-        // items: [{ name, color, data: [[timestamp, value], ...], formatter }]
-        function renderChartLegend(element, items) {
-            if (!element) return;
-            element.replaceChildren(...items.map(({ name, color, data, formatter }) => {
-                const last = (data || []).findLast(point => point?.[1] !== null && point?.[1] !== undefined);
-                const item = document.createElement('span');
-                item.className = 'inline-flex items-center gap-1.5';
-                const dot = document.createElement('span');
-                dot.className = 'size-2 shrink-0 rounded-full';
-                dot.style.backgroundColor = color;
-                const label = document.createElement('span');
-                label.className = 'text-neutral-500 dark:text-fg-dim';
-                label.textContent = name;
-                item.append(dot, label);
-                if (last) {
-                    const value = document.createElement('span');
-                    value.className = 'font-medium tabular-nums text-black dark:text-fg';
-                    value.textContent = formatter(last[1]);
-                    item.append(value);
-                }
-                return item;
-            }));
         }
         @auth
             window.Pusher = Pusher;

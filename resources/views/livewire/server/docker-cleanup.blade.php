@@ -10,107 +10,124 @@
         <x-server.sidebar :server="$server" activeMenu="docker-cleanup" />
 
         <div class="application-settings-form flex w-full flex-col gap-6">
-            <form wire:submit="submit" class="contents">
-                {{-- Scope to cron/threshold fields; listboxes use instantSave and would flash the bar. --}}
-                <x-unsaved-bar action="submit"
-                    targets="dockerCleanupFrequency,dockerCleanupThreshold" />
+                @php $canRun = auth()->user()?->can('update', $server) ?? false; @endphp
+                @if ($canRun)
+                    {{-- The dialog of Run cleanup; the button in the top bar (and on small screens the one in the section) opens it. --}}
+                    <div class="hidden" aria-hidden="true">
+                        <x-modal-confirmation title="Run Docker cleanup now?" submitAction="manualCleanup"
+                            :actions="[
+                                'Deletes stopped Coolify containers, unused images, the build cache and old Coolify images.',
+                                $deleteUnusedVolumes ? 'Deletes the volumes of stopped containers, with their data.' : 'Keeps the volumes.',
+                                $deleteUnusedNetworks ? 'Deletes unused networks.' : 'Keeps unused networks.',
+                            ]" :confirmWithText="false" :confirmWithPassword="false" step2ButtonText="Run cleanup">
+                            <x-slot:trigger><button type="button" id="cleanup-run-trigger">Run cleanup</button></x-slot:trigger>
+                        </x-modal-confirmation>
+                    </div>
+                    @teleport('#resource-action-hud-slot')
+                        <div class="hidden items-center xl:flex">
+                            <x-ui.button variant="primary" x-on:click="{{ \App\Livewire\Server\DockerCleanup::RUN_CLICK }}" data-cleanup-run>
+                                <x-reicon name="broom" class="size-3.5" />
+                                Run cleanup
+                            </x-ui.button>
+                        </div>
+                    @endteleport
+                @endif
 
-                <x-application.settings-section id="docker-cleanup-overview-section" title="Docker cleanup"
-                    helper="Remove unused Docker data and keep disk usage under control.">
-                    <x-slot:actions>
-                        @can('update', $server)
-                            <x-modal-confirmation title="Confirm Docker Cleanup?"
-                                buttonTitle="Run cleanup" isHighlightedButton submitAction="manualCleanup"
-                                :actions="[
-                                    'Deletes stopped containers managed by Coolify.',
-                                    'Deletes unused images and clears the build cache.',
-                                    'Removes old Coolify helper images.',
-                                    'May delete unused volumes or networks when those options are enabled.',
-                                ]" :confirmWithText="false" :confirmWithPassword="false"
-                                step2ButtonText="Run Docker Cleanup" />
-                        @endcan
-                    </x-slot:actions>
+                <x-server.attention id="docker-cleanup-attention-section" :items="$attentionItems" :ignored="$attentionIgnored"
+                    :can-update="$canRun" info="What to fix about the Docker cleanup of this server."
+                    storage-key="coolify.page-size.docker-cleanup-attention" empty-title="Cleanup runs as planned" empty-testid="docker-cleanup-all-good" />
 
-                    @if (!isCloud() && $this->isCleanupStale)
-                        <x-callout type="warning" title="Docker cleanup may be stalled">
-                            The last cleanup ran {{ $this->lastExecutionTime ?? 'at an unknown time' }}.
-                            @if (!$this->isSchedulerHealthy)
-                                The scheduled job manager also appears inactive.
-                            @endif
-                            Run
-                            <code class="rounded bg-black/10 px-1 dark:bg-white/10">php artisan cleanup:redis --clear-locks</code>
-                            on the Coolify instance to clear stale locks.
-                        </x-callout>
-                    @else
-                        <div class="flex items-start gap-3">
-                            <div
-                                class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-fg-dim">
-                                <x-reicon name="storages" class="size-4" />
-                            </div>
-                            <div>
-                                <p class="text-sm font-medium text-neutral-950 dark:text-fg">Scheduled maintenance</p>
-                                <p class="mt-1 text-xs leading-5 text-neutral-500 dark:text-fg-dim">
-                                    Cleanup runs automatically using the schedule and threshold configured below.
-                                </p>
-                            </div>
+                <x-ui.section id="docker-cleanup-overview-section" title="Automatic cleanup"
+                    info="When Coolify cleans up this server by itself, and what each cleanup deletes. Run cleanup in the top bar starts one now.">
+                    @if ($canRun)
+                        <x-slot:actions>
+                            <x-ui.button variant="primary" class="xl:hidden" x-on:click="{{ \App\Livewire\Server\DockerCleanup::RUN_CLICK }}">Run cleanup</x-ui.button>
+                        </x-slot:actions>
+                    @endif
+                    @php
+                        $canUpdate = $canRun;
+                                                $thresholds = collect([50, 60, 70, 80, 90])->push((int) $dockerCleanupThreshold)->unique()->sort()->values();
+                        $triggerOptions = collect([['value' => 'always', 'label' => 'Any disk usage']])
+                            ->concat($thresholds->map(fn ($p) => ['value' => (string) $p, 'label' => 'Disk over '.$p.'%']))->all();
+                        $trigger = $forceDockerCleanup ? 'always' : (string) (int) $dockerCleanupThreshold;
+                        $scheduleOptions = collect(\App\Livewire\Server\DockerCleanup::SCHEDULES)->map(fn ($item, $key) => ['value' => $key, 'label' => $item[1]])->values()->all();
+                        // Branches: [key, icon, name, line, on, property or null (always on)].
+                        $branches = [
+                            ['always', 'layers', 'Delete unused Docker data', 'stopped containers, images, cache', true, null],
+                            ['volumes', 'database', 'Delete volumes', $deleteUnusedVolumes ? 'of stopped containers · data is lost' : 'off · data stays', $deleteUnusedVolumes, 'deleteUnusedVolumes'],
+                            ['networks', 'destinations', 'Delete unused networks', $deleteUnusedNetworks ? 'that no container uses' : 'off', $deleteUnusedNetworks, 'deleteUnusedNetworks'],
+                            ['images', 'time-back', 'Delete old app images', $disableApplicationImageRetention ? 'only the running one stays' : 'off · kept for rollback', $disableApplicationImageRetention, 'disableApplicationImageRetention'],
+                        ];
+                    @endphp
+                    @if ($canUpdate && ! $deleteUnusedVolumes)
+                        <div class="hidden" aria-hidden="true" wire:key="cleanup-volumes-dialog">
+                            <x-modal-confirmation title="Delete volumes of stopped containers?"
+                                submitAction="toggleOption('deleteUnusedVolumes')"
+                                warningMessage="Databases and apps keep their data in volumes. A stopped database or app loses its data for good."
+                                temporaryDisableTwoStepConfirmation :confirmWithText="false" :confirmWithPassword="false" :actions="[
+                                    'Every cleanup deletes the volumes that no running container uses.',
+                                    'Deleted volumes cannot be restored. Back up the data of stopped resources first.',
+                                ]" step2ButtonText="Delete them">
+                                <x-slot:trigger><button type="button" id="cleanup-volumes-trigger">Turn on</button></x-slot:trigger>
+                            </x-modal-confirmation>
                         </div>
                     @endif
-                    <x-application.settings-subsection id="docker-cleanup-configuration-section"
-                        title="Schedule"
-                        helper="Choose when cleanup runs and whether it should wait for a disk threshold.">
-                        <div class="grid gap-4 lg:grid-cols-3">
-                            <x-forms.input canGate="update" :canResource="$server" placeholder="0 0 * * *"
-                                id="dockerCleanupFrequency" label="Cleanup frequency" required
-                                helper="Cron expression or preset such as hourly, daily, weekly, monthly, or yearly." />
-                            <x-forms.listbox id="forceDockerCleanup" label="Cleanup trigger"
-                                helper="Forced cleanup runs on every schedule without waiting for the threshold."
-                                onChange="instantSave" :options="[
-                                    ['value' => false, 'label' => 'Only above disk threshold'],
-                                    ['value' => true, 'label' => 'Run on every schedule'],
-                                ]" />
-                            @if (!$forceDockerCleanup)
-                                <x-forms.input canGate="update" :canResource="$server" id="dockerCleanupThreshold"
-                                    type="number" min="1" max="99" label="Disk threshold" required
-                                    helper="Run cleanup after disk usage exceeds this percentage." />
+                    {{-- As Security › Automation: a circuit whose nodes are their own controls (.uc in connection.css). --}}
+                    <div class="uc-wrap uc-card">
+                        <div class="uc uc-fork dcl-fork" data-cleanup-circuit>
+                            <div class="uc-node is-source uc-src" data-on>
+                                <span class="uc-ring"><x-reicon name="docker" /></span>
+                                <span class="uc-label"><b>Docker</b><span>on this server</span></span>
+                            </div>
+                            <span class="uc-wire uc-w1" data-on></span>
+                            <div class="uc-node uc-install" data-on>
+                                <span class="uc-ring"><x-reicon name="broom" /></span>
+                                <span class="uc-label"><b>Clean up</b><span>{{ $forceDockerCleanup ? 'on schedule' : 'if the disk is full' }}</span></span>
+                                <span class="uc-ctl">
+                                    <span class="inline-block w-32 align-middle"><x-ui.select :id="'cleanup-schedule'" :wire="false" :value="$schedule" onChange="saveSchedule" :onChangeArgs="[]" aria-label="Schedule" :disabled="! $canUpdate" :options="$scheduleOptions" /></span>
+                                    <span class="inline-block w-40 align-middle"><x-ui.select :id="'cleanup-trigger'" :wire="false" :value="$trigger" onChange="saveTrigger" :onChangeArgs="[]" aria-label="When it runs" :disabled="! $canUpdate" :options="$triggerOptions" /></span>
+                                </span>
+                            </div>
+                            <span class="uc-wire uc-w2" data-on></span>
+                            <span class="uc-split" data-on aria-hidden="true"></span>
+                            @foreach ($branches as $row => [$key, $icon, $name, $line, $on, $property])
+                                <span class="uc-stub" style="grid-row: {{ $row + 1 }}" @if ($on) data-on @endif aria-hidden="true"></span>
+                                <div class="uc-node uc-branch" style="grid-row: {{ $row + 1 }}" data-branch="{{ $key }}" @if ($on) data-on @endif>
+                                    <span class="uc-ring"><x-reicon :name="$icon" /></span>
+                                    <span class="uc-label"><b>{{ $name }}</b><span>{{ $line }}</span></span>
+                                    @if ($property)
+                                        @php
+                                            // Turning on the volumes asks first (data is lost); the other switches act at once.
+                                            $switchClick = $property === 'deleteUnusedVolumes' && ! $on
+                                                ? "document.getElementById('cleanup-volumes-trigger')?.click()"
+                                                : "\$wire.toggleOption('".$property."')";
+                                        @endphp
+                                        <span class="uc-ctl">
+                                            {{-- The key holds the state: a clicked checkbox ignores a new checked attribute, so Livewire replaces it. --}}
+                                            <x-ui.switch :checked="$on" :disabled="! $canUpdate" aria-label="{{ $name }}" x-on:click.prevent="{{ $switchClick }}" wire:key="cleanup-switch-{{ $property }}-{{ $on ? 1 : 0 }}" />
+                                        </span>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                    @if ($schedule === 'custom')
+                        <form wire:submit="submit" class="mt-4 flex max-w-md items-end gap-2" data-cleanup-cron>
+                            <div class="min-w-0 flex-1">
+                                <x-forms.input canGate="update" :canResource="$server" id="dockerCleanupFrequency" placeholder="Cron, for example 0 3 * * *" aria-label="Cron expression"
+                                    helper="A cron expression or a preset (hourly, daily, weekly, monthly). Time zone of the server." />
+                            </div>
+                            @if ($canUpdate)
+                                <x-ui.button type="submit" loading-target="submit">Save</x-ui.button>
                             @endif
-                        </div>
-                    </x-application.settings-subsection>
-                    <x-application.settings-subsection id="docker-cleanup-advanced-section" title="Advanced cleanup"
-                        helper="Control destructive cleanup behavior and application image retention.">
-                        <x-callout type="warning" title="These options can remove recoverable data">
-                            Unused volumes may contain data from stopped containers, while removing retained images
-                            disables rollback to older application versions.
-                        </x-callout>
+                        </form>
+                    @endif
+                </x-ui.section>
 
-                        <div class="mt-4 grid gap-4 lg:grid-cols-3">
-                            <x-forms.listbox id="deleteUnusedVolumes" label="Unused volumes"
-                                helper="Permanently remove volumes not attached to running containers."
-                                onChange="instantSave" :options="[
-                                    ['value' => false, 'label' => 'Keep unused volumes'],
-                                    ['value' => true, 'label' => 'Delete unused volumes'],
-                                ]" />
-                            <x-forms.listbox id="deleteUnusedNetworks" label="Unused networks"
-                                helper="Remove Docker networks not attached to running containers."
-                                onChange="instantSave" :options="[
-                                    ['value' => false, 'label' => 'Keep unused networks'],
-                                    ['value' => true, 'label' => 'Delete unused networks'],
-                                ]" />
-                            <x-forms.listbox id="disableApplicationImageRetention" label="Application images"
-                                helper="Choose Keep retained images to follow each application’s Images to keep setting under Rollback. Delete all old images ignores that setting and keeps only the running image."
-                                onChange="instantSave" :options="[
-                                    ['value' => false, 'label' => 'Keep retained images'],
-                                    ['value' => true, 'label' => 'Delete all old images'],
-                                ]" />
-                        </div>
-                    </x-application.settings-subsection>
-                </x-application.settings-section>
-
-            </form>
-
-            <x-application.settings-section id="docker-cleanup-executions-section" title="Recent executions"
-                helper="Review cleanup status, duration, and command output." flush>
+            <x-ui.section id="docker-cleanup-executions-section" title="Recent executions"
+                info="The last 20 cleanups on this server, newest first. Open a row for the result and the output of each step.">
                 <livewire:server.docker-cleanup-executions :server="$server" />
-            </x-application.settings-section>
+            </x-ui.section>
         </div>
     </div>
 </div>

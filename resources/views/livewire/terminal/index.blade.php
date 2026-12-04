@@ -132,18 +132,7 @@
                     title="Start a terminal session" flush>
                     @if (! $isLoadingContainers && $servers->isNotEmpty())
                         <x-slot:actions>
-                            <div class="relative w-full sm:w-64">
-                                <x-reicon name="search"
-                                    class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                                <input x-model.debounce.100ms="targetSearch" type="search" placeholder="Filter targets"
-                                    aria-label="Filter terminal targets"
-                                    class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-8! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint">
-                                <button x-cloak x-show="targetSearch" x-on:click="targetSearch = ''" type="button"
-                                    class="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                                    aria-label="Clear target filter">
-                                    <span class="text-sm leading-none">×</span>
-                                </button>
-                            </div>
+                            <x-table.search pill placeholder="Filter targets" x-model.debounce.100ms="targetSearch" />
                         </x-slot:actions>
                     @endif
 
@@ -201,13 +190,7 @@
                         <span class="min-w-0 truncate text-[11px] font-semibold text-white/55">
                             Loading targets…
                         </span>
-                        <svg class="size-3 shrink-0 animate-spin text-white/40" viewBox="0 0 24 24" fill="none"
-                            aria-hidden="true">
-                            <circle class="opacity-25" cx="12" cy="12" r="9" stroke="currentColor"
-                                stroke-width="3" />
-                            <path class="opacity-75" d="M21 12a9 9 0 0 0-9-9" stroke="currentColor"
-                                stroke-width="3" stroke-linecap="round" />
-                        </svg>
+                        <x-ui.progress variant="spinner" size="xs" inline class="shrink-0 text-white/40" />
                     @elseif ($servers->isEmpty())
                         <x-reicon name="browser-terminal" class="size-3.5 shrink-0 text-white/55" />
                         <span class="min-w-0 truncate text-[11px] font-semibold text-white/55">
@@ -286,12 +269,7 @@
                 @if ($isLoadingContainers)
                     <div class="flex h-full min-h-0 items-center justify-center">
                         <div class="terminal-loading-label flex items-center gap-2">
-                            <svg class="size-3 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                <circle class="opacity-25" cx="12" cy="12" r="9" stroke="currentColor"
-                                    stroke-width="3" />
-                                <path class="opacity-75" d="M21 12a9 9 0 0 0-9-9" stroke="currentColor"
-                                    stroke-width="3" stroke-linecap="round" />
-                            </svg>
+                            <x-ui.progress variant="spinner" size="xs" inline />
                             <span>Loading servers and containers…</span>
                         </div>
                     </div>
@@ -315,7 +293,7 @@
                                         class="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-white/35" />
                                     <input x-model.debounce.100ms="targetSearch" type="search"
                                         placeholder="Filter targets…"
-                                        class="h-8! w-full rounded-md! border-white/[0.08]! bg-white/[0.05]! py-0! pr-2! pl-7! text-[11px]! text-white! shadow-none! placeholder:text-white/30 focus:border-accent! focus:ring-0!">
+                                        class="h-(--ui-h-md)! w-full rounded-md! border-white/[0.08]! bg-white/[0.05]! py-0! pr-2! pl-7! text-[11px]! text-white! shadow-none! placeholder:text-white/30 focus:border-accent! focus:ring-0!">
                                 </div>
                             </div>
                             <div class="terminal-target-list max-h-72 overflow-y-auto p-1">

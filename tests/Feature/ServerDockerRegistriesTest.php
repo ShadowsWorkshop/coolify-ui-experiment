@@ -597,10 +597,11 @@ it('shows one user by name and many users as a summary with a grouped list', fun
     ] + $placement);
 
     Livewire::withoutLazyLoading()->test(ServerRegistries::class, ['server' => $this->server])
-        ->assertSee('1 resource on this server uses')
-        ->assertSee('Docker Hub images. Public images need no login.')
+        ->assertSee('docker.io')
+        ->assertSee('Not logged in')
+        ->assertDontSee('Docker Hub images. Public images need no login.')
         ->assertSee('3 applications')
-        ->assertSee('Applications (3)')
+        ->assertSee('Resources that use registry.example.com')
         ->assertSee('second-app')
         ->assertSee('third-app');
 });

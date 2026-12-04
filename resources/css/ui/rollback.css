@@ -1,0 +1,97 @@
+/* ---------------------------------------------------------------- Application → Rollback
+   The versions on a rail: the running one on top (a green node), the older ones below. Hovering a row lights the rail
+   from the running version down to it (the way back) and its node fills. (livewire/project/application/rollback) */
+.rb {
+    --rb-x: 0.6875rem;              /* centre of the rail */
+    --rb-line: light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.12));
+    --rb-on: light-dark(#2563eb, #60a5fa);
+    --rb-ok: light-dark(#16a34a, #4ade80);
+    display: grid;
+}
+.rb-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.375rem minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.875rem;
+    min-height: 3.5rem;
+    padding: 0.5rem 0;
+}
+.rb-row + .rb-row { border-top: 1px dotted light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.08)); }
+/* The rail: through every row, from the running version down. */
+.rb-row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--rb-x) - 0.75px);
+    width: 1.5px;
+    background: var(--rb-line);
+    transition: background-color 200ms ease;
+}
+.rb-row.is-current::before { top: 50%; }
+.rb-row:last-child::before { bottom: 50%; }
+.rb-row.is-current:last-child::before { display: none; }
+.rb-node {
+    position: relative;
+    z-index: 1;
+    justify-self: center;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 999px;
+    background: light-dark(#fff, #1a1a1a);
+    box-shadow: 0 0 0 1.5px light-dark(#a3a3a3, #6b6b6b);
+    transition: box-shadow 200ms ease, background-color 200ms ease, transform 200ms ease;
+}
+.rb-row.is-current .rb-node {
+    width: 0.875rem;
+    height: 0.875rem;
+    background: var(--rb-ok);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--rb-ok) 22%, transparent);
+}
+.rb-row.is-current .rb-node::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    box-shadow: 0 0 0 1.5px var(--rb-ok);
+    animation: rb-pulse 2.2s ease-out infinite;
+}
+.rb-row.is-current.is-idle .rb-node { width: 0.75rem; height: 0.75rem; background: light-dark(#fff, #1a1a1a); box-shadow: 0 0 0 1.5px light-dark(#a3a3a3, #6b6b6b); }
+.rb-row.is-current.is-idle .rb-node::after { display: none; }
+.rb-row.is-empty .rb-node,
+.rb-row.is-off .rb-node { box-shadow: 0 0 0 1.5px var(--rb-line); }
+.rb-text { display: grid; gap: 0.125rem; min-width: 0; }
+.rb-title { display: flex; align-items: center; gap: 0.5rem; min-width: 0; color: light-dark(#0a0a0a, #ededed); font-size: 14px; font-weight: 500; }
+.rb-dim { color: light-dark(#8b8b8b, #737373); font-weight: 400; }
+.rb-row.is-off .rb-title { color: light-dark(#737373, #8b8b8b); }
+.rb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; color: light-dark(#737373, #8b8b8b); font-size: 12.5px; }
+.rb-sep { color: light-dark(#c4c4c4, #525252); }
+.rb-link { color: inherit; text-decoration: underline dotted light-dark(rgb(0 0 0 / 0.25), rgb(255 255 255 / 0.25)); text-underline-offset: 3px; }
+.rb-link:hover { color: light-dark(#0a0a0a, #ededed); text-decoration-color: currentColor; }
+.rb-act { display: inline-flex; }
+
+/* The way back: hovering a version lights the rail from it up to the running version, flowing upward. */
+.rb-row::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    height: 50%;
+    left: calc(var(--rb-x) - 0.75px);
+    width: 1.5px;
+    opacity: 0;
+    transition: opacity 200ms ease;
+}
+.rb:has(.rb-row:not(.is-off, .is-empty, .is-current):hover) .rb-row:has(~ .rb-row:hover)::before,
+.rb-row:not(.is-off, .is-empty, .is-current):hover::after {
+    background: repeating-linear-gradient(to top, var(--rb-on) 0 6px, color-mix(in srgb, var(--rb-on) 35%, transparent) 6px 12px);
+    background-size: 100% 12px;
+    animation: rb-flow 0.6s linear infinite;
+}
+.rb-row:not(.is-off, .is-empty, .is-current):hover::after { opacity: 1; }
+.rb-row:not(.is-off, .is-empty, .is-current):hover .rb-node { background: var(--rb-on); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rb-on) 22%, transparent); transform: scale(1.15); }
+@keyframes rb-flow { to { background-position: 0 -12px; } }
+@media (prefers-reduced-motion: reduce) { .rb-row::before, .rb-row::after { animation: none !important; } }
+
+@keyframes rb-pulse { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+@media (prefers-reduced-motion: reduce) { .rb-row.is-current .rb-node::after { animation: none; } }

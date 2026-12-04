@@ -1,10 +1,4 @@
 @php
-    $segment = 'h-7 rounded-md px-2.5 text-[12px] font-medium whitespace-nowrap transition-colors';
-    $segmentActive = 'bg-white text-black shadow-sm ring-1 ring-neutral-200 dark:bg-white/[0.09] dark:text-fg dark:ring-white/[0.08]';
-    $segmentIdle = 'text-neutral-500 hover:text-black dark:text-fg-faint dark:hover:text-fg';
-    $checkbox = fn (bool $selected) => $selected
-        ? 'flex size-4 shrink-0 items-center justify-center rounded-[5px] border border-coollabs bg-coollabs text-white dark:border-brand dark:bg-brand dark:text-white'
-        : 'flex size-4 shrink-0 items-center justify-center rounded-[5px] border border-neutral-300 bg-white dark:border-white/[0.14] dark:bg-white/[0.045]';
     $muted = 'text-[11px] text-neutral-500 dark:text-fg-faint';
 @endphp
 
@@ -14,7 +8,7 @@
             :description="$serverUrl === null ? 'Ask a team admin to turn it on.' : null" icon-name="shield-alert">
             @if ($serverUrl !== null)
                 <x-slot:actions>
-                    <a class="button normal-case!" href="{{ $serverUrl }}" {{ wireNavigate() }}>Turn on</a>
+                    <x-ui.button :href="$serverUrl"  :wire:navigate="wireNavigate() !== ''">Turn on</x-ui.button>
                 </x-slot:actions>
             @endif
         </x-empty>
@@ -43,7 +37,7 @@
                     </span>
                 @endif
                 @if ($canUpdate)
-                    <x-forms.button :isHighlighted="$checkNeeded || ($card === null && ! $isApplication)" class="normal-case!" wire:click="scanNow" :disabled="$isScanning">
+                    <x-forms.button :isHighlighted="$checkNeeded || ($card === null && ! $isApplication)"  wire:click="scanNow" :disabled="$isScanning">
                         <x-reicon name="refresh" class="size-3.5" />
                         Scan now
                     </x-forms.button>
@@ -153,39 +147,11 @@
 
         @if ($scans->isNotEmpty())
             <x-application.settings-section id="all-findings-section" :title="'All findings ('.number_format($findingCount).')'"
-                collapsible flush>
+                collapsible>
                 <x-slot:actions>
-                    <x-image-scan.export-menu :count="$shownCount" />
-                </x-slot:actions>
-
-                @if ($truncated)
-                    <div class="border-b border-neutral-200 p-3 dark:border-white/[0.08]">
-                        <x-callout type="info" title="Too many results">Only part of the results is shown, with the problems that attackers are using first.</x-callout>
-                    </div>
-                @endif
-
-                <x-table.toolbar class="border-b border-neutral-200 p-3 dark:border-white/[0.08]">
-                    <x-slot:search>
-                        <x-table.search placeholder="Search by ID or package" loading-target="search"
-                            wire:model.live.debounce.300ms="search" />
-                    </x-slot:search>
-
-                    @unless ($showIgnored)
-                        <div class="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-neutral-100 p-1 dark:bg-white/[0.04]"
-                            role="group" aria-label="Fix state">
-                            @foreach ($fixStates as $value => $label)
-                                <button type="button" wire:click="setFixState('{{ $value }}')"
-                                    aria-pressed="{{ $fixState === $value ? 'true' : 'false' }}"
-                                    class="{{ $segment }} {{ $fixState === $value ? $segmentActive : $segmentIdle }}">
-                                    {{ $label }} <span class="tabular-nums">({{ number_format($stateCounts[$value]) }})</span>
-                                </button>
-                            @endforeach
-                        </div>
-                    @endunless
-
-                    <x-image-scan.image-select :options="$imageOptions" :selected="$images" action="selectImage" />
-
-                    <x-table.filter :active-count="count($severities)" reset-action="resetFilters">
+                    <x-table.search pill placeholder="Search by ID or package" loading-target="search"
+                        wire:model.live.debounce.300ms="search" />
+                    <x-table.filter square title="Severity" :active-count="count($severities)" reset-action="resetFilters">
                         <span class="px-2 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-neutral-400 dark:text-fg-faint">Severity</span>
                         @foreach ($severityOptions as $option)
                             @php $selected = in_array($option, $severities, true); @endphp
@@ -193,32 +159,38 @@
                                 aria-selected="{{ $selected ? 'true' : 'false' }}"
                                 wire:click="toggleSeverity('{{ $option }}')">
                                 <span>{{ ucfirst($option) }}</span>
-                                <span class="{{ $checkbox($selected) }}">
-                                    @if ($selected)
-                                        <svg class="size-3" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                                            <path d="m2.25 6.15 2.35 2.3 5.15-5" stroke="currentColor" stroke-width="1.8"
-                                                stroke-linecap="round" stroke-linejoin="round" />
-                                        </svg>
-                                    @endif
-                                </span>
+                                <x-ui.option-check />
                             </button>
                         @endforeach
                     </x-table.filter>
+                    <x-image-scan.export-menu size="sm" :count="$shownCount" />
+                </x-slot:actions>
+
+                @if ($truncated)
+                    <div class="mb-3">
+                        <x-callout type="info" title="Too many results">Only part of the results is shown, with the problems that attackers are using first.</x-callout>
+                    </div>
+                @endif
+
+                {{-- The segmented controls and the image picker are too wide for the header: they stay in a band. --}}
+                @if (! $showIgnored || count($imageOptions) > 1)
+                <x-table.toolbar class="mb-3">
+                    @unless ($showIgnored)
+                        <x-ui.segmented aria-label="Fix state" class="max-w-full flex-wrap" wire:model.live="fixState" :value="$fixState"
+                            :options="collect($fixStates)->map(fn ($label, $value) => ['value' => $value, 'label' => $label, 'count' => number_format($stateCounts[$value])])->values()->all()" />
+                    @endunless
+
+                    <x-image-scan.image-select :options="$imageOptions" :selected="$images" action="selectImage" />
 
                     @unless ($showIgnored)
-                        <div class="inline-flex items-center gap-0.5 rounded-lg bg-neutral-100 p-1 dark:bg-white/[0.04]"
-                            role="group" aria-label="Group results">
-                            @foreach (['package' => 'By package', 'cve' => 'By CVE'] as $value => $label)
-                                <button type="button" wire:click="$set('view', '{{ $value }}')"
-                                    aria-pressed="{{ $view === $value ? 'true' : 'false' }}"
-                                    class="{{ $segment }} {{ $view === $value ? $segmentActive : $segmentIdle }}">{{ $label }}</button>
-                            @endforeach
-                        </div>
+                        <x-ui.segmented aria-label="Group results" wire:model.live="view" :value="$view"
+                            :options="[['value' => 'package', 'label' => 'By package'], ['value' => 'cve', 'label' => 'By CVE']]" />
                     @endunless
                 </x-table.toolbar>
+                @endif
 
                 @if ($showIgnored)
-                    <div class="flex items-center justify-between gap-2 border-b border-neutral-200 px-4 py-2 dark:border-white/[0.08]">
+                    <div class="flex items-center justify-between gap-2 mb-3">
                         <span class="text-[12px] font-medium text-neutral-700 dark:text-fg">Ignored</span>
                         <button type="button" class="text-[12px] font-medium text-coollabs hover:underline dark:text-brand-light"
                             wire:click="$set('showIgnored', false)">Back to the results</button>
@@ -226,16 +198,16 @@
                 @endif
 
                 <div class="relative">
-                    <x-table.loading target="search,setFixState,toggleSeverity,toggleImage,selectImage,showImageFindings,resetFilters,view,showIgnored,previousPage,nextPage,gotoPage,perPage" />
+                    <x-table.loading target="search,fixState,setFixState,toggleSeverity,toggleImage,selectImage,showImageFindings,resetFilters,view,showIgnored,previousPage,nextPage,gotoPage,perPage" />
 
                     @if ($items->isEmpty())
                         @if (! $showIgnored && ! $hasFilters && $fixState === 'fixed')
                             <x-empty size="sm" title="No finding has a fixed version.">
                                 @if ($stateCounts['no_fix'] > 0)
                                     <x-slot:actions>
-                                        <button type="button" class="button normal-case!" wire:click="setFixState('no_fix')">
+                                        <x-ui.button wire:click="setFixState('no_fix')">
                                             No fix yet ({{ number_format($stateCounts['no_fix']) }})
-                                        </button>
+                                        </x-ui.button>
                                     </x-slot:actions>
                                 @endif
                             </x-empty>
@@ -246,51 +218,54 @@
                             <x-empty size="sm" :title="$showIgnored ? 'No ignored findings.' : 'No findings in this group.'" />
                         @endif
                     @elseif (! $showIgnored && $view === 'package')
-                        <div class="data-table">
-                            <div @class(['data-table-header image-scan-packages-grid', 'has-image' => $showsImage])>
-                                <span>Package</span>
+                        <x-ui.table label="Packages with findings" :min-width="$showsImage ? '52rem' : null"
+                            :columns="$showsImage
+                                ? 'minmax(10rem, 1.3fr) minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(9rem, 1fr) 6rem 2.5rem'
+                                : 'minmax(10rem, 1.4fr) minmax(8rem, 1fr) minmax(9rem, 1fr) 6rem 2.5rem'">
+                            <x-slot:head>
+                                <x-ui.table.th>Package</x-ui.table.th>
                                 @if ($showsImage)
-                                    <span class="image-scan-secondary">Image</span>
+                                    <x-ui.table.th class="image-scan-secondary">Image</x-ui.table.th>
                                 @endif
-                                <span class="image-scan-secondary">Version</span>
-                                <span class="image-scan-severity-cell">Severity</span>
-                                <span class="image-scan-secondary">Findings</span>
-                                <span class="sr-only">Actions</span>
-                            </div>
+                                <x-ui.table.th class="image-scan-secondary">Version</x-ui.table.th>
+                                <x-ui.table.th class="image-scan-severity-cell">Severity</x-ui.table.th>
+                                <x-ui.table.th class="image-scan-secondary">Findings</x-ui.table.th>
+                                <x-ui.table.th align="right"><span class="sr-only">Actions</span></x-ui.table.th>
+                            </x-slot:head>
                             @foreach ($items as $group)
                                 <div wire:key="package-{{ $group['key'] }}" x-data="{ open: false }"
                                     class="border-b border-neutral-200 last:border-b-0 dark:border-white/[0.08]">
-                                    <div @class(['data-table-row image-scan-packages-grid', 'has-image' => $showsImage])>
-                                        <div class="flex min-w-0 items-center gap-1.5">
-                                            <button type="button" class="icon-button" x-on:click="open = !open"
-                                                :aria-expanded="open ? 'true' : 'false'"
-                                                aria-label="Show the findings of {{ $group['package'] }}">
+                                    <x-ui.table.row>
+                                        <x-ui.table.cell class="flex items-center gap-1.5">
+                                            <x-ui.button variant="ghost" size="sm" square x-on:click="open = !open"
+                                                aria-expanded="false" x-bind:aria-expanded="open ? 'true' : 'false'"
+                                                :label="'Show the findings of '.$group['package']">
                                                 <x-reicon name="chevron-down" class="size-3.5 transition-transform duration-150"
                                                     ::class="open ? 'rotate-0' : '-rotate-90'" />
-                                            </button>
+                                            </x-ui.button>
                                             <span class="truncate text-[12px] font-medium text-neutral-950 dark:text-fg"
                                                 title="{{ $group['package'] }}">{{ $group['package'] }}</span>
-                                        </div>
+                                        </x-ui.table.cell>
                                         @if ($showsImage)
-                                            <span class="image-scan-secondary truncate {{ $muted }}" title="{{ $group['image'] }}">{{ $group['image'] }}</span>
+                                            <x-ui.table.cell label="Image" class="image-scan-secondary"><span class="block truncate {{ $muted }}" title="{{ $group['image'] }}">{{ $group['image'] }}</span></x-ui.table.cell>
                                         @endif
-                                        <span class="image-scan-secondary min-w-0 truncate font-mono text-[11px] text-neutral-600 dark:text-fg-dim"
-                                            title="{{ $group['version'] }}{{ $group['fixed'] ? ' → '.$group['fixed'] : '' }}">
-                                            {{ $group['version'] }}@if ($group['fixed']) → {{ $group['fixed'] }}@endif
-                                        </span>
-                                        <span class="image-scan-severity-cell flex min-w-0 flex-wrap items-center gap-1">
+                                        <x-ui.table.cell label="Version" class="image-scan-secondary">
+                                            <span class="block truncate font-mono text-[11px] text-neutral-600 dark:text-fg-dim"
+                                                title="{{ $group['version'] }}{{ $group['fixed'] ? ' → '.$group['fixed'] : '' }}">{{ $group['version'] }}@if ($group['fixed']) → {{ $group['fixed'] }}@endif</span>
+                                        </x-ui.table.cell>
+                                        <x-ui.table.cell class="image-scan-severity-cell flex flex-wrap items-center gap-1">
                                             <x-image-scan.severity-badge :severity="$group['severity']" />
                                             @if ($group['kev'])
                                                 <span data-tooltip="Attackers are using this, according to CISA.">
                                                     <x-status-badge type="error" label="Known exploited" />
                                                 </span>
                                             @endif
-                                        </span>
-                                        <span class="image-scan-secondary text-[12px] tabular-nums text-neutral-600 dark:text-fg-dim">{{ number_format($group['count']) }}</span>
-                                        <span class="flex justify-end">
+                                        </x-ui.table.cell>
+                                        <x-ui.table.cell label="Findings" class="image-scan-secondary"><span class="text-[12px] tabular-nums text-neutral-600 dark:text-fg-dim">{{ number_format($group['count']) }}</span></x-ui.table.cell>
+                                        <x-ui.table.actions>
                                             @if ($canUpdate)
-                                                <button type="button" class="icon-button" data-tooltip="Ignore package"
-                                                    aria-label="Ignore {{ $group['package'] }}"
+                                                <x-ui.button variant="ghost" size="sm" square tooltip="Ignore package"
+                                                    :label="'Ignore '.$group['package']"
                                                     x-on:click="$dispatch('open-ignore-modal', {
                                                         target: {{ \Illuminate\Support\Js::from($group['package']) }},
                                                         kind: 'package',
@@ -298,40 +273,43 @@
                                                         neverAllowed: {{ \Illuminate\Support\Js::from($group['never_allowed']) }},
                                                     })">
                                                     <x-reicon name="eye-off2" class="size-3.5" />
-                                                </button>
+                                                </x-ui.button>
                                             @endif
-                                        </span>
-                                    </div>
+                                        </x-ui.table.actions>
+                                    </x-ui.table.row>
                                     <div x-show="open" x-cloak x-transition.opacity.duration.150ms
-                                        class="border-t border-neutral-200 bg-neutral-50/60 dark:border-white/[0.06] dark:bg-white/[0.015]">
+                                        class="border-t border-neutral-200 bg-neutral-50/60 dark:border-white/[0.06] dark:bg-white/[0.0075]">
                                         @foreach ($group['rows'] as $row)
                                             @include('livewire.image-scan.partials.finding-row', ['row' => $row, 'nested' => true])
                                         @endforeach
                                     </div>
                                 </div>
                             @endforeach
-                        </div>
+                        </x-ui.table>
                     @else
-                        <div class="data-table">
-                            <div @class(['data-table-header image-scan-findings-grid', 'has-image' => $showsImage])>
-                                <span>Finding</span>
-                                <span class="image-scan-secondary">Package</span>
+                        <x-ui.table label="Findings" :min-width="$showsImage ? '52rem' : null"
+                            :columns="$showsImage
+                                ? 'minmax(11rem, 1.2fr) minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(9rem, 1fr) 5.5rem'
+                                : 'minmax(11rem, 1.2fr) minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(9rem, 1fr) 5.5rem'">
+                            <x-slot:head>
+                                <x-ui.table.th>Finding</x-ui.table.th>
+                                <x-ui.table.th class="image-scan-secondary">Package</x-ui.table.th>
                                 @if ($showsImage)
-                                    <span class="image-scan-secondary">Image</span>
+                                    <x-ui.table.th class="image-scan-secondary">Image</x-ui.table.th>
                                 @endif
-                                <span class="image-scan-secondary">Version</span>
-                                <span class="image-scan-severity-cell">Severity</span>
-                                <span class="sr-only">Actions</span>
-                            </div>
+                                <x-ui.table.th class="image-scan-secondary">Version</x-ui.table.th>
+                                <x-ui.table.th class="image-scan-severity-cell">Severity</x-ui.table.th>
+                                <x-ui.table.th align="right"><span class="sr-only">Actions</span></x-ui.table.th>
+                            </x-slot:head>
                             @foreach ($items as $row)
                                 @include('livewire.image-scan.partials.finding-row', ['row' => $row, 'nested' => false])
                             @endforeach
-                        </div>
+                        </x-ui.table>
                     @endif
                 </div>
 
                 @if ($groupedFindingCount !== null && $items->total() > 0)
-                    <p class="border-t border-neutral-200 px-4 py-2.5 {{ $muted }} tabular-nums dark:border-white/[0.08]">
+                    <p class="{{ $muted }} tabular-nums mt-3">
                         {{ trans_choice('{1} 1 finding|[2,*] :count findings', $groupedFindingCount, ['count' => number_format($groupedFindingCount)]) }}
                         in {{ trans_choice('{1} 1 package|[2,*] :count packages', $items->total(), ['count' => number_format($items->total())]) }}
                     </p>
@@ -346,7 +324,7 @@
                 </x-table-pagination>
 
                 @if ($ignoredCount > 0 && ! $showIgnored)
-                    <div class="border-t border-neutral-200 px-4 py-2.5 dark:border-white/[0.08]">
+                    <div class="mt-3">
                         <button type="button" class="text-[12px] font-medium text-coollabs hover:underline dark:text-brand-light"
                             wire:click="$set('showIgnored', true)">{{ number_format($ignoredCount) }} ignored</button>
                     </div>

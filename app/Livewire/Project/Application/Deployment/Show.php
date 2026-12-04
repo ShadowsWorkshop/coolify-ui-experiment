@@ -8,8 +8,12 @@ use App\Models\Application;
 use App\Models\ApplicationDeploymentQueue;
 use App\Models\EnvironmentVariable;
 use App\Models\StandaloneDocker;
+use App\Services\DeploymentUsageSampler;
 use App\Services\ImageScan\SecurityCard;
+use App\Support\DeploymentSteps;
+use App\Support\DeploymentUsage;
 use App\Traits\AuditsApplicationSettings;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Component;
 use Throwable;
 
@@ -37,6 +41,8 @@ class Show extends Component
     {
         return [
             'refreshQueue',
+            // A log line or a status change of this deployment, pushed over Reverb: refresh at once.
+            "echo-private:deployment.{$this->deployment_uuid},DeploymentProgressed" => 'polling',
         ];
     }
 
@@ -78,31 +84,72 @@ class Show extends Component
     }
 
     /**
-     * Swap the logs viewer to another deployment of this application without a page load.
+     * Deploy the same commit again, on the same server, as a new deployment.
      */
-    public function selectDeployment(string $deploymentUuid): void
+    public function redeploy()
     {
-        $deployment = ApplicationDeploymentQueue::where('deployment_uuid', $deploymentUuid)
-            ->where('application_id', $this->application->id)
-            ->first();
-        if (! $deployment) {
-            return;
+        $this->authorize('deploy', $this->application);
+
+        try {
+            $deployment = $this->application_deployment_queue;
+            $server = $this->application->deploymentServer($deployment);
+            $destination = $server === null ? null : StandaloneDocker::query()
+                ->whereKey($deployment->destination_id)
+                ->where('server_id', $server->id)
+                ->first();
+
+            $deploymentUuid = new_public_id();
+            $result = queue_application_deployment(
+                application: $this->application,
+                deployment_uuid: $deploymentUuid,
+                pull_request_id: $deployment->pull_request_id,
+                commit: $deployment->commit,
+                force_rebuild: false,
+                git_type: $deployment->git_type,
+                server: $server,
+                destination: $destination,
+                only_this_server: (bool) $deployment->only_this_server,
+                docker_registry_image_tag: $deployment->docker_registry_image_tag,
+            );
+            if ($result['status'] !== 'queued') {
+                $this->dispatch('error', 'Deploy did not start.', $result['message']);
+
+                return;
+            }
+
+            return redirectRoute($this, 'project.application.deployment.show', [
+                'project_uuid' => $this->application->environment->project->uuid,
+                'environment_uuid' => $this->application->environment->uuid,
+                'application_uuid' => $this->application->uuid,
+                'deployment_uuid' => $deploymentUuid,
+            ]);
+        } catch (Throwable $e) {
+            return handleError($e, $this);
         }
+    }
 
-        $this->application_deployment_queue = $deployment;
-        $this->deployment_uuid = $deploymentUuid;
-        $this->horizon_job_status = $deployment->getHorizonJobStatus();
-        $this->isKeepAliveOn();
+    /** After a failure: deploy the latest commit of the branch (for example when the commit of this one is gone). */
+    public function deployLatest()
+    {
+        $this->authorize('deploy', $this->application);
+        try {
+            $deploymentUuid = new_public_id();
+            $result = queue_application_deployment(application: $this->application, deployment_uuid: $deploymentUuid, force_rebuild: false);
+            if ($result['status'] !== 'queued') {
+                $this->dispatch('error', 'Deploy did not start.', $result['message']);
 
-        $this->dispatch('deploymentSelected', deploymentUuid: $deploymentUuid)->to(Index::class);
+                return;
+            }
 
-        $url = route('project.application.deployment.show', [
-            'project_uuid' => $this->application->environment->project->uuid,
-            'environment_uuid' => $this->application->environment->uuid,
-            'application_uuid' => $this->application->uuid,
-            'deployment_uuid' => $deploymentUuid,
-        ]);
-        $this->js('history.replaceState(history.state, "", '.json_encode($url).')');
+            return redirectRoute($this, 'project.application.deployment.show', [
+                'project_uuid' => $this->application->environment->project->uuid,
+                'environment_uuid' => $this->application->environment->uuid,
+                'application_uuid' => $this->application->uuid,
+                'deployment_uuid' => $deploymentUuid,
+            ]);
+        } catch (Throwable $e) {
+            return handleError($e, $this);
+        }
     }
 
     public function toggleDebug()
@@ -216,11 +263,11 @@ class Show extends Component
 
     private function isKeepAliveOn()
     {
-        if (data_get($this->application_deployment_queue, 'status') === 'finished' || data_get($this->application_deployment_queue, 'status') === 'failed') {
-            $this->isKeepAliveOn = false;
-        } else {
-            $this->isKeepAliveOn = true;
-        }
+        // Only a queued or running deployment changes: a cancelled one is finished too.
+        $this->isKeepAliveOn = in_array(data_get($this->application_deployment_queue, 'status'), [
+            ApplicationDeploymentStatus::QUEUED->value,
+            ApplicationDeploymentStatus::IN_PROGRESS->value,
+        ], true);
     }
 
     public function polling()
@@ -312,8 +359,112 @@ class Show extends Component
         );
     }
 
+    /**
+     * The deployment before and after this one of the application, for the header arrows, and its number (#1 is
+     * the first deployment of the application, as in the Deployments list).
+     *
+     * @return array{older: ?string, newer: ?string, number: int}
+     */
+    private function neighbours(): array
+    {
+        $query = fn () => ApplicationDeploymentQueue::query()
+            ->where('application_id', $this->application->id);
+        $id = $this->application_deployment_queue->id;
+
+        return [
+            'older' => $query()->where('id', '<', $id)->orderByDesc('id')->value('deployment_uuid'),
+            'newer' => $query()->where('id', '>', $id)->orderBy('id')->value('deployment_uuid'),
+            'number' => $query()->where('id', '<=', $id)->count(),
+        ];
+    }
+
+    /**
+     * The estimate of each step (ms): its median time in the last 5 earlier deployments of the application (only steps that
+     * finished there). Old deployments do not change, so it is kept for a day.
+     *
+     * @return array{plan: array<string, int>, runs: int}
+     */
+    private function plan(): array
+    {
+        $deployment = $this->application_deployment_queue;
+
+        return Cache::remember('deployment-plan:v7:'.$deployment->id, now()->addDay(), function () use ($deployment) {
+            $earlier = ApplicationDeploymentQueue::query()
+                ->where('application_id', $this->application->id)
+                ->where('id', '<', $deployment->id)
+                ->where('pull_request_id', $deployment->pull_request_id)
+                ->orderByDesc('id')->limit(5)->get();
+            $times = [];
+            foreach ($earlier as $run) {
+                $lines = decode_remote_command_output($run, includeAll: true)->values();
+                foreach (DeploymentSteps::of($run, $lines, $this->application)['steps'] as $step) {
+                    if ($step['state'] === 'done' && $step['ms'] !== null) {
+                        $times[$step['key']][] = $step['ms'];
+                    }
+                }
+            }
+            $plan = array_map(function (array $values) {
+                sort($values);
+                $middle = intdiv(count($values), 2);
+
+                return count($values) % 2 ? $values[$middle] : (int) round(($values[$middle - 1] + $values[$middle]) / 2);
+            }, $times);
+
+            return ['plan' => $plan, 'runs' => $earlier->count()];
+        });
+    }
+
+    /**
+     * What this deployment used on its server (Resource usage), for the chart that the browser draws. The samples
+     * of a running deployment come from the cache (two each second), else from the deployment.
+     *
+     * `state`: chart (with `payload`), none (it ended and nothing was recorded).
+     *
+     * @param  array<string, mixed>  $run  from DeploymentSteps::of()
+     * @return array{state: string, payload: ?array<string, mixed>, server: ?array{name: string, cpus: ?int}, memoryPressure: ?float}
+     */
+    private function usage(array $run): array
+    {
+        $deployment = $this->application_deployment_queue;
+        $live = Cache::get(DeploymentUsageSampler::liveKey($deployment->id));
+        $snapshot = is_array($live) ? $live : $deployment->resource_usage;
+        $snapshot = is_array($snapshot) && ($snapshot['version'] ?? null) === 2 ? $snapshot : null;
+        if ($run['origin_ms'] === null || (! $this->isKeepAliveOn && ! DeploymentUsage::hasSamples($snapshot))) {
+            return ['state' => 'none', 'payload' => null, 'server' => null, 'memoryPressure' => null];
+        }
+
+        return [
+            'state' => 'chart',
+            'payload' => DeploymentUsage::payload($snapshot, (int) $run['origin_ms'], (int) $run['origin_ms'] + (int) ($run['total_ms'] ?? 0), $run['steps'], (bool) $this->isKeepAliveOn),
+            'server' => $snapshot['server'] ?? null,
+            'memoryPressure' => DeploymentUsage::memoryPressure($snapshot),
+        ];
+    }
+
     public function render()
     {
-        return view('livewire.project.application.deployment.show');
+        $lines = $this->logLines->values();
+        // The timing comes from every line (also the hidden ones), so Debug logs does not change it; the shown lines get
+        // their steps from that run.
+        $all = decode_remote_command_output($this->application_deployment_queue, includeAll: true)->values();
+        $run = DeploymentSteps::of($this->application_deployment_queue, $all, $this->application);
+        if ($all->count() !== $lines->count()) {
+            $kept = $all->keys()->filter(fn ($index) => ! data_get($all[$index], 'hidden'))->values();
+            if ($kept->count() === $lines->count()) {
+                $run['lineSteps'] = $kept->map(fn ($index) => $run['lineSteps'][$index] ?? 'prepare')->all();
+                $counts = array_count_values($run['lineSteps']);
+                $run['steps'] = array_map(fn (array $step) => [...$step, 'lines' => $counts[$step['key']] ?? 0], $run['steps']);
+            } else {
+                $run = DeploymentSteps::of($this->application_deployment_queue, $lines, $this->application);
+            }
+        }
+
+        return view('livewire.project.application.deployment.show', [
+            'lines' => $lines,
+            'run' => $run,
+            'neighbours' => $this->neighbours(),
+            'plan' => $this->plan(),
+            'usage' => $this->usage($run),
+        ]);
     }
 }

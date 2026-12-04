@@ -1,21 +1,14 @@
 <div class="mt-8 flex w-full max-w-none flex-col gap-6 lg:mt-3">
     @if ($current_step === 'private_keys')
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Private repository</h2>
-                    <p>Choose the SSH key Coolify will use to clone this repository.</p>
-                </div>
-            </div>
-            <div class="application-settings-section-body p-0!">
+        <x-ui.section title="Private repository" info="Choose the SSH key Coolify will use to clone this repository." flush>
                 @forelse ($private_keys as $key)
                     <button type="button"
-                        class="group flex w-full items-center gap-3 border-b border-neutral-200 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.06] dark:hover:bg-white/[0.025]"
+                        class="group flex w-full items-center gap-3 border-b border-neutral-200 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.06] dark:hover:bg-white/[0.0125]"
                         wire:click="setPrivateKey('{{ $key->id }}')"
                         wire:loading.attr="disabled" wire:target="setPrivateKey('{{ $key->id }}')"
                         wire:key="{{ $key->id }}">
                         <div
-                            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-fg-dim">
+                            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.03] dark:text-fg-dim">
                             <x-reicon name="keys" class="size-4" />
                         </div>
                         <div class="min-w-0 flex-1">
@@ -30,27 +23,22 @@
                         description="Create an SSH key before connecting a private repository."
                         icon-name="keys">
                         <x-slot:contents>
-                            <a class="button" href="{{ route('security.private-key.index') }}" {{ wireNavigate() }}>
+                            <x-ui.button :href="route('security.private-key.index')" navigate>
                                 Create private key
-                            </a>
+                            </x-ui.button>
                         </x-slot:contents>
                     </x-empty>
                 @endforelse
-            </div>
-        </section>
+        </x-ui.section>
     @endif
 
     @if ($current_step === 'repository')
         <form wire:submit="submit">
-            <section class="application-settings-section">
-                <div class="application-settings-section-header">
-                    <div>
-                        <h2>Repository configuration</h2>
-                        <p>Enter the repository location and choose how Coolify should build it.</p>
-                    </div>
+            <x-ui.section title="Repository configuration" info="Enter the repository location and choose how Coolify should build it.">
+                <x-slot:actions>
                     <x-forms.button type="submit" isHighlighted>Continue</x-forms.button>
-                </div>
-                <div class="application-settings-section-body space-y-5">
+                </x-slot:actions>
+                <div class="space-y-5">
                     <x-forms.input id="repository_url" required label="Repository URL"
                         placeholder="git@github.com:owner/repository.git" />
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -108,7 +96,7 @@
                             :options="collect($detectedDockerComposeFiles)->map(fn ($file) => ['value' => $file, 'label' => $file])->all()" />
                     @endif
                 </div>
-            </section>
+            </x-ui.section>
         </form>
     @endif
 </div>

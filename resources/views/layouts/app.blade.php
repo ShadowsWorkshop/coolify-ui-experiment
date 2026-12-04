@@ -19,14 +19,6 @@
                         this.sidebarReady = true;
                     });
                 });
-                if (!window.__coolifyMarkScrolled) {
-                    window.__coolifyMarkScrolled = () => {
-                        document.documentElement.classList.toggle('is-scrolled', window.scrollY > 2);
-                    };
-                    window.addEventListener('scroll', window.__coolifyMarkScrolled, { passive: true });
-                    document.addEventListener('livewire:navigated', () => requestAnimationFrame(window.__coolifyMarkScrolled));
-                }
-                window.__coolifyMarkScrolled();
             },
             toggleSidebar() {
                 this.collapsed = !this.collapsed;
@@ -36,17 +28,17 @@
             :style="{ '--sidebar-w': collapsed ? 'var(--sidebar-collapsed-w)' : '14rem' }" x-cloak
             @class(['app-shell dark:text-inherit text-black', 'app-shell-canvas flex h-dvh flex-col' => $fullBleed ?? false])>
             {{-- ============ DESKTOP TOP BAR ============ --}}
+            {{-- Desktop (lg+) shell: the sidebar (with the brand cell), the breadcrumb bar,
+                 the settings rail and the content are rounded islands on a backdrop,
+                 --island-gap apart (see "Islands app shell" in app.css). --}}
             <header
                 x-data="{ resourceActionsOpen: false }"
-                {{-- Floating style: the resource actions are a separate panel at the top right.
-                     Publish its width so the top bar panel stops before it. --}}
-                x-init="new ResizeObserver(([entry]) => $el.style.setProperty('--resource-actions-w', entry.borderBoxSize[0].inlineSize + 'px')).observe($refs.resourceActions)"
                 @resource-actions-toggled.window="resourceActionsOpen = $event.detail.open"
                 :class="{ 'z-[1000]': resourceActionsOpen }"
-                class="app-topbar hidden lg:flex fixed top-0 inset-x-0 z-50 h-12 items-center bg-white/95 dark:bg-panel/95 backdrop-blur">
-                {{-- Brand (width tracks sidebar) --}}
-                <div class="app-topbar-brand flex items-center gap-2 h-full shrink-0 border-r border-black/[0.06] bg-neutral-50 dark:border-white/[0.04] dark:bg-app transition-[width] duration-200"
-                    :class="collapsed ? 'w-(--sidebar-collapsed-w) justify-center px-0 border-b' : 'w-56 px-4'">
+                class="app-topbar hidden lg:flex fixed top-0 inset-x-0 z-50 h-12 items-center">
+                {{-- Brand: the top of the sidebar island (width tracks the sidebar) --}}
+                <div class="app-topbar-brand ml-(--island-gap) mt-(--island-gap) flex h-[calc(100%-var(--island-gap))] w-[calc(var(--sidebar-w,14rem)-var(--island-gap))] shrink-0 items-center gap-2 rounded-t-(--island-radius) bg-(--island-bg) transition-[width] duration-200"
+                    :class="collapsed ? 'justify-center px-0' : 'pl-[1.375rem] pr-4'">
                     <div class="flex items-baseline gap-1.5 min-w-0">
                         <a href="/" {{ wireNavigate() }} title="Coolify"
                             class="flex shrink-0 items-center hover:opacity-80 transition-opacity">
@@ -56,21 +48,27 @@
                         </a>
                         <x-version x-show="!collapsed" title="v{{ config('constants.coolify.version') }}"
                             class="min-w-0 truncate !text-[10.5px] font-medium text-neutral-400 dark:text-fg-faint !opacity-100 hover:!opacity-100 dark:hover:text-fg hover:text-black" />
+                        {{-- The update card was closed: an update arrow (as the kernel update in System information) that
+                             can bring the card back. --}}
+                        <x-ui.tooltip label="Update available" align="start" class="self-center"
+                            x-show="!collapsed && $store.coolifyUpdate.latest && $store.coolifyUpdate.dismissed" x-cloak data-update-arrow>
+                            <x-reicon name="circle-arrow-up" variant="outline" class="server-info-update size-3!" />
+                            <x-slot:content>
+                                Coolify <span x-text="$store.coolifyUpdate.latest"></span> is available.
+                                <button type="button" class="font-medium underline underline-offset-2"
+                                    x-on:click="$store.coolifyUpdate.reopen()">Show update</button>
+                            </x-slot:content>
+                        </x-ui.tooltip>
                     </div>
-                    @if (isInstanceAdmin() && !isCloud())
-                        <div x-show="!collapsed" class="ml-auto shrink-0">
-                            @persist('upgrade')
-                                <livewire:upgrade />
-                            @endpersist
-                        </div>
-                    @endif
                 </div>
-                {{-- Collapse toggle + team switcher --}}
+                {{-- Breadcrumb bar island --}}
                 <div
-                    class="flex h-full items-center gap-0.5 min-w-0 flex-1 border-b border-black/[0.06] pl-3 pr-4 dark:border-white/[0.04]">
+                    class="app-topbar-bar mx-(--island-gap) mt-(--island-gap) flex h-[calc(100%-var(--island-gap))] min-w-0 flex-1 items-center gap-0.5 rounded-(--island-radius) bg-(--island-bg) pl-3 pr-4">
                     <div class="relative flex min-w-0 flex-1 items-center">
-                        <x-top-breadcrumb />
-                        <div id="server-topbar-context" class="min-w-0"></div>
+                        <div class="topbar-path flex min-w-0 items-center">
+                            <x-top-breadcrumb />
+                            <div id="server-topbar-context" class="min-w-0"></div>
+                        </div>
                         {{-- Dev Server-Timing HUD docks here, after the breadcrumb (local only; empty in production) --}}
                         <div id="server-timing-hud-slot" data-server-timing-hud-slot class="ml-2 hidden shrink-0 items-center"></div>
                     </div>
@@ -79,7 +77,7 @@
                     <div id="configuration-warning-hud-slot" class="relative flex shrink-0 items-center gap-1"></div>
                     <livewire:deployments-indicator variant="topbar" />
                     {{-- Resource actions dock here on desktop. --}}
-                    <div id="resource-action-hud-slot" x-ref="resourceActions" class="hidden shrink-0 items-center xl:flex"></div>
+                    <div id="resource-action-hud-slot" class="hidden shrink-0 items-center gap-1 xl:flex"></div>
                 </div>
             </header>
 
@@ -111,13 +109,12 @@
                                 </a>
                                 <x-version class="!text-[10.5px] font-medium text-neutral-400 dark:text-fg-faint !opacity-100 hover:!opacity-100 hover:text-black dark:hover:text-fg" />
                             </div>
-                            <button type="button" x-on:click="open = false" aria-label="Close menu"
-                                class="-mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black active:scale-95 dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg">
+                            <x-ui.button variant="ghost" square label="Close menu" class="-mr-1.5" x-on:click="open = false">
                                 <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.75"
                                     stroke="currentColor" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                                 </svg>
-                            </button>
+                            </x-ui.button>
                         </div>
                         <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pb-2 scrollbar">
                             <x-navbar />
@@ -127,8 +124,8 @@
             </div>
 
             {{-- ============ DESKTOP SIDEBAR (below top bar) ============ --}}
-            <div class="app-sidebar hidden lg:fixed lg:top-12 lg:bottom-0 lg:left-0 lg:z-40 lg:flex lg:flex-col min-w-0"
-                :class="[collapsed ? 'lg:w-(--sidebar-collapsed-w)' : 'lg:w-56', sidebarReady ? 'transition-[width] duration-200' : '']">
+            <div class="app-sidebar hidden lg:fixed lg:top-12 lg:bottom-(--island-gap) lg:left-(--island-gap) lg:z-40 lg:flex lg:w-[calc(var(--sidebar-w,14rem)-var(--island-gap))] lg:flex-col min-w-0"
+                :class="sidebarReady ? 'transition-[width] duration-200' : ''">
                 <div class="flex min-h-0 grow min-w-0 flex-col overflow-visible">
                     <x-navbar desktop />
                 </div>
@@ -139,7 +136,7 @@
                 class="sticky top-0 z-40 flex items-center justify-between px-4 py-3 gap-x-4 sm:px-6 lg:hidden bg-white/95 dark:bg-panel/95 backdrop-blur-sm border-b border-neutral-200/60 dark:border-white/[0.06]">
                 <div class="flex min-w-0 flex-1 items-center gap-2.5">
                     <a href="/"
-                        class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 transition-opacity hover:opacity-80 dark:bg-white/[0.06]">
+                        class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 transition-opacity hover:opacity-80 dark:bg-white/[0.03]">
                         <img src="/coolify-logo.svg" alt="Coolify" class="w-[18px] h-[18px]" />
                     </a>
                     <div class="min-w-0" x-data="{ collapsed: false }">
@@ -158,21 +155,19 @@
                         <livewire:upgrade key="mobile-upgrade" />
                     @endif
                     <x-top-user-menu />
-                    <button type="button" x-on:click="open = !open"
-                        class="-mr-1 flex size-9 items-center justify-center rounded-md text-neutral-500 transition-transform duration-100 ease-out hover:bg-neutral-100 hover:text-black active:scale-90 dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg">
-                        <span class="sr-only">Open sidebar</span>
+                    <x-ui.button variant="ghost" square size="lg" label="Open sidebar" class="-mr-1" x-on:click="open = !open">
                         <svg class="size-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <rect x="3" y="5" width="18" height="14" rx="4" stroke="currentColor" stroke-width="1.6" />
                             <path d="M16 9v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
                         </svg>
-                    </button>
+                    </x-ui.button>
                 </div>
             </div>
 
             {{-- ============ MAIN ============ --}}
             @if ($fullBleed ?? false)
                 {{-- Full-bleed pages (canvases) fill the space between the top bar and the sidebar. --}}
-                <main class="app-main app-main-full relative min-h-0 flex-1 bg-neutral-50 dark:bg-app lg:pt-12"
+                <main class="app-main app-main-full relative min-h-0 flex-1 bg-neutral-50 dark:bg-app lg:bg-(--island-bg) lg:pt-12"
                     :class="[collapsed ? 'lg:ml-(--sidebar-collapsed-w)' : 'lg:ml-56', sidebarReady ? 'transition-[margin] duration-200' : '']">
                     <div class="relative h-full">
                         {{ $slot }}
@@ -180,7 +175,7 @@
                 </main>
             @else
                 <main
-                    class="app-main min-h-screen bg-neutral-50 dark:bg-app px-5 py-6 sm:px-8 lg:px-10 lg:pt-[calc(3rem+1.75rem)] lg:pb-10"
+                    class="app-main min-h-screen bg-neutral-50 dark:bg-app lg:bg-(--island-bg) px-5 py-6 sm:px-8 lg:px-10 lg:pt-[calc(3rem+1.75rem)] lg:pb-10"
                     :class="[collapsed ? 'lg:ml-(--sidebar-collapsed-w)' : 'lg:ml-56', sidebarReady ? 'transition-[margin] duration-200' : '', pageWidth === 'centered' ? '' : 'app-main-wide']">
                     <div class="w-full" :class="pageWidth === 'centered' ? 'mx-auto max-w-[1400px]' : 'max-w-none'">
                         {{ $slot }}

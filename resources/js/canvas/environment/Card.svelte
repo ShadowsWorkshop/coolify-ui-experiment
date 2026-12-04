@@ -14,7 +14,7 @@
   const extra = $derived(node.extra_zones?.length || 0);
   const security = $derived(node.security?.text ? node.security : null);
   const children = $derived(node.children || []);
-  const chip = 'inline-flex h-5 max-w-[9rem] items-center truncate rounded-full border border-neutral-200 bg-neutral-50 px-1.5 text-[10px] font-medium text-neutral-500 dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-fg-dim';
+  const chip = 'inline-flex h-5 max-w-[9rem] items-center truncate rounded-full border border-neutral-200 bg-neutral-50 px-1.5 text-[10px] font-medium text-neutral-500 dark:border-white/[0.1] dark:bg-white/[0.025] dark:text-fg-dim';
   const stop = e => e.stopPropagation();
   // The server is not reachable, so the saved status is stale: show it as unknown, not as a failure.
   const DOWN = 'Unknown (server not reachable)';
@@ -60,7 +60,7 @@
   <div class="flex items-start gap-2.5">
     <div class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border {node.missing
       ? 'border-red-200 bg-red-50 text-red-500 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'
-      : 'border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim'}">
+      : 'border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-fg-dim'}">
       <NodeIcon {node} />
     </div>
     <div class="min-w-0 flex-1">
@@ -71,14 +71,14 @@
       <span
         class="mt-0.5 shrink-0 rounded-full border px-1.5 text-[10px] leading-4 font-medium {node.missing
           ? 'border-red-200 bg-red-50 text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'
-          : 'border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-fg-dim'}"
+          : 'border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.1] dark:bg-white/[0.025] dark:text-fg-dim'}"
         title={node.missing ? 'This shared variable was deleted, but resources still reference it' : `Used by ${linkCount} ${linkCount === 1 ? 'resource' : 'resources'}`}
       >{node.missing ? 'Deleted' : String(linkCount)}</span>
     {:else}
       {#if node.deployment}
         <!-- Dashboard canvas: the running or queued deployment of the application. -->
         <a
-          class="relative mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-1.5 text-[10px] leading-4 font-medium text-neutral-600 hover:border-neutral-300 hover:text-black dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-fg-dim dark:hover:border-white/[0.2] dark:hover:text-fg"
+          class="relative mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-1.5 text-[10px] leading-4 font-medium text-neutral-600 hover:border-neutral-300 hover:text-black dark:border-white/[0.1] dark:bg-white/[0.025] dark:text-fg-dim dark:hover:border-white/[0.2] dark:hover:text-fg"
           href={node.deployment.link}
           title={node.deployment.pull_request_id ? `Pull request #${node.deployment.pull_request_id}` : 'Open the deployment'}
           onpointerdown={stop}

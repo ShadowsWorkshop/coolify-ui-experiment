@@ -28,7 +28,7 @@
 
     // Bare: a colored dot and text, no pill. Interactive badges draw their hover background outside the box, so the dot stays aligned with plain text.
     $baseClasses = 'inline-flex max-w-full items-center whitespace-nowrap text-neutral-700 dark:text-fg ' . ($sizeClasses[$size] ?? $sizeClasses['md']);
-    $interactiveClasses = 'relative isolate before:absolute before:-inset-x-1.5 before:-inset-y-1 before:-z-10 before:rounded-md before:transition-colors hover:before:bg-neutral-100 dark:hover:before:bg-white/[0.07]';
+    $interactiveClasses = 'relative isolate before:absolute before:-inset-x-1.5 before:-inset-y-1 before:-z-10 before:rounded-md before:transition-colors hover:before:bg-neutral-100 dark:hover:before:bg-white/[0.035]';
 @endphp
 
 @if ($as === 'button')
@@ -37,10 +37,7 @@
             {{ $slot }}
         @else
             @if ($spinning)
-                <svg class="loading-indicator size-3 shrink-0 animate-spin text-neutral-500 dark:text-fg-dim" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle class="opacity-20" cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
-                    <path class="opacity-80" d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                </svg>
+                <x-ui.progress variant="spinner" size="xs" inline class="loading-indicator text-neutral-500 dark:text-fg-dim" />
             @else
             <span class="relative flex size-1.5 shrink-0">
                 @if ($pulse)
@@ -58,10 +55,7 @@
             {{ $slot }}
         @else
             @if ($spinning)
-                <svg class="loading-indicator size-3 shrink-0 animate-spin text-neutral-500 dark:text-fg-dim" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle class="opacity-20" cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
-                    <path class="opacity-80" d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                </svg>
+                <x-ui.progress variant="spinner" size="xs" inline class="loading-indicator text-neutral-500 dark:text-fg-dim" />
             @else
             <span class="relative flex size-1.5 shrink-0">
                 @if ($pulse)
@@ -79,10 +73,7 @@
             {{ $slot }}
         @else
             @if ($spinning)
-                <svg class="loading-indicator size-3 shrink-0 animate-spin text-neutral-500 dark:text-fg-dim" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle class="opacity-20" cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
-                    <path class="opacity-80" d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                </svg>
+                <x-ui.progress variant="spinner" size="xs" inline class="loading-indicator text-neutral-500 dark:text-fg-dim" />
             @else
             <span class="relative flex size-1.5 shrink-0">
                 @if ($pulse)

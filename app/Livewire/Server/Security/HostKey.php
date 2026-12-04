@@ -4,6 +4,7 @@ namespace App\Livewire\Server\Security;
 
 use App\Helpers\SshMultiplexingHelper;
 use App\Jobs\ServerConnectionCheckJob;
+use App\Livewire\Server\Connection;
 use App\Models\Server;
 use App\Models\ServerSetting;
 use Illuminate\Contracts\View\View;
@@ -18,9 +19,6 @@ class HostKey extends Component
     public Server $server;
 
     public array $parameters = [];
-
-    /** The dropdown value: "warn" or "enforce". */
-    public string $checkMode = 'warn';
 
     public function mount(string $server_uuid)
     {
@@ -78,21 +76,27 @@ class HostKey extends Component
     /**
      * Refuses a changed host key on this server ("enforce"), also when the instance only warns, or follows the instance
      * again ("warn"). Saved at once from the dropdown, without a password: warn still reports a changed key.
-     * Refused while the check is disabled, so that a page open in another tab cannot turn the check back on without a password.
+     * While the check is disabled, a rule turns the check on again. That needs the confirmation dialog: it always sends
+     * a password (empty when the user needs none), so a dropdown of a page open in another tab cannot do it.
      */
-    public function setHostKeyCheckMode(string $mode): bool|string|Event
+    public function setHostKeyCheckMode(string $mode, ?string $password = null): bool|string|Event
     {
         if (! in_array($mode, ['warn', 'enforce'], true)) {
             return false;
         }
         $enforced = $mode === 'enforce';
+        $turnOn = $password !== null && $this->server->settings->refresh()->is_ssh_host_key_check_disabled;
+        $action = $turnOn ? 'check_enabled' : ($enforced ? 'check_enforced' : 'check_not_enforced');
 
-        return $this->changeHostKey(null, $enforced ? 'check_enforced' : 'check_not_enforced', function (ServerSetting $settings) use ($enforced) {
-            if ($settings->is_ssh_host_key_check_disabled) {
+        return $this->changeHostKey($password, $action, function (ServerSetting $settings) use ($enforced, $turnOn) {
+            if ($settings->is_ssh_host_key_check_disabled && ! $turnOn) {
                 throw new \RuntimeException('The host key check is disabled for this server. Reload the page and enable the check first.');
             }
-            $settings->forceFill(['is_ssh_host_key_check_enforced' => $enforced]);
-        }, confirmPassword: false);
+            $settings->forceFill([
+                'is_ssh_host_key_check_disabled' => false,
+                'is_ssh_host_key_check_enforced' => $enforced,
+            ]);
+        }, confirmPassword: $turnOn);
     }
 
     /**
@@ -125,7 +129,7 @@ class HostKey extends Component
             SshMultiplexingHelper::removeMuxFileAfterHostKeyChange($this->server);
             // The check can take up to a minute on a slow server, so it runs in the queue and the page polls for the result.
             ServerConnectionCheckJob::dispatch($this->server);
-            $this->dispatch('hostKeySettingsChanged')->to(Index::class);
+            $this->dispatch('hostKeySettingsChanged')->to(Connection::class);
             $this->dispatch('success', 'The host key settings were saved. Coolify now checks the connection again.');
 
             return true;
@@ -137,7 +141,6 @@ class HostKey extends Component
     public function render(): View
     {
         $settings = $this->server->settings;
-        $this->checkMode = $settings->is_ssh_host_key_check_enforced ? 'enforce' : 'warn';
 
         return view('livewire.server.security.host-key', [
             'mode' => SshMultiplexingHelper::hostKeyCheckingMode($this->server),

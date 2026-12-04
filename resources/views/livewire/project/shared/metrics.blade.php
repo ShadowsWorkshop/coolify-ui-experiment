@@ -1,53 +1,30 @@
-<div class="flex flex-col gap-6"
-    @if (
-        $resource->getMorphClass() !== 'App\Models\Application' ||
-            ($resource->build_pack !== 'dockercompose' &&
-                $resource->destination->server->isMetricsEnabled() &&
-                str($resource->status)->contains('running'))) x-init="$wire.loadData()"
-    @endif>
-    @if ($resource->getMorphClass() === 'App\Models\Application' && $resource->build_pack === 'dockercompose')
-        <x-application.settings-section id="metrics-overview-section" title="Metrics"
-            helper="Inspect CPU and memory usage for this application.">
-            <x-empty size="sm" title="Metrics unavailable"
-                description="Container metrics are not currently available for Docker Compose applications."
-                icon-name="dashboard" />
-        </x-application.settings-section>
-    @elseif (!$resource->destination->server->isMetricsEnabled())
-        <x-application.settings-section id="metrics-overview-section" title="Metrics"
-            helper="Inspect CPU and memory usage for this application.">
-            <x-slot:actions>
-                <a class="button"
-                    href="{{ route('server.metrics', ['server_uuid' => $resource->destination->server->uuid]) }}"
-                    {{ wireNavigate() }}>
-                    Server metrics
-                    <x-external-link />
-                </a>
-            </x-slot:actions>
-            <x-empty size="sm" title="Metrics are not enabled"
-                description="Enable metrics for this server before collecting application usage data."
-                icon-name="dashboard" />
-        </x-application.settings-section>
-    @elseif (!str($resource->status)->contains('running'))
-        <x-application.settings-section id="metrics-overview-section" title="Metrics"
-            helper="Inspect CPU and memory usage for this application.">
-            <x-slot:actions>
-                <x-status-badge status="Not running" type="neutral" />
-            </x-slot:actions>
-            <x-empty size="sm" title="Container is not running"
-                description="Start the application to begin collecting CPU and memory metrics."
-                icon-name="dashboard" />
-        </x-application.settings-section>
-    @else
-        @if ($this->pollSeconds())
-            <div wire:key="metrics-poll-{{ $this->pollSeconds() }}" wire:poll.{{ $this->pollSeconds() }}s="pollData" class="hidden"></div>
-        @endif
-        <x-application.settings-section id="metrics-overview-section" title="Metrics"
-            helper="Inspect recent CPU and memory usage reported by Sentinel.">
-            <x-slot:actions>
-                <x-live-toggle :active="$live" storageKey="resource-metrics-live" />
-            </x-slot:actions>
-            <div class="max-w-xs">
-                <x-forms.listbox id="interval" label="Time range" onChange="setInterval" :options="[
+{{-- CPU and memory of a resource container (Sentinel), in one section with the range and Live in its header, as the
+     server Metrics page. $overview: the "Resource usage" section of the application Overview, with "View all metrics". --}}
+@php
+    $isApplication = $resource->getMorphClass() === 'App\Models\Application';
+    $server = $resource->destination->server;
+    $title = $overview ? 'Resource usage' : 'CPU and memory';
+    $info = 'CPU and memory of this container, reported by Sentinel. As in docker stats: 100% CPU means one core is fully busy, so a container that uses more cores can go above 100%.';
+    $state = match (true) {
+        $isApplication && $resource->build_pack === 'dockercompose' => 'compose',
+        ! $server->isMetricsEnabled() => 'disabled',
+        ! str($resource->status)->contains('running') => 'stopped',
+        default => 'ready',
+    };
+    $metricsUrl = $isApplication ? route('project.application.metrics', [
+        'project_uuid' => $resource->environment->project->uuid,
+        'environment_uuid' => $resource->environment->uuid,
+        'application_uuid' => $resource->uuid,
+    ]) : null;
+@endphp
+<div class="flex flex-col gap-6" @if ($state === 'ready') x-init="$wire.loadData()" @endif>
+    @if ($state === 'ready' && $this->pollSeconds())
+        <div wire:key="metrics-poll-{{ $this->pollSeconds() }}" wire:poll.{{ $this->pollSeconds() }}s="pollData" class="hidden"></div>
+    @endif
+    <x-ui.section :id="$overview ? 'application-usage-section' : 'usage-metrics-section'" :title="$title" :info="$info">
+        <x-slot:actions>
+            @if ($state === 'ready')
+                <x-ui.select id="interval" size="sm" onChange="setInterval" aria-label="Time range" :options="[
                     ['value' => 5, 'label' => 'Last 5 minutes'],
                     ['value' => 10, 'label' => 'Last 10 minutes'],
                     ['value' => 30, 'label' => 'Last 30 minutes'],
@@ -56,326 +33,28 @@
                     ['value' => 10080, 'label' => 'Last week'],
                     ['value' => 43200, 'label' => 'Last 30 days'],
                 ]" />
+                <span class="mx-1 h-5 w-px bg-neutral-200 dark:bg-white/[0.08]" aria-hidden="true"></span>
+                <x-live-toggle :active="$live" storageKey="resource-metrics-live" title="Up to one hour: new values every 5 seconds. Longer ranges: every minute." />
+            @elseif ($state === 'disabled')
+                <x-ui.button size="sm" :href="route('server.metrics', ['server_uuid' => $server->uuid])" navigate>Server metrics <x-reicon name="arrow-right" class="size-3.5" /></x-ui.button>
+            @endif
+            @if ($overview && $metricsUrl && $state === 'ready')
+                <x-ui.button size="sm" :href="$metricsUrl" navigate>View all metrics <x-reicon name="arrow-right" class="size-3.5" /></x-ui.button>
+            @endif
+        </x-slot:actions>
+        @if ($state === 'compose')
+            <x-ui.empty size="sm" icon="dashboard" title="Metrics unavailable" description="Container metrics are not available for Docker Compose applications." />
+        @elseif ($state === 'disabled')
+            <x-ui.empty size="sm" icon="dashboard" title="Metrics are off on this server" description="Turn on metrics for the server to collect the CPU and memory of this container." />
+        @elseif ($state === 'stopped')
+            <x-ui.empty size="sm" icon="dashboard" title="Container is not running" description="Start the application to collect its CPU and memory." />
+        @else
+            <div class="grid min-w-0 gap-4 lg:grid-cols-2">
+                <x-ui.area-chart title="CPU" unit="%" label="CPU of this container over the chosen time range" class="metric-chart" wire:ignore
+                    x-data="metricChart({{ \Illuminate\Support\Js::from(['event' => 'refreshChartData-'.$chartId.'-cpu', 'kind' => 'percent', 'range' => 'interval', 'lines' => [['key' => 'cpu', 'name' => 'CPU', 'field' => 'seriesData']]]) }})" empty-text="No data for this time range." />
+                <x-ui.area-chart title="Memory" label="Memory of this container over the chosen time range" class="metric-chart" wire:ignore
+                    x-data="metricChart({{ \Illuminate\Support\Js::from(['event' => 'refreshChartData-'.$chartId.'-memory', 'kind' => 'bytes', 'range' => 'interval', 'lines' => [['key' => 'memory', 'name' => 'Memory', 'field' => 'seriesData', 'scale' => 1048576]]]) }})" empty-text="No data for this time range." />
             </div>
-            <p class="mt-3 text-xs leading-5 text-neutral-500 dark:text-fg-dim">
-                Ranges up to one hour refresh live every five seconds. Longer ranges load once; turn on live refresh to update them every minute.
-            </p>
-        </x-application.settings-section>
-
-        <x-application.settings-section id="cpu-metrics-section" title="CPU usage"
-            helper="CPU usage of the container, as in docker stats. 100% means one CPU core is fully busy, so a container that uses more than one core can go above 100%. The maximum is the number of cores × 100%.">
-            <x-slot:actions>
-                <div wire:ignore id="{!! $chartId !!}-cpu-legend" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"></div>
-            </x-slot:actions>
-            <div wire:ignore id="{!! $chartId !!}-cpu" class="min-h-[240px] w-full"></div>
-
-            @script
-            <script>
-                (() => {
-                    checkTheme();
-
-                    const cpuChart = new ApexCharts(document.getElementById('{!! $chartId !!}-cpu'), {
-                        chart: {
-                            height: 240,
-                            type: 'area',
-                            toolbar: {
-                                show: false
-                            },
-                            zoom: {
-                                enabled: false
-                            },
-                            animations: {
-                                enabled: true
-                            },
-                            background: 'transparent',
-                        },
-                        series: [{
-                            name: 'CPU',
-                            data: [],
-                        }],
-                        colors: [cpuColor],
-                        stroke: {
-                            curve: 'smooth',
-                            width: 2,
-                        },
-                        fill: {
-                            type: 'gradient',
-                            gradient: {
-                                opacityFrom: 0.28,
-                                opacityTo: 0.02,
-                                stops: [0, 90, 100],
-                            },
-                        },
-                        dataLabels: {
-                            enabled: false,
-                        },
-                        grid: {
-                            borderColor: 'rgba(128, 128, 128, 0.14)',
-                            strokeDashArray: 4,
-                        },
-                        legend: {
-                            show: false,
-                        },
-                        xaxis: {
-                            type: 'datetime',
-                            labels: {
-                                datetimeUTC: true,
-                                style: {
-                                    colors: textColor,
-                                },
-                            },
-                        },
-                        yaxis: {
-                            min: 0,
-                            max: max => max > 0 ? max * 1.2 : 1,
-                            forceNiceScale: true,
-                            labels: {
-                                style: {
-                                    colors: textColor,
-                                },
-                                formatter: value => {
-                                    const precision = Math.abs(value) < 1 ? 2 : 1;
-
-                                    return `${Number(value.toFixed(precision))}%`;
-                                },
-                            },
-                        },
-                        noData: {
-                            text: 'Loading CPU metrics…',
-                            style: {
-                                color: textColor,
-                            },
-                        },
-                        tooltip: {
-                            shared: false,
-                            intersect: false,
-                            followCursor: false,
-                            fixed: {
-                                enabled: false,
-                            },
-                            marker: {
-                                show: false,
-                            },
-                            custom: ({ series, seriesIndex, dataPointIndex, w }) => {
-                                const value = series[seriesIndex][dataPointIndex];
-                                const timestamp = w.globals.seriesX[seriesIndex][dataPointIndex];
-                                const date = new Date(timestamp);
-
-                                return `<div class="apexcharts-tooltip-custom">
-                                    <div class="apexcharts-tooltip-custom-value">CPU: <span class="apexcharts-tooltip-value-bold">${value}%</span></div>
-                                    <div class="apexcharts-tooltip-custom-title">${date.toLocaleString(undefined, { timeZone: 'UTC', hour12: false })} UTC</div>
-                                </div>`;
-                            },
-                        },
-                    });
-
-                    cpuChart.render();
-                    window.syncChartTooltips('{!! $chartId !!}', [cpuChart]);
-
-                    Livewire.on('refreshChartData-{!! $chartId !!}-cpu', chartData => {
-                        checkTheme();
-                        cpuChart.updateOptions({
-                            colors: [cpuColor],
-                            series: [{
-                                name: 'CPU',
-                                data: chartData[0].seriesData,
-                            }],
-                            xaxis: {
-                                type: 'datetime',
-                                labels: {
-                                    datetimeUTC: true,
-                                    style: {
-                                        colors: textColor,
-                                    },
-                                },
-                            },
-                            yaxis: {
-                                min: 0,
-                                max: max => max > 0 ? max * 1.2 : 1,
-                                forceNiceScale: true,
-                                labels: {
-                                    style: {
-                                        colors: textColor,
-                                    },
-                                    formatter: value => {
-                                        const precision = Math.abs(value) < 1 ? 2 : 1;
-
-                                        return `${Number(value.toFixed(precision))}%`;
-                                    },
-                                },
-                            },
-                            noData: {
-                                text: 'No CPU metrics available',
-                                style: {
-                                    color: textColor,
-                                },
-                            },
-                        });
-                        renderChartLegend(document.getElementById('{!! $chartId !!}-cpu-legend'), [{
-                            name: 'CPU',
-                            color: cpuColor,
-                            data: chartData[0].seriesData,
-                            formatter: value => `${Number(value.toFixed(Math.abs(value) < 1 ? 2 : 1))}%`,
-                        }]);
-                    });
-                })();
-            </script>
-            @endscript
-        </x-application.settings-section>
-
-        <x-application.settings-section id="memory-metrics-section" title="Memory usage"
-            helper="Memory consumed by the application container, measured in megabytes.">
-            <x-slot:actions>
-                <div wire:ignore id="{!! $chartId !!}-memory-legend" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"></div>
-            </x-slot:actions>
-            <div wire:ignore id="{!! $chartId !!}-memory" class="min-h-[240px] w-full"></div>
-
-            @script
-            <script>
-                (() => {
-                    checkTheme();
-
-                    const formatMemory = value => value >= 1024 ? `${Number((value / 1024).toFixed(1))} GB` : `${Math.round(value)} MB`;
-
-                    const memoryChart = new ApexCharts(document.getElementById('{!! $chartId !!}-memory'), {
-                        chart: {
-                            height: 240,
-                            type: 'area',
-                            toolbar: {
-                                show: false
-                            },
-                            zoom: {
-                                enabled: false
-                            },
-                            animations: {
-                                enabled: true
-                            },
-                            background: 'transparent',
-                        },
-                        series: [{
-                            name: 'Memory',
-                            data: [],
-                        }],
-                        colors: [ramColor],
-                        stroke: {
-                            curve: 'smooth',
-                            width: 2,
-                        },
-                        fill: {
-                            type: 'gradient',
-                            gradient: {
-                                opacityFrom: 0.28,
-                                opacityTo: 0.02,
-                                stops: [0, 90, 100],
-                            },
-                        },
-                        dataLabels: {
-                            enabled: false,
-                        },
-                        grid: {
-                            borderColor: 'rgba(128, 128, 128, 0.14)',
-                            strokeDashArray: 4,
-                        },
-                        legend: {
-                            show: false,
-                        },
-                        xaxis: {
-                            type: 'datetime',
-                            labels: {
-                                datetimeUTC: true,
-                                style: {
-                                    colors: textColor,
-                                },
-                            },
-                        },
-                        yaxis: {
-                            min: 0,
-                            max: max => max > 0 ? max * 1.2 : 1,
-                            forceNiceScale: true,
-                            labels: {
-                                style: {
-                                    colors: textColor,
-                                },
-                                formatter: formatMemory,
-                            },
-                        },
-                        noData: {
-                            text: 'Loading memory metrics…',
-                            style: {
-                                color: textColor,
-                            },
-                        },
-                        tooltip: {
-                            shared: false,
-                            intersect: false,
-                            followCursor: false,
-                            fixed: {
-                                enabled: false,
-                            },
-                            marker: {
-                                show: false,
-                            },
-                            custom: ({ series, seriesIndex, dataPointIndex, w }) => {
-                                const value = series[seriesIndex][dataPointIndex];
-                                const timestamp = w.globals.seriesX[seriesIndex][dataPointIndex];
-                                const date = new Date(timestamp);
-
-                                return `<div class="apexcharts-tooltip-custom">
-                                    <div class="apexcharts-tooltip-custom-value">Memory: <span class="apexcharts-tooltip-value-bold">${value} MB</span></div>
-                                    <div class="apexcharts-tooltip-custom-title">${date.toLocaleString(undefined, { timeZone: 'UTC', hour12: false })} UTC</div>
-                                </div>`;
-                            },
-                        },
-                    });
-
-                    memoryChart.render();
-                    window.syncChartTooltips('{!! $chartId !!}', [memoryChart]);
-
-                    Livewire.on('refreshChartData-{!! $chartId !!}-memory', chartData => {
-                        checkTheme();
-                        memoryChart.updateOptions({
-                            colors: [ramColor],
-                            series: [{
-                                name: 'Memory',
-                                data: chartData[0].seriesData,
-                            }],
-                            xaxis: {
-                                type: 'datetime',
-                                labels: {
-                                    datetimeUTC: true,
-                                    style: {
-                                        colors: textColor,
-                                    },
-                                },
-                            },
-                            yaxis: {
-                                min: 0,
-                                max: max => max > 0 ? max * 1.2 : 1,
-                                forceNiceScale: true,
-                                labels: {
-                                    style: {
-                                        colors: textColor,
-                                    },
-                                    formatter: formatMemory,
-                                },
-                            },
-                            noData: {
-                                text: 'No memory metrics available',
-                                style: {
-                                    color: textColor,
-                                },
-                            },
-                        });
-                        renderChartLegend(document.getElementById('{!! $chartId !!}-memory-legend'), [{
-                            name: 'Memory',
-                            color: ramColor,
-                            data: chartData[0].seriesData,
-                            formatter: formatMemory,
-                        }]);
-                    });
-                })();
-            </script>
-            @endscript
-        </x-application.settings-section>
-    @endif
+        @endif
+    </x-ui.section>
 </div>

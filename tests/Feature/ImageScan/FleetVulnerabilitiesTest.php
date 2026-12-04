@@ -216,7 +216,7 @@ describe('page', function () {
             ->assertSeeHtml('href="'.TeamVulnerabilities::vulnerabilitiesUrl($now).'#security-section"');
 
         // The rows have no buttons; the page-level Export menu is not a row action.
-        expect(str($page->html())->after('class="data-table"')->toString())->not->toContain('<button type="button" class="button')
+        expect(str($page->html())->after('role="table"')->toString())->not->toContain('<button type="button" class="button')
             ->and(substr_count($page->html(), '#security-section'))->toBe(1);
     });
 

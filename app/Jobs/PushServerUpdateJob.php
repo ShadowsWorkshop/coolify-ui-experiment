@@ -34,6 +34,7 @@ use App\Notifications\Container\ContainerRestarted;
 use App\Notifications\Server\HighDiskUsage;
 use App\Services\ContainerStatusAggregator;
 use App\Services\RestartCountTracker;
+use App\Services\ServerCanvas;
 use App\Traits\CalculatesExcludedStatus;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -194,6 +195,9 @@ class PushServerUpdateJob implements ShouldBeEncrypted, ShouldQueue, Silenced
 
         // Heartbeat is updated by SentinelController on every push, before dispatch.
         $this->containers = collect(data_get($data, 'containers'));
+        if ($this->isCompleteSnapshot()) {
+            ServerCanvas::rememberContainerCounts($this->server, $this->containers);
+        }
         $filesystemUsageRoot = data_get($data, 'filesystem_usage_root.used_percentage');
 
         // Only dispatch the storage check when disk usage is at/above the notification

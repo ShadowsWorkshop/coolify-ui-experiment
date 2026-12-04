@@ -25,7 +25,7 @@
 <x-modal-input title="Link to {{ $providerLabel }}" :wireIgnore="false">
     <x-slot:content>
         <button type="button"
-            class="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg">
+            class="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-dim dark:hover:bg-white/[0.03] dark:hover:text-fg">
             <x-reicon name="plus" class="size-3.5" />
             {{ $providerLabel }}
         </button>
@@ -42,11 +42,11 @@
         <div class="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
             <x-forms.input :id="$manualModel" :label="$manualLabel"
                 :placeholder="$manualPlaceholder" />
-            <button type="button" class="button" wire:click="{{ $searchByIdMethod }}"
+            <x-ui.button wire:click="{{ $searchByIdMethod }}"
                 wire:loading.attr="disabled" wire:target="{{ $searchByIdMethod }}">
                 <span wire:loading.remove wire:target="{{ $searchByIdMethod }}">Search ID</span>
                 <span wire:loading wire:target="{{ $searchByIdMethod }}">Searching…</span>
-            </button>
+            </x-ui.button>
         </div>
 
         <div class="flex items-center gap-3 text-[10px] uppercase tracking-wide text-neutral-400 dark:text-fg-faint">
@@ -55,18 +55,18 @@
             <span class="h-px flex-1 bg-neutral-200 dark:bg-white/[0.08]"></span>
         </div>
 
-        <button type="button" class="button justify-center" wire:click="{{ $searchByIpMethod }}"
+        <x-ui.button class="justify-center" wire:click="{{ $searchByIpMethod }}"
             wire:loading.attr="disabled" wire:target="{{ $searchByIpMethod }}">
             <span wire:loading.remove wire:target="{{ $searchByIpMethod }}">Search by server IP</span>
             <span wire:loading wire:target="{{ $searchByIpMethod }}">Searching…</span>
-        </button>
+        </x-ui.button>
 
         @if ($searchError)
-            <x-callout type="error" title="Provider search failed">{{ $searchError }}</x-callout>
+            <x-ui.notice tone="error" title="Provider search failed">{{ $searchError }}</x-ui.notice>
         @elseif ($noMatch)
-            <x-callout type="warning" title="No matching resource">
+            <x-ui.notice tone="warning" title="No matching resource">
                 Try another token, confirm the resource ID, or verify the server IP.
-            </x-callout>
+            </x-ui.notice>
         @elseif ($matched)
             <div
                 class="rounded-lg border border-success/25 bg-success/5 p-3 dark:border-success/20 dark:bg-success/5">
@@ -85,11 +85,9 @@
                     </div>
                     <x-status-badge label="Match found" type="success" />
                 </div>
-                <button type="button"
-                    class="button mt-3 button-highlighted"
-                    wire:click="{{ $linkMethod }}">
+                <x-ui.button variant="primary" class="mt-3" wire:click="{{ $linkMethod }}">
                     Link resource
-                </button>
+                </x-ui.button>
             </div>
         @endif
     </div>

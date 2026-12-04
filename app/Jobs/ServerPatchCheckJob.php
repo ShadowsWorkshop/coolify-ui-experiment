@@ -84,6 +84,11 @@ class ServerPatchCheckJob implements ShouldBeEncrypted, ShouldQueue
 
             if (! $this->manual && ($patchData['total_updates'] ?? 0) > 0) {
                 $team->notify(new ServerPatchCheck($this->server, $patchData));
+                // System updates "right after the check" (Security › Automation).
+                $settings = $this->server->settings;
+                if ($settings->is_auto_system_updates_enabled && $settings->auto_system_updates_schedule === 'after-check') {
+                    ServerSystemUpdateJob::dispatch($this->server);
+                }
             }
         } catch (\Throwable $e) {
             Log::error('ServerPatchCheckJob failed: '.$e->getMessage(), [

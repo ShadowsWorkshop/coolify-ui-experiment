@@ -333,6 +333,8 @@ function decode_remote_command_output(?ApplicationDeploymentQueue $application_d
         ->sortBy(fn ($i) => data_get($i, 'order'))
         ->map(function ($i) use ($serverTimezone) {
             $timestamp = Carbon::parse(data_get($i, 'timestamp'));
+            // The exact time (ms since the epoch): the deployment page measures its steps with it.
+            data_set($i, 'at', (int) $timestamp->getTimestampMs());
             try {
                 $timestamp->setTimezone($serverTimezone);
             } catch (Exception) {
@@ -353,6 +355,7 @@ function decode_remote_command_output(?ApplicationDeploymentQueue $application_d
                 $deploymentLogLines->push([
                     'line' => $command,
                     'timestamp' => data_get($logItem, 'timestamp'),
+                    'at' => data_get($logItem, 'at'),
                     'stderr' => $isStderr,
                     'hidden' => data_get($logItem, 'hidden'),
                     'command' => true,
@@ -370,6 +373,7 @@ function decode_remote_command_output(?ApplicationDeploymentQueue $application_d
                 $deploymentLogLines->push([
                     'line' => $line,
                     'timestamp' => data_get($logItem, 'timestamp'),
+                    'at' => data_get($logItem, 'at'),
                     'stderr' => $isStderr,
                     'hidden' => data_get($logItem, 'hidden'),
                 ]);

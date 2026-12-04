@@ -128,6 +128,7 @@ class ServerSetting extends Model
 
     protected $fillable = [
         'server_id',
+        'ignored_attention',
         'is_image_scan_enabled',
         'image_scan_memory_mb',
         'image_candidate_scans_today',
@@ -135,6 +136,7 @@ class ServerSetting extends Model
         'image_scan_syft_timeout',
         'image_scan_grype_timeout',
         'image_scan_cpus',
+        'image_scan_time',
         'is_swarm_manager',
         'is_jump_server',
         'is_build_server',
@@ -205,8 +207,18 @@ class ServerSetting extends Model
         'patch_check_result',
         'patch_check_error',
         'patch_checked_at',
+        'exposure_check_result',
+        'exposure_check_error',
+        'exposure_checked_at',
+        'login_guard',
+        'login_guard_settings',
         'is_auto_security_updates_enabled',
         'auto_security_updates_time',
+        'is_auto_reboot_enabled',
+        'is_auto_docker_updates_enabled',
+        'is_auto_system_updates_enabled',
+        'auto_system_updates_schedule',
+        'patch_check_time',
     ];
 
     /**
@@ -227,6 +239,7 @@ class ServerSetting extends Model
 
     protected $casts = [
         'force_disabled' => 'boolean',
+        'ignored_attention' => 'array',
         'image_scan_syft_timeout' => 'integer',
         'image_scan_grype_timeout' => 'integer',
         'image_scan_cpus' => 'float',
@@ -256,7 +269,13 @@ class ServerSetting extends Model
         'server_disk_usage_notification_interval_hours' => 'integer',
         'patch_check_result' => 'array',
         'patch_checked_at' => 'datetime',
+        'exposure_check_result' => 'array',
+        'exposure_checked_at' => 'datetime',
+        'login_guard_settings' => 'array',
         'is_auto_security_updates_enabled' => 'boolean',
+        'is_auto_reboot_enabled' => 'boolean',
+        'is_auto_docker_updates_enabled' => 'boolean',
+        'is_auto_system_updates_enabled' => 'boolean',
         'is_logdrain_cloudwatch_enabled' => 'boolean',
         'is_image_scan_enabled' => 'boolean',
         'image_scan_memory_mb' => 'integer',
@@ -528,12 +547,13 @@ class ServerSetting extends Model
     }
 
     /**
-     * Selects every column except patch_check_result, which holds the full update list of the last patch
-     * check (often tens of kilobytes). Use it for instance-wide server loops that do not read the result.
+     * Selects every column except patch_check_result and exposure_check_result, which hold the full update list of
+     * the last patch check and the ports and sessions of the last exposure check (often tens of kilobytes). Use it for
+     * instance-wide server loops that do not read these results.
      */
     public function scopeWithoutPatchCheckResult(Builder $query): Builder
     {
-        self::$columnsWithoutPatchCheckResult ??= array_values(array_diff(Schema::getColumnListing($this->getTable()), ['patch_check_result']));
+        self::$columnsWithoutPatchCheckResult ??= array_values(array_diff(Schema::getColumnListing($this->getTable()), ['patch_check_result', 'exposure_check_result']));
 
         return $query->select(self::$columnsWithoutPatchCheckResult);
     }

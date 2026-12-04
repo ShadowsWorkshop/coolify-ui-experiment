@@ -1,10 +1,6 @@
-{{-- One item of <x-table.row-actions>. Renders a link (with wire:navigate when enabled) when href is set. --}}
+{{-- One item of <x-table.row-actions>. Renders a link (with wire:navigate when enabled) when href is set. Renders <x-ui.menu.item>. --}}
 @props([
     'href' => null,
 ])
 
-@if ($href)
-    <a href="{{ $href }}" {{ wireNavigate() }} role="menuitem" {{ $attributes->class('listbox-option justify-start!') }}>{{ $slot }}</a>
-@else
-    <button type="button" role="menuitem" {{ $attributes->class('listbox-option justify-start!') }}>{{ $slot }}</button>
-@endif
+<x-ui.menu.item :href="$href" :attributes="$attributes">{{ $slot }}</x-ui.menu.item>

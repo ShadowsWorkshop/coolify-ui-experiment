@@ -6,7 +6,7 @@
 </script>
 
 <a
-  class="group absolute flex w-[260px] items-center gap-2.5 rounded-xl border border-dashed border-neutral-300 bg-white/60 p-3 hover:border-neutral-400 dark:border-white/[0.12] dark:bg-white/[0.02] dark:hover:border-white/[0.24]"
+  class="group absolute flex w-[260px] items-center gap-2.5 rounded-xl border border-dashed border-neutral-300 bg-white/60 p-3 hover:border-neutral-400 dark:border-white/[0.12] dark:bg-white/[0.01] dark:hover:border-white/[0.24]"
   style:left={position ? `${position.x}px` : null}
   style:top={position ? `${position.y}px` : null}
   href={node.link}

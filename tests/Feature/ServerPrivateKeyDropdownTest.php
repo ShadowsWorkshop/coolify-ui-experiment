@@ -1,6 +1,7 @@
 <?php
 
-use App\Livewire\Server\PrivateKey\Show;
+// The SSH key field of the Connection page (changePrivateKey); the keys themselves are managed in Keys & Tokens.
+use App\Livewire\Server\Connection as Show;
 use App\Models\InstanceSettings;
 use App\Models\PrivateKey;
 use App\Models\Server;
@@ -10,7 +11,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Js;
 use Illuminate\Support\Once;
 use Livewire\Livewire;
 
@@ -45,38 +45,10 @@ beforeEach(function () {
     ]);
 });
 
-test('generating a server private key stores it and refreshes the current view', function () {
-    $component = Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
-        ->call('generatePrivateKey', 'ed25519')
-        ->assertNoRedirect()
-        ->assertDispatched('success');
-
-    $privateKey = PrivateKey::query()
-        ->where('id', '!=', $this->currentPrivateKey->id)
-        ->firstOrFail();
-
-    expect($privateKey->team_id)->toBe($this->team->id)
-        ->and($privateKey->public_key)->toStartWith('ssh-ed25519');
-
-    $component
-        ->assertDispatched('copyPublicKeyToClipboard', publicKey: $privateKey->public_key)
-        ->assertSee($privateKey->name);
-});
-
-test('server private key cards include a copy public key button', function () {
-    $keyData = PrivateKey::generateNewKeyPair('rsa');
-
-    $alternativeKey = PrivateKey::createAndStore([
-        'team_id' => $this->team->id,
-        'name' => 'Alternative SSH Key',
-        'description' => 'Created by test',
-        'private_key' => $keyData['private_key'],
-    ]);
-
+test('the Connection page has no SSH keys list', function () {
+    // "Copy public key" is temporarily hidden on the preview page; assert it again when it returns.
     Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
-        ->assertSee('Copy public key')
-        ->assertSee('Alternative SSH Key')
-        ->assertSeeHtml('copyPublicKeyToClipboard('.Js::from($alternativeKey->public_key)->toHtml().')');
+        ->assertDontSee('id="server-ssh-keys-section"', false);
 });
 
 describe('after the user switches the session team', function () {
@@ -100,40 +72,18 @@ describe('after the user switches the session team', function () {
         Once::flush();
     });
 
-    test('lists only keys of the server team', function () {
-        $keyIds = $this->component->call('generatePrivateKey', 'ed25519')->get('privateKeys')->pluck('id');
-
-        expect($keyIds)->toContain($this->sameTeamKey->id)
-            ->not->toContain($this->otherTeamKey->id);
-    });
-
-    test('generates the key in the server team', function () {
-        $this->component->call('generatePrivateKey', 'ed25519');
-
-        expect(PrivateKey::query()->latest('id')->firstOrFail()->team_id)->toBe($this->team->id);
-    });
-
     test('rejects a key of the session team', function () {
-        $this->component->call('setPrivateKey', $this->otherTeamKey->id)
+        $this->component->set('privateKeyId', $this->otherTeamKey->id)->call('changePrivateKey')
             ->assertDispatched('error', 'You are not allowed to use this private key.');
 
         expect($this->server->fresh()->private_key_id)->toBe($this->currentPrivateKey->id);
     });
 
     test('accepts a key of the server team', function () {
-        $this->component->call('setPrivateKey', $this->sameTeamKey->id)
+        $this->component->set('privateKeyId', $this->sameTeamKey->id)->call('changePrivateKey')
             ->assertDispatched('success');
 
         expect($this->server->fresh()->private_key_id)->toBe($this->sameTeamKey->id);
-    });
-
-    test('lists the active key first', function () {
-        expect($this->component->get('privateKeys')->first()->id)->toBe($this->currentPrivateKey->id);
-
-        $keys = $this->component->call('setPrivateKey', $this->sameTeamKey->id)->get('privateKeys');
-
-        expect($keys->first()->id)->toBe($this->sameTeamKey->id)
-            ->and($keys->pluck('id'))->toContain($this->currentPrivateKey->id);
     });
 });
 
@@ -146,7 +96,8 @@ test('shows the SSH error when the new key cannot connect and keeps the old key'
     ]);
 
     Livewire::test(Show::class, ['server_uuid' => $this->server->uuid])
-        ->call('setPrivateKey', $newKey->id)
+        ->set('privateKeyId', $newKey->id)
+        ->call('changePrivateKey')
         ->assertDispatched('error', fn (string $event, array $params): bool => str_contains($params[0], 'Permission denied (publickey,password).')
             && str_contains($params[0], 'https://coolify.io/docs/knowledge-base/server/openssh'));
 

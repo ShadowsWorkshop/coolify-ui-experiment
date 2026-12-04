@@ -86,50 +86,43 @@
                 </x-danger-zone>
 
                 @if (session('currentTeam.id') !== 0 && !currentTeam()->subscription && (currentTeam()->projects->isNotEmpty() || currentTeam()->servers->isNotEmpty()))
-                    <div class="mt-4 overflow-hidden rounded-lg border border-neutral-200 dark:border-white/[0.08]">
-                        <div class="flex items-center justify-between gap-3 border-b border-neutral-200 px-3 py-2 dark:border-white/[0.08]">
+                    <div class="mt-4 flex flex-col gap-2">
+                        <div class="flex items-center justify-between gap-3">
                             <h5 class="text-sm font-medium text-black dark:text-fg">Resources</h5>
-                            <x-forms.button type="button" wire:click="refreshResources">
-                                <x-reicon name="refresh" class="size-3.5" />
-                                Refresh
-                            </x-forms.button>
+                            <x-ui.button size="sm" square label="Refresh resources" wire:click="refreshResources" wire:loading.attr="disabled" wire:target="refreshResources"><x-reicon name="refresh" variant="duotone" class="size-4" wire:loading.class="animate-spin" wire:target="refreshResources" /></x-ui.button>
                         </div>
-                        <table class="w-full text-left text-sm">
-                            <thead class="bg-neutral-50 text-[11px] uppercase tracking-wide text-neutral-500 dark:bg-coolgray-100 dark:text-fg-dim">
-                                <tr>
-                                    <th class="px-3 py-2 font-medium">Resource</th>
-                                    <th class="px-3 py-2 font-medium">Name</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-neutral-200 dark:divide-white/[0.08]">
-                                @foreach (currentTeam()->projects as $project)
-                                    <tr class="text-[13px] text-neutral-600 hover:bg-neutral-50 dark:text-fg-dim dark:hover:bg-white/[0.03]">
-                                        <td>
-                                            <a class="block px-3 py-2.5" href="{{ route('project.show', ['project_uuid' => $project->uuid]) }}"
-                                                target="_blank" rel="noopener noreferrer">Project</a>
-                                        </td>
-                                        <td>
-                                            <a class="block px-3 py-2.5 font-medium text-black dark:text-fg"
-                                                href="{{ route('project.show', ['project_uuid' => $project->uuid]) }}"
-                                                target="_blank" rel="noopener noreferrer">{{ $project->name }}</a>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                @foreach (currentTeam()->servers as $server)
-                                    <tr class="text-[13px] text-neutral-600 hover:bg-neutral-50 dark:text-fg-dim dark:hover:bg-white/[0.03]">
-                                        <td>
-                                            <a class="block px-3 py-2.5" href="{{ route('server.show', ['server_uuid' => $server->uuid]) }}"
-                                                target="_blank" rel="noopener noreferrer">Server</a>
-                                        </td>
-                                        <td>
-                                            <a class="block px-3 py-2.5 font-medium text-black dark:text-fg"
-                                                href="{{ route('server.show', ['server_uuid' => $server->uuid]) }}"
-                                                target="_blank" rel="noopener noreferrer">{{ $server->name }}</a>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                        <x-ui.table as="table" label="Resources">
+                            <x-slot:head>
+                                <x-ui.table.th>Resource</x-ui.table.th>
+                                <x-ui.table.th>Name</x-ui.table.th>
+                            </x-slot:head>
+                            @foreach (currentTeam()->projects as $project)
+                                <x-ui.table.row class="text-[13px] text-neutral-600 dark:text-fg-dim">
+                                    <x-ui.table.cell label="Resource">
+                                        <a href="{{ route('project.show', ['project_uuid' => $project->uuid]) }}"
+                                            target="_blank" rel="noopener noreferrer">Project</a>
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell label="Name">
+                                        <a class="font-medium text-black dark:text-fg"
+                                            href="{{ route('project.show', ['project_uuid' => $project->uuid]) }}"
+                                            target="_blank" rel="noopener noreferrer">{{ $project->name }}</a>
+                                    </x-ui.table.cell>
+                                </x-ui.table.row>
+                            @endforeach
+                            @foreach (currentTeam()->servers as $server)
+                                <x-ui.table.row class="text-[13px] text-neutral-600 dark:text-fg-dim">
+                                    <x-ui.table.cell label="Resource">
+                                        <a href="{{ route('server.show', ['server_uuid' => $server->uuid]) }}"
+                                            target="_blank" rel="noopener noreferrer">Server</a>
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell label="Name">
+                                        <a class="font-medium text-black dark:text-fg"
+                                            href="{{ route('server.show', ['server_uuid' => $server->uuid]) }}"
+                                            target="_blank" rel="noopener noreferrer">{{ $server->name }}</a>
+                                    </x-ui.table.cell>
+                                </x-ui.table.row>
+                            @endforeach
+                        </x-ui.table>
                     </div>
                 @endif
             </x-application.settings-section>

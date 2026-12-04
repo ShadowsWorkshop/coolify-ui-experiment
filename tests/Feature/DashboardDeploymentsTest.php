@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\ApplicationDeploymentStatus;
+use App\Livewire\Dashboard;
 use App\Livewire\Dashboard\ActiveDeployments;
 use App\Models\Application;
 use App\Models\ApplicationDeploymentQueue;
+use App\Models\AuditEvent;
 use App\Models\Environment;
 use App\Models\InstanceSettings;
 use App\Models\Project;
@@ -54,42 +56,84 @@ function createDashboardDeployment(array $overrides = []): ApplicationDeployment
     ], $overrides));
 }
 
-it('hides the deployments section when there is nothing to show', function () {
+it('hides recent activity when there is nothing to show', function () {
+    // The setup records audit events (server, project, application created).
+    AuditEvent::query()->delete();
+
     Livewire::test(ActiveDeployments::class)
-        ->assertDontSee('Running or queued right now')
-        ->assertDontSee('Recent deployments')
-        ->assertDontSee('No active deployments')
-        ->assertDontSee('No recent deployments');
+        ->assertDontSee('Recent activity');
 });
 
-it('shows only the active section when there are active deployments', function () {
+it('shows an active deployment as a row of recent activity', function () {
     createDashboardDeployment([
         'application_name' => 'Running Now',
         'status' => ApplicationDeploymentStatus::IN_PROGRESS->value,
     ]);
 
     Livewire::test(ActiveDeployments::class)
-        ->assertSee('Deployments')
-        ->assertSee('Running or queued right now')
-        ->assertSee('Running Now')
-        ->assertDontSee('Recent deployments')
-        ->assertDontSee('No active deployments')
-        ->assertDontSee('No recent deployments');
+        ->assertSee('Recent activity')
+        ->assertSeeInOrder(['Running Now', 'is deploying']);
 });
 
-it('shows only the recent section when there are recent deployments', function () {
+it('shows a finished deployment as a row of recent activity', function () {
     createDashboardDeployment([
         'application_name' => 'Finished Earlier',
         'status' => ApplicationDeploymentStatus::FINISHED->value,
     ]);
 
     Livewire::test(ActiveDeployments::class)
-        ->assertSee('Deployments')
-        ->assertSee('Recent deployments')
-        ->assertSee('Finished Earlier')
-        ->assertDontSee('Running or queued right now')
-        ->assertDontSee('No active deployments')
-        ->assertDontSee('No recent deployments');
+        ->assertSee('Recent activity')
+        ->assertSeeInOrder(['Finished Earlier', 'deployed'])
+        ->assertDontSee('is deploying');
+});
+
+it('adds the audit log to recent activity for team admins, newest first', function () {
+    AuditEvent::query()->delete();
+    createDashboardDeployment([
+        'application_name' => 'Finished Earlier',
+        'status' => ApplicationDeploymentStatus::FINISHED->value,
+        'created_at' => now()->subHour(),
+        'finished_at' => now()->subHour(),
+    ]);
+    AuditEvent::query()->create([
+        'team_id' => test()->team->id,
+        'event' => 'ui.application.updated',
+        'source' => 'ui',
+        'action' => 'updated',
+        'level' => 'info',
+        'actor_type' => 'user',
+        'actor_name' => 'Audit Person',
+        'resource_name' => 'Vue App',
+        'description' => 'Vue App Updated',
+        'created_at' => now(),
+    ]);
+
+    Livewire::test(ActiveDeployments::class)
+        ->assertSee('Latest deployments and changes.')
+        ->assertSeeInOrder(['Audit Person', 'updated Vue App', 'Finished Earlier', 'deployed'])
+        ->assertSee(route('team.audit-log'), false);
+});
+
+it('does not show the audit log in recent activity to members', function () {
+    createDashboardDeployment(['status' => ApplicationDeploymentStatus::FINISHED->value]);
+    AuditEvent::query()->create([
+        'team_id' => test()->team->id,
+        'event' => 'ui.application.updated',
+        'source' => 'ui',
+        'action' => 'updated',
+        'level' => 'info',
+        'actor_type' => 'user',
+        'actor_name' => 'Audit Person',
+        'description' => 'Vue App Updated',
+        'created_at' => now(),
+    ]);
+    $member = User::factory()->create();
+    $member->teams()->attach(test()->team, ['role' => 'member']);
+    test()->actingAs($member);
+
+    Livewire::test(ActiveDeployments::class)
+        ->assertSee('Latest deployments.')
+        ->assertDontSee('Audit Person');
 });
 
 it('shows up to five active deployments above recent ones', function () {
@@ -114,12 +158,13 @@ it('shows up to five active deployments above recent ones', function () {
     expect($component->get('activeDeployments'))->toHaveCount(5)
         ->and($component->get('recentDeployments'))->toHaveCount(5);
 
+    // Recent activity shows the eight newest entries of both lists.
+    expect($component->get('activity'))->toHaveCount(8);
+
     $component
         ->assertSee('Active App')
-        ->assertSee('Recent App')
-        ->assertSee('Success')
-        ->assertSee('In progress')
-        ->assertSee('Queued')
+        ->assertSee('is deploying')
+        ->assertSee('is queued to deploy')
         ->assertDontSee('Active App 6');
 });
 
@@ -201,8 +246,8 @@ it('does not load deployment payload columns when the dashboard list polls', fun
         ->call('refreshDeployments')
         ->assertSee('Dashboard App')
         ->call('$refresh')
-        ->assertSee('Running or queued right now')
-        ->assertSee('Recent deployments');
+        ->assertSee('Recent activity')
+        ->assertSee('is deploying');
 
     expect($deploymentQueries)->not->toBeEmpty();
     foreach ($deploymentQueries as $sql) {
@@ -295,7 +340,7 @@ it('moves a deployment from the active to the recent list when its status change
 
     expect($component->get('activeDeployments'))->toBeEmpty()
         ->and($component->get('recentDeployments')->pluck('id')->all())->toBe([$deployment->id]);
-    $component->assertDontSee('Running or queued right now')->assertSee('Recent deployments');
+    $component->assertDontSee('is deploying')->assertSee('deployed');
 });
 
 it('looks up the team applications once per request without loading full applications', function () {
@@ -318,4 +363,20 @@ it('looks up the team applications once per request without loading full applica
             ->not->toContain('additional_servers_count')
             ->not->toContain('additional_networks_count');
     }
+});
+
+it('keeps the resource count of a favorite project after a request', function () {
+    test()->user->stars()->create(['starrable_type' => Project::class, 'starrable_id' => test()->project->id, 'position' => 0]);
+
+    // Livewire loads $projects again without the withCount() values after a request.
+    Livewire::test(Dashboard::class)
+        ->assertSet('projectResourceCounts', [test()->project->id => 1])
+        ->call('$refresh')
+        ->assertSeeHtml('<b>1</b>');
+});
+
+it('does not render the dashboard again for the usage of a server card', function () {
+    $component = Livewire::test(Dashboard::class)->call('serverUsage', test()->server->uuid);
+
+    expect($component->effects['html'] ?? null)->toBeNull();
 });

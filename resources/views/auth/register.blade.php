@@ -61,10 +61,9 @@ $email = getOldOrLocal('email', 'test3@example.com');
                 <x-forms.input id="password_confirmation" required type="password" :copyable="false" name="password_confirmation"
                     autocomplete="new-password" label="{{ __('input.password.again') }}" />
 
-                <div class="auth-guidance">
-                    <x-reicon name="info-circle" class="mt-0.5 size-4 shrink-0" />
-                    <p>Use at least 8 characters with uppercase, lowercase, number, and symbol.</p>
-                </div>
+                <x-ui.notice tone="info">
+                    Use at least 8 characters with uppercase, lowercase, number, and symbol.
+                </x-ui.notice>
 
                 <x-forms.button class="w-full justify-center" type="submit" isHighlighted>
                     Create account

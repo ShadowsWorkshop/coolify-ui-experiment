@@ -1,7 +1,5 @@
-<div class="env-table-item"
-    x-show="typeof envFilter === 'undefined' || envFilter === 'all' || envFilter === '{{ $isPreview ? 'preview' : 'production' }}'">
-    <div class="data-table-row env-table-grid {{ $showEnvironmentType ? '' : 'env-table-grid-no-type' }}">
-        <div class="flex min-w-0 items-center gap-2">
+<x-ui.table.row x-show="typeof envFilter === 'undefined' || envFilter === 'all' || envFilter === '{{ $isPreview ? 'preview' : 'production' }}'">
+        <x-ui.table.cell label="Name"  class="flex min-w-0 items-center gap-2">
             <button type="button" data-env-name-trigger
                 class="env-key-label min-w-0 truncate text-left font-mono text-[13px] text-black dark:text-fg"
                 title="{{ $key }}"
@@ -12,42 +10,38 @@
                 <x-helper :helper="e($comment)" />
             @endif
             @if ($serviceName)
-                <span class="table-badge shrink-0">{{ $serviceName }}</span>
+                <x-ui.badge variant="tag" class="shrink-0">{{ $serviceName }}</x-ui.badge>
             @endif
-            <span class="table-badge shrink-0">{{ $composeType === 'derived' ? 'Derived in Compose' : 'Defined in Compose' }}</span>
-        </div>
-        <span class="env-managed-desktop data-table-cell-check">
+            <x-ui.badge variant="tag" class="shrink-0">{{ $composeType === 'derived' ? 'Derived in Compose' : 'Defined in Compose' }}</x-ui.badge>
+        </x-ui.table.cell>
+        <x-ui.table.cell label="Managed" align="center"  class="data-table-cell-check">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
                 stroke="currentColor" class="size-4">
                 <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
             </svg>
-        </span>
+        </x-ui.table.cell>
         @if ($showEnvironmentType)
-            <div class="env-type-desktop text-[13px] text-neutral-500 dark:text-fg-dim">{{ $isPreview ? 'Preview' : 'Production' }}</div>
+            <x-ui.table.cell label="Type"  class="text-[13px] text-neutral-500 dark:text-fg-dim">{{ $isPreview ? 'Preview' : 'Production' }}</x-ui.table.cell>
         @endif
-        <span class="data-table-cell-dash">-</span>
-        <span class="data-table-cell-dash">-</span>
-        <span class="data-table-cell-dash">-</span>
-        <span class="data-table-cell-dash">-</span>
-        <div class="flex items-center justify-end gap-0.5 justify-self-end">
+        <x-ui.table.cell label="Literal" align="center"  class="data-table-cell-dash">-</x-ui.table.cell>
+        <x-ui.table.cell label="Multiline" align="center"  class="data-table-cell-dash">-</x-ui.table.cell>
+        <x-ui.table.cell label="Buildtime" align="center"  class="data-table-cell-dash">-</x-ui.table.cell>
+        <x-ui.table.cell label="Runtime" align="center"  class="data-table-cell-dash">-</x-ui.table.cell>
+        <x-ui.table.actions>
             @unless ($isValueHidden)
                 <x-copy-button resolve="$wire.copyValue()" label="Copy value" />
             @endunless
             <x-modal-input title="Environment variable details" :closeOutside="false">
                 <x-slot:content>
-                    <button type="button" data-env-settings-trigger class="icon-button shrink-0"
-                        title="View environment variable" aria-label="View environment variable">
+                    <x-ui.button variant="ghost" size="sm" square data-env-settings-trigger class="shrink-0"
+                        label="View environment variable">
                         <x-reicon name="settings" class="size-3.5" />
-                    </button>
+                    </x-ui.button>
                 </x-slot:content>
                 <div class="flex w-full flex-col gap-4">
                     <x-forms.input label="Name" :value="$key" readonly />
                     @if ($isValueHidden)
-                        <div class="w-full">
-                            <label class="mb-1 flex items-center gap-1 text-sm font-medium">Value</label>
-                            <input disabled type="text" value="Hidden (only admins can view)"
-                                class="input w-full italic !text-neutral-500 dark:!text-neutral-500" />
-                        </div>
+                        <x-forms.input label="Value" value="Hidden (only admins can view)" disabled class="italic" />
                     @else
                         <x-forms.input label="Value" :value="$value ?? ''" readonly />
                     @endif
@@ -70,6 +64,5 @@
                     </x-callout>
                 </div>
             </x-modal-input>
-        </div>
-    </div>
-</div>
+        </x-ui.table.actions>
+    </x-ui.table.row>

@@ -23,10 +23,10 @@
     }">
 
     <div x-cloak x-show="viewMode === 'grid'"
-        class="group flex min-w-0 flex-col overflow-hidden rounded-[10px] border border-neutral-200 bg-white transition-[border-color,background-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-surface dark:hover:border-white/[0.12] dark:hover:bg-white/[0.035]">
+        class="group flex min-w-0 flex-col overflow-hidden rounded-[10px] border border-neutral-200 bg-white transition-[border-color,background-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-surface dark:hover:border-white/[0.12] dark:hover:bg-white/[0.0175]">
         <div class="flex min-w-0 flex-1 items-start gap-3 p-4">
         <div
-            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-fg-dim">
+            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.03] dark:text-fg-dim">
             <x-reicon :name="$isDatabase ? 'database' : 'grid'" class="size-4" />
         </div>
         <div class="min-w-0 flex-1">
@@ -38,10 +38,7 @@
                     </div>
                 </div>
                 @if ($resource->is_removed_from_compose)
-                <span class="inline-flex h-6 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2 text-xs font-medium leading-none text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
-                    <span class="size-1.5 shrink-0 rounded-full bg-red-500"></span>
-                    <span class="truncate">Not in Compose file</span>
-                </span>
+                <x-ui.badge tone="error" class="max-w-full whitespace-nowrap">Not in Compose file</x-ui.badge>
             @else
                 <x-status-badge :status="$statusLabel" :type="$statusType" />
             @endif
@@ -66,25 +63,22 @@
         </div>
 
         <div
-            class="flex items-center justify-end gap-1 border-t border-neutral-200 bg-neutral-50 px-3 py-2 dark:border-white/[0.06] dark:bg-white/[0.02]">
+            class="flex items-center justify-end gap-1 border-t border-neutral-200 bg-neutral-50 px-3 py-2 dark:border-white/[0.06] dark:bg-white/[0.01]">
         @if ($isDatabase && ($resource->isBackupSolutionAvailable() || $resource->is_migrated))
-            <a class="icon-button" title="Service backups" aria-label="Service backups" {{ wireNavigate() }}
+            <x-ui.button variant="ghost" square label="Service backups" navigate
                 href="{{ route('project.service.volume-backups.index', $parameters) }}">
                 <x-reicon name="database" class="size-4" />
-            </a>
+            </x-ui.button>
         @endif
         @if ($isApplication && $resource->fqdn)
             @can('update', $service)
-                <a class="icon-button" title="Manage domains" aria-label="Manage domains" {{ wireNavigate() }}
+                <x-ui.button variant="ghost" square label="Manage domains" navigate
                     href="{{ route('project.service.domains', $parameters) }}">
                     <x-reicon name="globe" class="size-4" />
-                </a>
+                </x-ui.button>
             @endcan
         @endif
-        <button type="button" class="icon-button" title="Resource settings" aria-label="Resource settings"
-            @click="modalOpen = true">
-            <x-reicon name="settings" class="size-4" />
-        </button>
+        <x-ui.button variant="ghost" square label="Resource settings" @click="modalOpen = true"><x-reicon name="settings" class="size-4" /></x-ui.button>
         @if (str($resource->status)->contains('running'))
             @can('update', $service)
                 <x-modal-confirmation
@@ -102,10 +96,10 @@
     <div x-cloak x-show="viewMode === 'table'"
         x-on:click="openSettings($event)" x-on:keydown.enter="openSettings($event)"
         role="link" tabindex="0" aria-label="Open {{ $resourceName }} settings"
-        class="grid min-h-14 min-w-[48rem] cursor-pointer grid-cols-[minmax(14rem,1fr)_minmax(12rem,1fr)_12rem_5rem] items-center gap-3 border-b border-neutral-200 px-4 py-2.5 last:border-b-0 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary dark:border-white/[0.07] dark:hover:bg-white/[0.025]">
+        class="grid min-h-14 min-w-[48rem] cursor-pointer grid-cols-[minmax(14rem,1fr)_minmax(12rem,1fr)_12rem_5rem] items-center gap-3 border-b border-neutral-200 px-4 py-2.5 last:border-b-0 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary dark:border-white/[0.07] dark:hover:bg-white/[0.0125]">
         <div class="flex min-w-0 items-center gap-3">
             <div
-                class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-fg-dim">
+                class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.03] dark:text-fg-dim">
                 <x-reicon :name="$isDatabase ? 'database' : 'grid'" class="size-4" />
             </div>
             <div class="min-w-0">
@@ -118,10 +112,7 @@
         <div class="flex flex-wrap items-center gap-1"
             @if ($resource->is_removed_from_compose) title="Not in the Docker Compose file. Add it back to use it again, or delete it in its settings." @endif>
             @if ($resource->is_removed_from_compose)
-                <span class="inline-flex h-6 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2 text-xs font-medium leading-none text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
-                    <span class="size-1.5 shrink-0 rounded-full bg-red-500"></span>
-                    <span class="truncate">Not in Compose file</span>
-                </span>
+                <x-ui.badge tone="error" class="max-w-full whitespace-nowrap">Not in Compose file</x-ui.badge>
             @else
                 <x-status-badge :status="$statusLabel" :type="$statusType" />
             @endif
@@ -143,10 +134,7 @@
                     <x-table.row-action @click="modalOpen = true">Settings</x-table.row-action>
                 </x-table.row-actions>
             @else
-                <button type="button" class="icon-button" title="Resource settings" aria-label="Resource settings"
-                    @click="modalOpen = true">
-                    <x-reicon name="settings" class="size-4" />
-                </button>
+                <x-ui.button variant="ghost" square label="Resource settings" @click="modalOpen = true"><x-reicon name="settings" class="size-4" /></x-ui.button>
             @endif
         </div>
     </div>

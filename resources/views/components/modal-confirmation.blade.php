@@ -1,3 +1,4 @@
+{{-- Destructive action with steps: pick actions (checkboxes), type the name, then the password. Renders <x-ui.dialog.panel> (docs/ui/overlays.md). --}}
 @props([
     'title' => 'Are you sure?',
     'isErrorButton' => false,
@@ -141,7 +142,7 @@
         }
     }
 }"
-    @keydown.escape.window="if (modalOpen) { modalOpen = false; resetModal(); }" :class="{ 'z-40': modalOpen }"
+    :class="{ 'z-40': modalOpen }"
     @class([
         // Default to inline-flex so shells with only a programmatic/hidden trigger
         // do not paint a full-width empty block above navigation.
@@ -217,214 +218,185 @@
             @endif
         @endif
     @endif
-    <template x-teleport="body">
-        <div x-show="modalOpen"
-            class="fixed inset-0 z-99 flex min-h-full items-center justify-center overflow-y-auto p-4" x-cloak>
-            <div x-show="modalOpen" class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
-                x-transition:enter="transition-opacity ease-out duration-200"
-                x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                x-transition:leave="transition-opacity ease-in duration-150"
-                x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
-            </div>
-            <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 scale-95"
-                x-transition:enter-end="opacity-100 scale-100"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 scale-100"
-                x-transition:leave-end="opacity-0 scale-95"
-                class="application-settings-form application-settings-section relative flex max-h-[calc(100dvh-2rem)] w-full flex-col lg:min-w-[36rem] lg:max-w-2xl"
-                style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-modal)">
-                <header class="flex-nowrap!">
-                    <h3 class="min-w-0 flex-1 truncate">{{ $title }}</h3>
-                    <button type="button" @click="modalOpen = false; resetModal()"
-                        class="flex size-7 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg">
-                        <x-reicon name="x" class="size-4" />
-                    </button>
-                </header>
-                <div class="application-settings-section-body min-h-0 flex-1 overflow-y-auto">
-                    @if (!empty($checkboxes))
-                        <!-- Step 1: Select actions -->
-                        <div x-show="step === 1">
-                            @foreach ($checkboxes as $index => $checkbox)
-                                <div class="flex justify-between items-center mb-2">
-                                    <x-forms.checkbox fullWidth :label="$checkbox['label']" :id="$checkbox['id']"
-                                        :domValue="$checkbox['id']" autocomplete="off"
-                                        x-on:change="setAction('{{ $checkbox['id'] }}', $event.target.checked)" :checked="$this->{$checkbox['id']}"
-                                        x-bind:checked="selectedActions.includes('{{ $checkbox['id'] }}')" />
-                                </div>
-                            @endforeach
-
-                            <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                <x-forms.button @click="step++" class="w-auto" isError>
-                                    <span x-text="step1ButtonText"></span>
-                                </x-forms.button>
-                            </div>
-                        </div>
-                    @endif
-
-                    <!-- Step 2: Confirm deletion -->
-                    <div x-show="step === 2">
-                        <x-callout type="danger" title="Warning" class="mb-4">
-                            {!! $warningMessage ?: 'This operation is permanent and cannot be undone. Please think again before proceeding!' !!}
-                        </x-callout>
-                        <div class="mb-2 text-[12px] font-medium text-neutral-700 dark:text-fg-dim">The following actions will be performed:</div>
-                        <ul class="mb-4 space-y-2">
-                            @foreach ($actions as $action)
-                                <li class="flex items-start gap-2 text-[12px] leading-5 text-red-600 dark:text-red-400">
-                                    <span class="shrink-0" aria-hidden="true">-</span>
-                                    <span>{{ $action }}</span>
-                                </li>
-                            @endforeach
-                            @foreach ($checkboxes as $checkbox)
-                                <template x-if="selectedActions.includes('{{ $checkbox['id'] }}')">
-                                    <li class="flex items-start gap-2 text-[12px] leading-5 text-red-600 dark:text-red-400">
-                                        <span class="shrink-0" aria-hidden="true">-</span>
-                                        <span>{{ $checkbox['label'] }}</span>
-                                    </li>
-                                </template>
-                                @if (isset($checkbox['default_warning']))
-                                    <template x-if="!selectedActions.includes('{{ $checkbox['id'] }}')">
-                                        <li class="flex items-start gap-2 text-[12px] leading-5 text-red-600 dark:text-red-400">
-                                            <span class="shrink-0" aria-hidden="true">-</span>
-                                            <span>{{ $checkbox['default_warning'] }}</span>
-                                        </li>
-                                    </template>
-                                @endif
-                            @endforeach
-                        </ul>
-                        @if (!$disableTwoStepConfirmation)
-                            @if ($confirmWithText)
-                                <div class="mb-4">
-                                    <h4 class="mb-1 text-[12px] font-semibold">Confirm actions</h4>
-                                    <p class="mb-2 text-[12px] leading-5 text-neutral-500 dark:text-fg-dim">{{ $confirmationLabel }}</p>
-                                    <div class="relative mb-2" x-data="{ decodedText: confirmationText }">
-                                        <div class="relative">
-                                            <input type="text" x-model="decodedText" readonly class="input">
-                                            <x-copy-button resolve="decodedText"
-                                                class="absolute top-1/2 right-2 -translate-y-1/2" />
-                                        </div>
-                                    </div>
-
-                                    <label for="userConfirmationText"
-                                        class="mt-4 mb-1.5 block text-[12px] font-medium text-neutral-700 dark:text-fg-dim">
-                                        {{ $shortConfirmationLabel }}
-                                    </label>
-                                    <input type="text" x-model="userConfirmationText" class="input w-full">
-                                </div>
-                            @endif
-                        @endif
-
-                        <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                            @if (!empty($checkboxes))
-                                <x-forms.button @click="step--">
-                                    Back
-                                </x-forms.button>
-                            @else
-                                <x-forms.button @click="modalOpen = false; resetModal()">
-                                    Cancel
-                                </x-forms.button>
-                            @endif
-                            <x-forms.button
-                                :showLoadingIndicator="false"
-                                x-bind:disabled="submitting || (!disableTwoStepConfirmation && confirmWithText && userConfirmationText !==
-                                    confirmationText)"
-                                class="w-auto" isError
-                                @click="
-                                    if (dispatchEvent) {
-                                        modalOpen = false;
-                                        $nextTick(() => $wire.dispatch(dispatchEventType, dispatchEventMessage));
-                                    }
-                                    if (confirmWithPassword && !skipPasswordConfirmation) {
-                                        step++;
-                                    } else {
-                                        submitting = true;
-                                        modalOpen = false;
-                                        $nextTick(() => {
-                                            submitForm().then((result) => {
-                                                submitting = false;
-                                                resetModal(result !== true);
-                                            }).catch(() => {
-                                                submitting = false;
-                                                modalOpen = true;
-                                            });
-                                        });
-                                    }
-                                ">
-                                <x-loading-on-button x-show="submitting" x-cloak />
-                                <span x-text="step2ButtonText"></span>
-                            </x-forms.button>
-                        </div>
+    <x-ui.dialog.panel show="modalOpen" close="modalOpen = false; resetModal()" :title="$title" size="auto"
+        panel-class="lg:min-w-[36rem] lg:max-w-2xl">
+        <x-slot:media>
+            <span class="ui-dialog-media" data-tone="danger"><x-reicon name="alert-triangle" class="size-4" /></span>
+        </x-slot:media>
+        @if (!empty($checkboxes))
+            <!-- Step 1: Select actions -->
+            <div x-show="step === 1">
+                @foreach ($checkboxes as $index => $checkbox)
+                    <div class="flex justify-between items-center mb-2">
+                        <x-forms.checkbox fullWidth :label="$checkbox['label']" :id="$checkbox['id']"
+                            :domValue="$checkbox['id']" autocomplete="off"
+                            x-on:change="setAction('{{ $checkbox['id'] }}', $event.target.checked)" :checked="$this->{$checkbox['id']}"
+                            x-bind:checked="selectedActions.includes('{{ $checkbox['id'] }}')" />
                     </div>
+                @endforeach
 
-                    <!-- Step 3: Password confirmation -->
-                    @if (!$skipPasswordConfirmation)
-                        <div x-show="step === 3 && confirmWithPassword">
-                            <x-callout type="danger" title="Final Confirmation" class="mb-4">
-                                Please enter your password to confirm this destructive action.
-                            </x-callout>
-                            <div class="flex flex-col gap-2 mb-4">
-                                @php
-                                    $passwordConfirm = Str::uuid();
-                                @endphp
-                                <label for="password-confirm-{{ $passwordConfirm }}"
-                                    class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Your Password
-                                </label>
-                                {{-- Add the field when this step shows: password managers do not detect a hidden field that becomes visible. --}}
-                                <template x-if="step === 3">
-                                    <form @submit.prevent="false" @keydown.enter.prevent>
-                                        <input type="text" name="username" autocomplete="username"
-                                            value="{{ auth()->user()->email }}" style="display: none;">
-                                        <input type="password" id="password-confirm-{{ $passwordConfirm }}"
-                                            x-model="password" x-init="$nextTick(() => $el.focus())"
-                                            class="w-full input" placeholder="Enter your password"
-                                            autocomplete="current-password">
-                                    </form>
-                                </template>
-                                <p x-show="passwordError" x-text="passwordError" class="mt-1 text-sm text-red-500">
-                                </p>
-                                @error('password')
-                                    <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
-                                @enderror
-                            </div>
-
-                            <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                <x-forms.button @click="step--">
-                                    Back
-                                </x-forms.button>
-                                <x-forms.button :showLoadingIndicator="false"
-                                    x-bind:disabled="!password || submitting" class="w-auto" isError
-                                    @click="
-                                    if (dispatchEvent) {
-                                        $wire.dispatch(dispatchEventType, dispatchEventMessage);
-                                    }
-                                    submitting = true;
-                                    modalOpen = false;
-                                    $nextTick(() => {
-                                        submitForm().then((result) => {
-                                            submitting = false;
-                                            if (result === true) {
-                                                resetModal(false);
-                                            } else {
-                                                modalOpen = true;
-                                                passwordError = result;
-                                                password = '';
-                                            }
-                                        }).catch(() => {
-                                            submitting = false;
-                                            modalOpen = true;
-                                        });
-                                    });
-                                    ">
-                                    <x-loading-on-button x-show="submitting" x-cloak />
-                                    <span x-text="step3ButtonText"></span>
-                                </x-forms.button>
-                            </div>
-                        </div>
-                    @endif
+                <div class="ui-dialog-actions">
+                    <x-forms.button @click="step++" class="w-auto" isError>
+                        <span x-text="step1ButtonText"></span>
+                    </x-forms.button>
                 </div>
             </div>
+        @endif
+
+        <!-- Step 2: Confirm deletion -->
+        <div x-show="step === 2">
+            <x-ui.notice tone="error" title="Warning" class="mb-4">
+                {!! $warningMessage ?: 'This operation is permanent and cannot be undone. Please think again before proceeding!' !!}
+            </x-ui.notice>
+            <div class="ui-confirm-label mb-2!">The following actions will be performed:</div>
+            <ul class="ui-confirm-list">
+                @foreach ($actions as $action)
+                    <li>
+                        <span class="shrink-0" aria-hidden="true">-</span>
+                        <span>{{ $action }}</span>
+                    </li>
+                @endforeach
+                @foreach ($checkboxes as $checkbox)
+                    <template x-if="selectedActions.includes('{{ $checkbox['id'] }}')">
+                        <li>
+                            <span class="shrink-0" aria-hidden="true">-</span>
+                            <span>{{ $checkbox['label'] }}</span>
+                        </li>
+                    </template>
+                    @if (isset($checkbox['default_warning']))
+                        <template x-if="!selectedActions.includes('{{ $checkbox['id'] }}')">
+                            <li>
+                                <span class="shrink-0" aria-hidden="true">-</span>
+                                <span>{{ $checkbox['default_warning'] }}</span>
+                            </li>
+                        </template>
+                    @endif
+                @endforeach
+            </ul>
+            @if (!$disableTwoStepConfirmation)
+                @if ($confirmWithText)
+                    <div class="mb-4">
+                        <h4 class="mb-1 text-[12px] font-semibold">Confirm actions</h4>
+                        <p class="ui-confirm-hint">{{ $confirmationLabel }}</p>
+                        <div class="relative mb-2" x-data="{ decodedText: confirmationText }">
+                            <x-ui.input readonly x-model="decodedText" copy="decodedText" />
+                        </div>
+
+                        <label for="userConfirmationText"
+                            class="ui-confirm-label mt-4">
+                            {{ $shortConfirmationLabel }}
+                        </label>
+                        <x-ui.input x-model="userConfirmationText" class="w-full" />
+                    </div>
+                @endif
+            @endif
+
+            <div class="ui-dialog-actions">
+                @if (!empty($checkboxes))
+                    <x-forms.button @click="step--">
+                        Back
+                    </x-forms.button>
+                @else
+                    <x-forms.button @click="modalOpen = false; resetModal()">
+                        Cancel
+                    </x-forms.button>
+                @endif
+                <x-forms.button
+                    :showLoadingIndicator="false"
+                    x-bind:disabled="submitting || (!disableTwoStepConfirmation && confirmWithText && userConfirmationText !==
+                        confirmationText)"
+                    class="w-auto" isError
+                    @click="
+                        if (dispatchEvent) {
+                            modalOpen = false;
+                            $nextTick(() => $wire.dispatch(dispatchEventType, dispatchEventMessage));
+                        }
+                        if (confirmWithPassword && !skipPasswordConfirmation) {
+                            step++;
+                        } else {
+                            submitting = true;
+                            modalOpen = false;
+                            $nextTick(() => {
+                                submitForm().then((result) => {
+                                    submitting = false;
+                                    resetModal(result !== true);
+                                }).catch(() => {
+                                    submitting = false;
+                                    modalOpen = true;
+                                });
+                            });
+                        }
+                    ">
+                    <x-ui.progress variant="spinner" size="sm" inline x-show="submitting" x-cloak />
+                    <span x-text="step2ButtonText"></span>
+                </x-forms.button>
+            </div>
         </div>
-    </template>
+
+        <!-- Step 3: Password confirmation -->
+        @if (!$skipPasswordConfirmation)
+            <div x-show="step === 3 && confirmWithPassword">
+                <x-ui.notice tone="error" title="Final Confirmation" class="mb-4">
+                    Please enter your password to confirm this destructive action.
+                </x-ui.notice>
+                <div class="flex flex-col gap-2 mb-4">
+                    @php
+                        $passwordConfirm = Str::uuid();
+                    @endphp
+                    <label for="password-confirm-{{ $passwordConfirm }}"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Your Password
+                    </label>
+                    {{-- Add the field when this step shows: password managers do not detect a hidden field that becomes visible. --}}
+                    <template x-if="step === 3">
+                        <form @submit.prevent="false" @keydown.enter.prevent>
+                            <input type="text" name="username" autocomplete="username"
+                                value="{{ auth()->user()->email }}" style="display: none;">
+                            <x-ui.input type="password" id="password-confirm-{{ $passwordConfirm }}"
+                                x-model="password" x-init="$nextTick(() => $el.focus())"
+                                placeholder="Enter your password" autocomplete="current-password" />
+                        </form>
+                    </template>
+                    <p x-show="passwordError" x-text="passwordError" class="mt-1 text-sm text-red-500">
+                    </p>
+                    @error('password')
+                        <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="ui-dialog-actions">
+                    <x-forms.button @click="step--">
+                        Back
+                    </x-forms.button>
+                    <x-forms.button :showLoadingIndicator="false"
+                        x-bind:disabled="!password || submitting" class="w-auto" isError
+                        @click="
+                        if (dispatchEvent) {
+                            $wire.dispatch(dispatchEventType, dispatchEventMessage);
+                        }
+                        submitting = true;
+                        modalOpen = false;
+                        $nextTick(() => {
+                            submitForm().then((result) => {
+                                submitting = false;
+                                if (result === true) {
+                                    resetModal(false);
+                                } else {
+                                    modalOpen = true;
+                                    passwordError = result;
+                                    password = '';
+                                }
+                            }).catch(() => {
+                                submitting = false;
+                                modalOpen = true;
+                            });
+                        });
+                        ">
+                        <x-ui.progress variant="spinner" size="sm" inline x-show="submitting" x-cloak />
+                        <span x-text="step3ButtonText"></span>
+                    </x-forms.button>
+                </div>
+            </div>
+        @endif
+    </x-ui.dialog.panel>
 </div>

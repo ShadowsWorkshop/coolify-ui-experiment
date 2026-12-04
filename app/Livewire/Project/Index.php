@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Project;
 
+use App\Actions\Star\ToggleStar;
 use App\Livewire\Concerns\RemembersCanvasView;
 use App\Models\Project;
 use Illuminate\Contracts\View\View;
@@ -41,10 +42,22 @@ class Index extends Component
             ->get();
     }
 
+    /**
+     * Stars or unstars a project of the current team. Returns the new state.
+     */
+    public function toggleStar(string $uuid): bool
+    {
+        $project = Project::ownedByCurrentTeam()->where('uuid', $uuid)->firstOrFail();
+
+        return app(ToggleStar::class)->handle(auth()->user(), $project);
+    }
+
     public function render(): View
     {
+        $starred = ToggleStar::starredIds(auth()->user(), Project::class);
+
         return view('livewire.project.index', [
-            'projectsJs' => $this->projects->map(function (Project $project): array {
+            'projectsJs' => $this->projects->map(function (Project $project) use ($starred): array {
                 $firstEnvironment = $project->environments->first();
                 $resourceCount = collect([
                     $project->applications_count,
@@ -62,6 +75,7 @@ class Index extends Component
 
                 return [
                     'uuid' => $project->uuid,
+                    'starred' => in_array($project->id, $starred, true),
                     'name' => $project->name,
                     'description' => $project->description,
                     'iconUrl' => $project->icon_path ? project_icon_url($project) : null,

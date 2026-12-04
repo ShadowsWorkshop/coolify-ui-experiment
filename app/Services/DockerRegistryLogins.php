@@ -109,6 +109,8 @@ class DockerRegistryLogins
                     $registries[$registry] = [
                         'source' => $source,
                         'username' => $source === 'auths' && is_array($entry) ? self::usernameFromAuth($entry) : null,
+                        // An `auths` entry without credentials: a registry that needs no login (added with no username and password).
+                        'no_auth' => $source === 'auths' && (! is_array($entry) || (self::basicAuth($entry) === null && blank($entry['identitytoken'] ?? null))),
                     ];
                 }
             }
@@ -137,6 +139,7 @@ class DockerRegistryLogins
                 'logged_in' => isset($loggedIn[$registry]),
                 'source' => $loggedIn[$registry]['source'] ?? null,
                 'username' => $loggedIn[$registry]['username'] ?? null,
+                'no_auth' => $loggedIn[$registry]['no_auth'] ?? false,
                 'used_by' => ($usedBy[$registry] ?? collect())
                     ->map(fn (array $user) => Arr::except($user, 'registry'))
                     ->values()
@@ -158,6 +161,7 @@ class DockerRegistryLogins
     {
         $user = fn (string $image, string $type, string $name, ?string $link) => [
             'registry' => self::registryFromImage($image),
+            'image' => $image,
             'type' => $type,
             'name' => $name,
             'link' => $link,
@@ -175,7 +179,7 @@ class DockerRegistryLogins
             ->flatMap(fn (Service $service) => $service->applications->concat($service->databases)
                 ->filter(fn ($container) => filled($container->image))
                 ->map(fn ($container) => $user($container->image, 'Service', $service->name, $service->link())))
-            ->unique(fn (array $entry) => $entry['registry'].'|'.$entry['link'].'|'.$entry['name']);
+            ->unique(fn (array $entry) => $entry['registry'].'|'.$entry['link'].'|'.$entry['name'].'|'.$entry['image']);
 
         $builds = $server->isBuildServer()
             ? self::applicationsBuiltOnBuildServers($server)
@@ -302,6 +306,25 @@ class DockerRegistryLogins
             "echo '{$secret}' | base64 -d | docker --config \"\$HOME/.docker\" login --username ".escapeshellarg($username).' --password-stdin'.self::registryArgument($registry),
             [$password, $secret],
         );
+    }
+
+    /**
+     * Add a registry that needs no login: an `auths` entry without credentials in the Docker config that deployments
+     * use. `docker login` cannot do this, it always asks for a password, so Coolify writes the config itself.
+     */
+    public static function addWithoutLogin(Server $server, string $registry): void
+    {
+        $config = json_decode((string) instant_remote_process([self::READ_CONFIG], $server, false));
+        if (! $config instanceof \stdClass) {
+            $config = new \stdClass;
+        }
+        if (! ($config->auths ?? null) instanceof \stdClass) {
+            $config->auths = new \stdClass;
+        }
+        $config->auths->{$registry} = new \stdClass;
+        $json = base64_encode(json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n");
+
+        self::run($server, 'mkdir -p "$HOME/.docker" && echo \''.$json.'\' | base64 -d > "$HOME/.docker/config.json.coolify" && chmod 600 "$HOME/.docker/config.json.coolify" && mv -f "$HOME/.docker/config.json.coolify" "$HOME/.docker/config.json"');
     }
 
     /**

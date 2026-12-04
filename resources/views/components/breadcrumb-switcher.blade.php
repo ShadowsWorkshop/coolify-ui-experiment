@@ -1,22 +1,27 @@
-@props(['label', 'items', 'title', 'uuid' => null])
+@props(['label', 'items', 'title', 'uuid' => null, 'icon' => null, 'iconSrc' => null, 'switchTitle' => 'Switch resource'])
 
 @php
     $href = collect($items)->firstWhere('active', true)['href'] ?? null;
 @endphp
 
-<span class="shrink-0 px-0.5 text-neutral-300 dark:text-fg-faint">/</span>
-<div class="relative min-w-0 shrink" x-data="{ open: false, search: '' }" @keydown.escape.window="open = false"
+<span class="crumb-sep shrink-0 px-0.5 text-neutral-300 dark:text-fg-faint">/</span>
+<div class="crumb-item relative min-w-0 shrink" x-data="{ open: false, search: '' }" @keydown.escape.window="open = false"
     @click.outside="open = false">
     <div class="flex h-8 min-w-0 items-center gap-1">
-        <div class="flex h-8 min-w-0 items-center rounded-md opacity-70 transition-opacity hover:opacity-100">
+        <div class="crumb-pill flex h-8 min-w-0 items-center rounded-md opacity-70 transition-opacity hover:opacity-100">
             <a href="{{ $href }}" {{ wireNavigate() }} title="Go to {{ strtolower(str($title)->singular()) }}"
-                class="flex h-8 min-w-0 items-center rounded-l-md pr-1 pl-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
+                class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-md pr-1 pl-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.025]">
+                @if ($iconSrc)
+                    <img src="{{ $iconSrc }}" alt="" class="crumb-icon size-[18px] shrink-0 rounded-[5px] object-cover">
+                @elseif ($icon)
+                    <x-reicon :name="$icon" class="crumb-icon size-4 shrink-0" />
+                @endif
                 <span class="min-w-0 truncate font-semibold text-black dark:text-fg"
                     x-text="nameOf(@js($uuid), @js($label))">{{ $label }}</span>
             </a>
             <button type="button"
                 @click="open = !open; if (open) { search = ''; $nextTick(() => $refs.search.focus()) }"
-                title="Switch resource" class="flex h-8 shrink-0 items-center rounded-r-md px-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
+                title="{{ $switchTitle }}" class="flex h-8 shrink-0 items-center rounded-r-md px-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.025]">
                 <svg class="size-4 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24" fill="none">
                     <path d="M8 9l4-4 4 4M8 15l4 4 4-4" stroke="currentColor" stroke-width="1.6"
                         stroke-linecap="round" stroke-linejoin="round" />
@@ -44,6 +49,9 @@
             <a href="{{ $item['href'] }}" {{ wireNavigate() }} @click="open = false"
                 x-show="nameOf(@js($item['uuid'] ?? null), @js($item['label'])).toLowerCase().includes(search.toLowerCase())"
                 class="listbox-option {{ $item['active'] ? 'bg-neutral-100 font-medium text-black dark:bg-white/[0.07] dark:text-fg' : '' }}">
+                @isset($item['icon'])
+                    <x-reicon :name="$item['icon']" class="size-4 shrink-0 opacity-70" />
+                @endisset
                 <span class="min-w-0 flex-1 truncate"
                     x-text="nameOf(@js($item['uuid'] ?? null), @js($item['label']))">{{ $item['label'] }}</span>
             </a>

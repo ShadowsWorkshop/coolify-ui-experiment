@@ -65,9 +65,9 @@ it('shows the first Sentinel report as pending instead of requiring attention', 
     ])->save();
 
     Livewire::test('server.navbar', ['server' => $server->fresh()])
-        ->assertSee('Ready')
+        ->assertSee('Healthy')
         ->assertSee('Waiting for first report')
-        ->assertDontSee('Attention required')
+        ->assertDontSee('Needs attention')
         ->assertDontSee('Out of sync');
 });
 
@@ -102,8 +102,9 @@ it('refreshes sentinel status when sentinel restarts for the server', function (
         ->assertDispatched('sentinel-status-changed');
 });
 
-it('does not render the floating action panel when the server has no proxy actions', function () {
-    [$server] = makeNavbarServer(isFunctional: false);
+// A server that does not work has the validation there (ServerPageConnectionTest).
+it('does not render the floating action panel when the server has no actions', function () {
+    [$server] = makeNavbarServer(isFunctional: true);
 
     Livewire::test('server.navbar', ['server' => $server])
         ->assertDontSeeHtml('x-teleport="#resource-action-hud-slot"');

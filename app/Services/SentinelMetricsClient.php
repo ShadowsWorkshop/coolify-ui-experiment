@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Helpers\SshMultiplexingHelper;
 use App\Models\Server;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Process\InvokedProcess;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
@@ -103,7 +104,11 @@ class SentinelMetricsClient
         }
 
         $lock = Cache::lock($prefix.':inflight', 15);
-        if (! $lock->get()) {
+        // Another request is reading the same server: wait for it (its response is then in the cache) instead of
+        // returning nothing, which a page shows as "no data".
+        try {
+            $lock->block(5);
+        } catch (LockTimeoutException) {
             return null;
         }
 

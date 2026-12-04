@@ -95,6 +95,7 @@
             }"
             x-cloak>
             <template x-for="toast in toasts" :key="toast.id">
+                {{-- Styled by .ui-toast (docs/ui/foundations.md#toast); the queue logic above is unchanged. --}}
                 <li x-show="toast.visible"
                     x-transition:enter="transition ease-out duration-200"
                     x-transition:enter-start="translate-y-2 opacity-0"
@@ -103,34 +104,19 @@
                     x-transition:leave-start="translate-y-0 opacity-100"
                     x-transition:leave-end="translate-y-1 opacity-0"
                     @mouseenter="pauseToast(toast)" @mouseleave="resumeToast(toast)"
-                    class="surface-popover toast-card relative flex w-full items-start rounded-lg group"
-                    :class="{ 'p-3.5 pr-20': !toast.html, 'p-0': toast.html }">
+                    :role="toast.type === 'danger' ? 'alert' : 'status'"
+                    :data-tone="({ success: 'success', info: 'info', warning: 'warning', danger: 'error' })[toast.type] ?? 'neutral'"
+                    :data-plain="toast.html ? null : ''"
+                    class="ui-toast surface-popover toast-card group">
                     <template x-if="!toast.html">
-                        <div class="flex min-w-0 items-start gap-3">
-                            <div class="toast-icon flex size-8 shrink-0 items-center justify-center rounded-lg"
-                                :class="{
-                                    'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400': toast.type === 'success',
-                                    'bg-coollabs/10 text-coollabs dark:bg-brand/15 dark:text-brand-light': toast.type === 'info',
-                                    'bg-amber-100 text-amber-700 dark:bg-warning/10 dark:text-warning': toast.type === 'warning',
-                                    'bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-400': toast.type === 'danger',
-                                    'bg-neutral-100 text-neutral-600 dark:bg-white/[0.06] dark:text-fg-dim': toast.type === 'default',
-                                }">
-                                <x-reicon name="check-circle" x-show="toast.type === 'success'"
-                                    class="size-4" />
-                                <x-reicon name="info-circle"
-                                    x-show="toast.type === 'info' || toast.type === 'default'"
-                                    class="size-4" />
-                                <x-reicon name="alert-triangle" x-show="toast.type === 'warning'"
-                                    class="size-4" />
-                                <x-reicon name="alert-circle" x-show="toast.type === 'danger'"
-                                    class="size-4" />
-                            </div>
-
-                            <div class="min-w-0 flex-1 pt-0.5">
-                                <p class="text-sm font-semibold leading-5 text-neutral-950 dark:text-fg"
-                                    x-text="toast.message"></p>
-                                <div x-show="toast.description"
-                                    class="mt-0.5 w-full whitespace-pre-wrap break-words text-xs leading-5 text-neutral-600 dark:text-fg-dim"
+                        <div class="ui-toast-main">
+                            <x-ui.icon name="check-circle" x-show="toast.type === 'success'" class="ui-toast-icon" />
+                            <x-ui.icon name="info-circle" x-show="toast.type === 'info' || toast.type === 'default'" class="ui-toast-icon" />
+                            <x-ui.icon name="alert-triangle" x-show="toast.type === 'warning'" class="ui-toast-icon" />
+                            <x-ui.icon name="alert-circle" x-show="toast.type === 'danger'" class="ui-toast-icon" />
+                            <div class="min-w-0 flex-1">
+                                <p class="ui-toast-title" x-text="toast.message"></p>
+                                <div x-show="toast.description" class="ui-toast-description"
                                     x-html="window.sanitizeHTML(toast.description)"></div>
                             </div>
                         </div>
@@ -140,22 +126,18 @@
                         <div class="w-full" x-html="window.sanitizeHTML(toast.html)"></div>
                     </template>
 
-                    <button type="button" x-show="toast.description && !toast.html"
-                        @click="copyToast(toast)" :title="toast.copied ? 'Copied' : 'Copy details'"
-                        class="absolute right-10 top-2.5 flex size-7 items-center justify-center rounded-md text-neutral-400 opacity-0 transition-colors hover:bg-black/5 hover:text-neutral-700 group-hover:opacity-100 dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                        :class="{ 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400': toast.copied }">
-                        <svg x-show="!toast.copied" class="size-3.5" xmlns="http://www.w3.org/2000/svg" fill="none"
-                            viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M8.25 7.5V6a2.25 2.25 0 012.25-2.25h7.5A2.25 2.25 0 0120.25 6v7.5A2.25 2.25 0 0118 15.75h-1.5m-8.25-8.25H6A2.25 2.25 0 003.75 9.75v7.5A2.25 2.25 0 006 19.5h7.5a2.25 2.25 0 002.25-2.25V15m-7.5-7.5h5.25A2.25 2.25 0 0115.75 9.75V15" />
-                        </svg>
-                        <x-reicon name="check" x-show="toast.copied" class="size-3.5" />
-                    </button>
-
-                    <button type="button" @click="removeToast(toast.id)" aria-label="Dismiss"
-                        class="absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-black/5 hover:text-neutral-700 dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg">
-                        <x-reicon name="x" class="size-3.5" />
-                    </button>
+                    <div class="ui-toast-actions">
+                        <x-ui.button variant="ghost" square size="sm" class="ui-toast-copy" label="Copy details"
+                            x-show="toast.description && !toast.html" x-on:click="copyToast(toast)"
+                            x-bind:aria-label="toast.copied ? 'Copied' : 'Copy details'"
+                            x-bind:data-copied="toast.copied ? '' : null">
+                            <x-ui.icon name="copy" :size="14" x-show="!toast.copied" />
+                            <x-ui.icon name="check" :size="14" x-show="toast.copied" />
+                        </x-ui.button>
+                        <x-ui.button variant="ghost" square size="sm" label="Dismiss" x-on:click="removeToast(toast.id)">
+                            <x-ui.icon name="x" :size="14" />
+                        </x-ui.button>
+                    </div>
                 </li>
             </template>
         </ul>

@@ -1,24 +1,123 @@
-<div class="flex min-h-[calc(100dvh-7.5rem)] flex-col">
+<div>
     <x-slot:title>
         {{ data_get_str($application, 'name')->limit(10) }} > Deployment | Coolify
-        </x-slot>
-        <livewire:project.shared.configuration-checker :resource="$application" />
-        <livewire:project.application.heading :application="$application" wire:key="application-heading-deployment-show" />
-        <section class="application-settings-workspace mt-4 flex min-h-0 w-full max-w-none flex-1 lg:mt-0">
-            <div class="grid min-h-0 min-w-0 flex-1 gap-8 xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-8">
-                <x-application.configuration-sidebar :application="$application"
-                    current-route="project.application.deployment.show" />
-                <div class="flex min-h-0 min-w-0 flex-col gap-4 xl:h-full xl:pt-px 2xl:grid 2xl:grid-cols-[30rem_minmax(0,1fr)] 2xl:items-start">
-                    <livewire:project.application.deployment.index :embedded="true"
-                        :project_uuid="$application->environment->project->uuid"
-                        :environment_uuid="$application->environment->uuid"
-                        :application_uuid="$application->uuid"
-                        :selected-deployment-uuid="$deployment_uuid"
-                        wire:key="embedded-deployment-history" />
+    </x-slot>
+    <livewire:project.shared.configuration-checker :resource="$application" />
+    <livewire:project.application.heading :application="$application" wire:key="application-heading-deployment-show" />
 
-                    <div wire:key="deployment-logs-{{ $deployment_uuid }}" wire:loading.class="opacity-60" wire:target="selectDeployment" x-data="{
+    @php
+        $deployment = $application_deployment_queue;
+        $status = (string) $deployment->status;
+        $blocked = $deployment->isImageScanBlocked();
+        [$stateLabel, $stateTone, $stateIcon] = match (true) {
+            $blocked => ['Blocked', 'error', 'shield-alert'],
+            $status === 'finished' => ['Success', 'success', 'check-circle'],
+            $status === 'failed' => ['Failed', 'error', 'alert-circle'],
+            $status === 'in_progress' => ['In progress', 'warning', null],
+            $status === 'queued' => ['Queued', 'neutral', 'time-back'],
+            $status === 'cancelled-by-user' => ['Cancelled', 'neutral', 'stop-circle'],
+            default => [Str::headline($status), 'neutral', 'info-circle'],
+        };
+        // The state mark of the run, as the marks of its steps (Timing and Logs).
+        [$stateMark, $stateFill] = match (true) {
+            $blocked => ['blocked', 1],
+            $status === 'finished' => ['done', 1],
+            $status === 'failed' => ['failed', 1],
+            $status === 'in_progress' => ['running', 0.5],
+            $status === 'cancelled-by-user' => ['cancelled', 0.5],
+            default => ['waiting', 0],
+        };
+        $pullRequestId = (int) $deployment->pull_request_id;
+        $trigger = match (true) {
+            (bool) $deployment->is_webhook && $pullRequestId > 0 => 'Webhook · PR #'.$pullRequestId,
+            (bool) $deployment->is_webhook => 'Webhook',
+            $pullRequestId > 0 => 'Pull request #'.$pullRequestId,
+            (bool) $deployment->rollback => 'Rollback',
+            (bool) $deployment->is_mcp => 'MCP',
+            (bool) $deployment->is_api => 'API',
+            default => 'Manual',
+        };
+        $commit = (string) $deployment->commit;
+        $isSha = (bool) preg_match('/^[0-9a-f]{7,40}$/i', $commit);
+        $commitUrl = $isSha ? $application->gitCommitLink($commit) : null;
+        $message = $deployment->commitMessage() ? trim(Str::before($deployment->commitMessage(), "\n")) : null;
+        $isImage = $application->build_pack === 'dockerimage';
+        $image = $isImage
+            ? $application->docker_registry_image_name.':'.($deployment->docker_registry_image_tag ?: ($application->docker_registry_image_tag ?: 'latest'))
+            : null;
+        $title = $message ? Str::limit($message, 240) : 'Deployment #'.$neighbours['number'];
+        $serverName = $deployment->server_name ?: data_get($application, 'destination.server.name', '-');
+        $server = data_get($application, 'destination.server');
+        $running = in_array($status, ['queued', 'in_progress'], true);
+        // "45s", "2m 05s", "1h 02m": as the step rows and the Deployments list.
+        $span = function ($from, $to): ?string {
+            if (! $from || ! $to) {
+                return null;
+            }
+            $seconds = max(0, (int) \Carbon\Carbon::parse($from)->diffInSeconds(\Carbon\Carbon::parse($to), true));
+
+            return match (true) {
+                $seconds < 60 => $seconds.'s',
+                $seconds < 3600 => intdiv($seconds, 60).'m '.str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT).'s',
+                default => intdiv($seconds, 3600).'h '.str_pad((string) intdiv($seconds % 3600, 60), 2, '0', STR_PAD_LEFT).'m',
+            };
+        };
+        $took = match ($status) {
+            'queued' => null,
+            'in_progress' => $span($deployment->created_at, now()),
+            default => $span($deployment->created_at, $deployment->finished_at),
+        };
+        $base = route('project.application.deployment.index', [
+            'project_uuid' => $application->environment->project->uuid,
+            'environment_uuid' => $application->environment->uuid,
+            'application_uuid' => $application->uuid,
+        ]);
+        $steps = $run['steps'];
+        $failedStep = collect($steps)->firstWhere('key', $run['failedStep']);
+        $total = max(1, (int) $run['total']);
+        // A time in ms: "850ms" under a second, "2.5s" under a minute, "1m 5.5s" from a minute.
+        $fmt = function (?int $ms): string {
+            if ($ms === null) {
+                return '';
+            }
+            $seconds = fn (float $value) => rtrim(rtrim(number_format($value, 1, '.', ''), '0'), '.').'s';
+
+            return match (true) {
+                $ms < 1000 => $ms.'ms',
+                $ms < 60000 => $seconds($ms / 1000),
+                default => intdiv($ms, 60000).'m '.$seconds(($ms % 60000) / 1000),
+            };
+        };
+        // Lines of each step, in log order.
+        $stepLines = [];
+        foreach ($lines as $index => $line) {
+            $stepLines[$run['lineSteps'][$index] ?? 'prepare'][$index] = $line;
+        }
+        $stepState = fn (array $step) => match ($step['state']) {
+            'failed' => $step['key'] === 'scan' && $blocked ? 'Blocked' : 'Failed',
+            'running' => 'Running',
+            'cancelled' => 'Cancelled',
+            'waiting' => 'Waiting',
+            'skipped' => 'Skipped',
+            'notrun' => 'Not run',
+            default => 'Done',
+        };
+        $doneSteps = collect($steps)->where('state', 'done')->count();
+        $imageScanGate = $this->imageScanGate;
+    @endphp
+
+    <section class="application-settings-workspace mt-4 w-full max-w-none lg:mt-0">
+        <div class="grid min-w-0 gap-8 xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-8">
+            <x-application.configuration-sidebar :application="$application"
+                current-route="project.application.deployment.show" />
+
+            <div class="flex min-w-0 flex-col gap-4" @if ($isKeepAliveOn) wire:poll.2000ms="polling" @endif
+                wire:key="deployment-{{ $deployment_uuid }}" data-live="{{ $isKeepAliveOn ? '1' : '0' }}"
+                {{-- The x-data text must not change between polls: Livewire would start the component again (search,
+                     follow and open steps lost). Values that change are read from data attributes. --}}
+                x-data="{
         fullscreen: @entangle('fullscreen'),
-        alwaysScroll: {{ $isKeepAliveOn ? 'true' : 'false' }},
+        alwaysScroll: false,
         followManuallyDisabled: false,
         rafId: null,
         scrollTimeout: null,
@@ -28,12 +127,92 @@
         morphUpdatedCleanup: null,
         deploymentFinishedCleanup: null,
         lastTouchY: 0,
-        showTimestamps: true,
+        showTimestamps: false,
         searchQuery: '',
         matchCount: 0,
-        deploymentId: '{{ $application_deployment_queue->deployment_uuid ?? 'deployment' }}',
+        openSteps: {},
+        stepMatches: {},
+        // steps: a row per step that opens to its lines; raw: every line, as the deployment wrote it.
+        view: localStorage.getItem('coolify.deployment-log-view') === 'raw' ? 'raw' : 'steps',
+        stepsTick: 0,
+        commitCleanup: null,
+        deploymentId: '{{ $deployment_uuid }}',
+        isLive() {
+            return this.$root.dataset.live === '1';
+        },
         makeFullscreen() {
             this.fullscreen = !this.fullscreen;
+        },
+        downloadingAll: false,
+        downloadAll() {
+            this.downloadingAll = true;
+            this.$wire.downloadAllLogs().then(logs => {
+                if (!logs) return;
+                const blob = new Blob([logs], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                const timestamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+                a.download = 'deployment-' + this.deploymentId + '-all-logs-' + timestamp + '.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+                Livewire.dispatch('success', ['All logs downloaded.']);
+            }).finally(() => { this.downloadingAll = false; });
+        },
+        stepState(key) {
+            void this.stepsTick;
+            return this.$root.querySelector(`[data-step='${key}']`)?.dataset.stepState;
+        },
+        isOpen(key) {
+            // Read after every poll: a morph drops the attributes Alpine set, the bindings set them again.
+            void this.stepsTick;
+            if (this.searchQuery.trim()) return (this.stepMatches[key] ?? 0) > 0;
+            if (key in this.openSteps) return this.openSteps[key];
+            return ['running', 'failed'].includes(this.stepState(key));
+        },
+        toggleStep(key) {
+            this.openSteps[key] = !this.isOpen(key);
+        },
+        // A step of the timeline: show the steps, open it and scroll its row to the top of the log.
+        openStep(key) {
+            this.view = 'steps';
+            this.openSteps[key] = true;
+            this.disableFollow();
+            this.followManuallyDisabled = true;
+            this.$nextTick(() => {
+                const head = this.$root.querySelector(`[data-step='${key}'] .dep-step-head`);
+                const container = this.$root.querySelector('#logsContainer');
+                if (!head || !container) return;
+                container.scrollTop += head.getBoundingClientRect().top - container.getBoundingClientRect().top;
+                container.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            });
+        },
+        // Show a log line: stop following, clear a search that hides it, scroll it to the top and flash it.
+        jumpTo(index) {
+            const find = () => this.$root.querySelector(`#logs [data-line-index='${index}']`);
+            if (find()?.classList.contains('hidden')) this.searchQuery = '';
+            const step = find()?.closest('[data-step]')?.dataset.step;
+            if (step) this.openSteps[step] = true;
+            this.disableFollow();
+            this.followManuallyDisabled = true;
+            this.$nextTick(() => {
+                const line = find();
+                const container = this.$root.querySelector('#logsContainer');
+                if (!line || !container) return;
+                // Below the sticky axis and step row (both hidden in raw logs).
+                const sticky = (line.closest('[data-step]')?.querySelector('.dep-step-head')?.offsetHeight ?? 0);
+                container.scrollTop += line.getBoundingClientRect().top - container.getBoundingClientRect().top - sticky - 8;
+                container.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                line.classList.remove('dep-log-flash');
+                void line.offsetWidth;
+                line.classList.add('dep-log-flash');
+            });
+        },
+        showError() {
+            // The first error of the failed step (build tools also write normal output to stderr in earlier steps).
+            const line = this.$root.querySelector(`#logs [data-step-state='failed'] [data-log-error]`)
+                ?? this.$root.querySelector('#logs [data-log-error]');
+            if (line) this.jumpTo(line.dataset.lineIndex);
         },
         scrollToBottom() {
             if (this.destroyed) return;
@@ -84,11 +263,12 @@
             const isFind = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key?.toLowerCase() === 'f';
             if (!isFind) return;
             const active = document.activeElement;
-            if (active === this.$refs.search) return;
+            const search = this.$root.querySelector('[data-dep-search]');
+            if (!search || active === search) return;
             if (!this.$root.contains(active) && (active?.isContentEditable || active?.matches('input, textarea, select'))) return;
             event.preventDefault();
-            this.$refs.search.focus();
-            this.$refs.search.select();
+            search.focus();
+            search.select();
         },
         handleKeyScroll(event) {
             if (!this.alwaysScroll) return;
@@ -104,7 +284,7 @@
             this.scrollDebounce = setTimeout(() => {
                 if (this.destroyed) return;
                 const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-                if (!this.alwaysScroll && !this.followManuallyDisabled && distanceFromBottom <= 10) {
+                if (!this.alwaysScroll && !this.followManuallyDisabled && this.isLive() && distanceFromBottom <= 10) {
                     this.alwaysScroll = true;
                     this.scheduleScroll();
                 }
@@ -170,6 +350,7 @@
             const lines = logs.querySelectorAll('[data-log-line]');
             const query = this.searchQuery.trim().toLowerCase();
             let count = 0;
+            const perStep = {};
 
             lines.forEach(line => {
                 const content = (line.dataset.logContent || '').toLowerCase();
@@ -177,18 +358,25 @@
                 const matches = !query || content.includes(query);
 
                 line.classList.toggle('hidden', !matches);
-                if (matches && query) count++;
+                if (matches && query) {
+                    count++;
+                    const step = line.closest('[data-step]')?.dataset.step;
+                    if (step) perStep[step] = (perStep[step] ?? 0) + 1;
+                }
 
                 if (textSpan) {
                     const originalText = textSpan.dataset.lineText || '';
+                    // The colored HTML (from the server, escaped) is kept to put it back when the search is cleared.
+                    textSpan.dataset.html ??= textSpan.innerHTML;
                     if (!query) {
-                        textSpan.textContent = originalText;
+                        textSpan.innerHTML = textSpan.dataset.html;
                     } else if (matches) {
                         this.highlightText(textSpan, originalText, query);
                     }
                 }
             });
 
+            this.stepMatches = perStep;
             this.matchCount = query ? count : 0;
         },
         async exportLogs() {
@@ -230,6 +418,8 @@
             this.cancelScrollLoop();
         },
         init() {
+            this.$watch('view', value => localStorage.setItem('coolify.deployment-log-view', value));
+
             // Watch search query changes
             this.$watch('searchQuery', () => {
                 this.applySearch();
@@ -242,6 +432,8 @@
                 if (el.id !== 'logs' || !this.$root.contains(el)) return;
                 this.$nextTick(() => {
                     if (this.destroyed) return;
+                    // A new step may run now: its state comes from the DOM.
+                    this.stepsTick++;
                     this.applySearch();
                     if (this.alwaysScroll) {
                         this.scrollToBottom();
@@ -259,7 +451,16 @@
                 }, 500);
             });
 
+            // After each poll: read the step states again (a new step may run), search, follow.
+            this.commitCleanup = this.$wire.$hook('commit', ({ succeed }) => succeed(() => this.$nextTick(() => {
+                if (this.destroyed) return;
+                this.stepsTick++;
+                this.applySearch();
+                if (this.alwaysScroll) this.scrollToBottom();
+            })));
+
             // Start auto-scroll if deployment is in progress
+            this.alwaysScroll = this.isLive();
             if (this.alwaysScroll) {
                 this.scheduleScroll();
             }
@@ -281,249 +482,508 @@
                 this.deploymentFinishedCleanup();
                 this.deploymentFinishedCleanup = null;
             }
+            if (typeof this.commitCleanup === 'function') {
+                this.commitCleanup();
+                this.commitCleanup = null;
+            }
         }
-    }" @keydown.window="handleFindShortcut($event)" class="flex h-[calc(100dvh-8rem)] min-h-[32rem] w-full min-w-0 flex-col overflow-hidden xl:h-[32rem] xl:min-h-0 xl:flex-none 2xl:h-[calc(100dvh-10rem)] 2xl:min-h-[32rem]"
-        {{-- A sticky parent is a stacking context: drop it so the fullscreen logs cover the sidebar and topbar. --}}
-        :class="fullscreen ? '' : '2xl:sticky 2xl:top-4'">
-            <div id="screen" :class="fullscreen ? 'fullscreen flex flex-col' : 'mt-2 flex flex-1 min-h-0 flex-col overflow-hidden lg:mt-0'">
-                @if ($this->hostKeyChangedSourceUrl)
-                    <x-callout type="danger" title="The SSH host key of the Git host changed" class="mb-2 shrink-0">
-                        The Git host sent an SSH host key that is not the saved or published key. This can be an attack. Ask the
-                        administrator of the Git host if the key changed. Then fetch the current key, compare its
-                        fingerprint with the fingerprint from the administrator, and accept it only if they are the same.
-                        <a href="{{ $this->hostKeyChangedSourceUrl }}#ssh-host-keys" {{ wireNavigate() }}
-                            class="font-medium underline underline-offset-2">Open SSH host keys</a>
-                    </x-callout>
-                @endif
-                <div @if ($isKeepAliveOn) wire:poll.2000ms="polling" @endif
-                    class="logs-viewer flex min-h-0 w-full flex-col overflow-hidden bg-white text-neutral-800 dark:bg-log dark:text-neutral-100"
-                    :class="fullscreen ? 'h-full' : 'flex-1 rounded-xl border shadow-sm'">
-                    <div class="runtime-log-toolbar logs-viewer-toolbar">
-                        @php
-                            $deploymentStatus = data_get($application_deployment_queue, 'status');
-                            $deploymentStatusLabel = $deploymentStatus === 'in_progress'
-                                ? 'In progress'
-                                : Str::headline((string) $deploymentStatus);
-                            $deploymentStatusType = match ($deploymentStatus) {
-                                'finished' => 'success',
-                                'failed' => 'error',
-                                'queued', 'in_progress' => 'warning',
-                                default => 'neutral',
-                            };
-                            if ($application_deployment_queue->isImageScanBlocked()) {
-                                $deploymentStatusLabel = 'Blocked';
-                                $deploymentStatusType = 'error';
-                            }
-                            $imageScanGate = $this->imageScanGate;
-                        @endphp
-                        <div class="logs-viewer-toolbar-controls">
-                            <div class="logs-viewer-primary">
-                                <div class="logs-viewer-actions">
-                                @if ($isKeepAliveOn)
-                                <button title="Follow Logs" :class="alwaysScroll ? 'logs-viewer-btn-active' : ''"
-                                    x-on:click="toggleScroll"
-                                    class="logs-viewer-btn">
-                                    <svg class="size-4" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                                        <path fill="none" stroke="currentColor" stroke-linecap="round"
-                                            stroke-linejoin="round" stroke-width="2" d="M12 5v14m4-4l-4 4m-4-4l4 4" />
-                                    </svg>
-                                </button>
-                                @endif
-                                <button title="Fullscreen" x-show="!fullscreen" x-on:click="makeFullscreen"
-                                    class="logs-viewer-btn">
-                                    <svg class="size-4" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                                        <g fill="none">
-                                            <path
-                                                d="M24 0v24H0V0h24ZM12.593 23.258l-.011.002l-.071.035l-.02.004l-.014-.004l-.071-.035c-.01-.004-.019-.001-.024.005l-.004.01l-.017.428l.005.02l.01.013l.104.074l.015.004l.012-.004l.104-.074l.012-.016l.004-.017l-.017-.427c-.002-.01-.009-.017-.017-.018Zm.265-.113l-.013.002l-.185.093l-.01.01l-.003.011l.018.43l.005.012l.008.007l.201.093c.012.004.023 0 .029-.008l.004-.014l-.034-.614c-.003-.012-.01-.02-.02-.022Zm-.715.002a.023.023 0 0 0-.027.006l-.006.014l-.034.614c0 .012.007.02.017.024l.015-.002l.201-.093l.01-.008l.004-.011l.017-.43l-.003-.012l-.01-.01l-.184-.092Z" />
-                                            <path fill="currentColor"
-                                                d="M9.793 12.793a1 1 0 0 1 1.497 1.32l-.083.094L6.414 19H9a1 1 0 0 1 .117 1.993L9 21H4a1 1 0 0 1-.993-.883L3 20v-5a1 1 0 0 1 1.993-.117L5 15v2.586l4.793-4.793ZM20 3a1 1 0 0 1 .993.883L21 4v5a1 1 0 0 1-1.993.117L19 9V6.414l-4.793 4.793a1 1 0 0 1-1.497-1.32l.083-.094L17.586 5H15a1 1 0 0 1-.117-1.993L15 3h5Z" />
-                                        </g>
-                                    </svg>
-                                </button>
-                                <button title="Minimize" x-show="fullscreen" x-on:click="makeFullscreen"
-                                    class="logs-viewer-btn">
-                                    <svg class="size-4" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                                        <path fill="none" stroke="currentColor" stroke-linecap="round"
-                                            stroke-linejoin="round" stroke-width="2"
-                                            d="M6 14h4m0 0v4m0-4l-6 6m14-10h-4m0 0V6m0 4l6-6" />
-                                    </svg>
-                                </button>
-                                </div>
-                                @if (! data_get($imageScanGate, 'blocked'))
-                                <span class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-neutral-600 dark:text-fg-dim">
-                                    @if ($deploymentStatus === 'in_progress')
-                                        <x-loading compact />
-                                    @else
-                                    <span @class([
-                                        'size-2 shrink-0 rounded-full',
-                                        'bg-emerald-500' => $deploymentStatusType === 'success',
-                                        'bg-warning motion-safe:animate-pulse' => $deploymentStatusType === 'warning',
-                                        'bg-red-500' => $deploymentStatusType === 'error',
-                                        'bg-neutral-400 dark:bg-neutral-500' => $deploymentStatusType === 'neutral',
-                                    ])></span>
-                                    @endif
-                                    {{ $deploymentStatusLabel }}
-                                </span>
-                                @endif
-                                @if ($imageScanGate)
-                                    <x-image-scan.gate-status class="shrink-0" :result="$imageScanGate['result']"
-                                        :vulnerabilities-url="route('project.application.vulnerabilities', [
-                                            'project_uuid' => $application->environment->project->uuid,
-                                            'environment_uuid' => $application->environment->uuid,
-                                            'application_uuid' => $application->uuid,
-                                        ])"
-                                        :show-deploy-anyway="true" :can-deploy-anyway="auth()->user()->can('update', $application)"
-                                        :action="$imageScanGate['action']" />
-                                @endif
-                            </div>
-                            <div class="logs-viewer-end">
-                                <livewire:project.application.deployment-navbar
-                                    :application_deployment_queue="$application_deployment_queue" />
-                            <div class="logs-viewer-search relative">
-                                <x-reicon name="search"
-                                    class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                                <input type="search" x-ref="search" x-model.debounce.300ms="searchQuery" placeholder="Find in logs"
-                                    aria-label="Find in logs" :aria-keyshortcuts="findShortcutLabel === '⌘F' ? 'Meta+F' : 'Control+F'"
-                                    class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-8! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint" />
-                                <kbd x-cloak x-show="!searchQuery" x-text="findShortcutLabel" aria-hidden="true"
-                                    class="pointer-events-none absolute top-1/2 right-2 z-10 -translate-y-1/2 rounded border border-neutral-200 px-1 font-sans text-[10px] leading-4 text-neutral-400 dark:border-white/[0.08] dark:text-fg-faint"></kbd>
-                                <button x-cloak x-show="searchQuery" x-on:click="searchQuery = ''" type="button"
-                                    class="absolute top-1/2 right-2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                                    aria-label="Clear search">
-                                    <x-reicon name="x" class="size-3" />
-                                </button>
-                            </div>
-                            <div class="runtime-log-menus">
-                            <x-table.dropdown panel-class="runtime-log-menu min-w-48! max-h-none!" role="menu">
-                                <x-slot:trigger><button type="button" title="View Options"
-                                    class="button" aria-haspopup="menu" :aria-expanded="open">
-                                    <svg class="size-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                                        stroke-width="1.5" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                            d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
-                                    </svg>
-                                    <span>View</span>
-                                    <x-reicon name="chevron-down" class="size-3 transition-transform" ::class="open ? 'rotate-180' : ''" />
-                                </button></x-slot:trigger>
-                                <div>
-                                    <p class="runtime-log-menu-label">Display</p>
-                                    <button type="button" class="listbox-option" role="menuitemcheckbox"
-                                        :aria-checked="showTimestamps" x-on:click="showTimestamps = !showTimestamps">
-                                        <span class="flex-1 text-left">Timestamps</span>
-                                        <span x-show="showTimestamps">✓</span>
-                                    </button>
-                                    @can('update', $application)
-                                        <button type="button" class="listbox-option" role="menuitemcheckbox"
-                                            aria-checked="{{ $is_debug_enabled ? 'true' : 'false' }}" wire:click="toggleDebug">
-                                            <span class="flex-1 text-left">Debug logs</span>
-                                            <x-loading compact wire:loading.flex wire:target="toggleDebug" class="hidden" aria-label="Loading debug logs..." />
-                                            @if ($is_debug_enabled)
-                                                <span wire:loading.remove wire:target="toggleDebug">✓</span>
-                                            @endif
-                                        </button>
-                                    @endcan
-                                </div>
-                            </x-table.dropdown>
-                            <x-table.dropdown panel-class="runtime-log-menu min-w-52!" role="menu">
-                                <x-slot:trigger><button type="button" title="Copy or Download Logs"
-                                    class="button" aria-haspopup="menu" :aria-expanded="open">
-                                    <svg class="size-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                                        stroke-width="1.5" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                            d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                                    </svg>
-                                    <span>Export</span>
-                                    <x-reicon name="chevron-down" class="size-3 transition-transform" ::class="open ? 'rotate-180' : ''" />
-                                </button></x-slot:trigger>
-                                <div x-data="{ downloadingAllLogs: false }">
-                                    <p class="px-2 py-1.5 text-xs text-neutral-500 dark:text-fg-dim">Copied and downloaded logs hide secrets.</p>
-                                    <button type="button" role="menuitem" class="listbox-option"
-                                        x-on:click="copyLogs(); open = false">
-                                        <span class="flex-1 text-left">Copy visible logs</span>
-                                    </button>
-                                    <button type="button" role="menuitem" class="listbox-option"
-                                        x-on:click="downloadLogs(); open = false">
-                                        <span class="flex-1 text-left">Download visible logs</span>
-                                    </button>
-                                    @can('update', $application)
-                                        <button type="button" role="menuitem" x-on:click="
-                                            downloadingAllLogs = true;
-                                            $wire.downloadAllLogs().then(logs => {
-                                                if (!logs) return;
-                                                const blob = new Blob([logs], { type: 'text/plain' });
-                                                const url = URL.createObjectURL(blob);
-                                                const a = document.createElement('a');
-                                                a.href = url;
-                                                const timestamp = new Date().toISOString().slice(0,19).replace(/[T:]/g, '-');
-                                                a.download = 'deployment-' + deploymentId + '-all-logs-' + timestamp + '.txt';
-                                                a.click();
-                                                URL.revokeObjectURL(url);
-                                                Livewire.dispatch('success', ['All logs downloaded.']);
-                                            }).finally(() => {
-                                                downloadingAllLogs = false;
-                                                open = false;
-                                            });
-                                        "
-                                            :disabled="downloadingAllLogs"
-                                            :class="{ 'opacity-50 cursor-not-allowed': downloadingAllLogs }"
-                                            class="listbox-option">
-                                            <span x-show="!downloadingAllLogs" class="flex-1 text-left">Download full log (with debug)</span>
-                                            <span x-show="downloadingAllLogs" class="flex items-center gap-2">
-                                                <svg class="w-4 h-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                </svg>
-                                                Downloading...
-                                            </span>
-                                        </button>
-                                    @endcan
-                                </div>
-                            </x-table.dropdown>
-                            </div>
-                            <div class="logs-viewer-meta">
-                                <span x-show="searchQuery.trim()" x-text="matchCount + ' matches'"
-                                    class="text-xs text-neutral-500 whitespace-nowrap"></span>
-                            </div>
+    }" @keydown.window="handleFindShortcut($event)"
+>
+
+                {{-- The run: what was deployed, how it went, what to do next. --}}
+                {{-- The run (the look of x-ui.section, with its own title block): "← All deployments", then the state mark and the
+                     title (two lines at most); the facts on the right. --}}
+                @php
+                    // A skipped image scan is worth a notice, but not when scanning is simply turned off on the server.
+                    $scanSkippedNotice = $deployment->isImageScanSkipped() && $imageScanGate
+                        && data_get($deployment->scan_gate_result, 'error') !== \App\Enums\ImageScanErrorCode::ScanningOff->value;
+                    $hasNotice = $this->hostKeyChangedSourceUrl || ($blocked && $imageScanGate) || ($status === 'failed' && $failedStep)
+                        || $scanSkippedNotice;
+                @endphp
+                <section class="application-settings-section ui-section" data-deployment-header data-settings-section-title="{{ $title }}">
+                    <header @class(['is-collapsed' => ! $hasNotice])>
+                        {{-- Its own row on top; the title and the facts share the row under it, centred. --}}
+                        <a href="{{ $base }}" {{ wireNavigate() }} class="dep-back"><x-reicon name="arrow-right" class="size-3.5 rotate-180" />All deployments</a>
+                        <div class="dep-head">
+                            <div class="dep-head-title">
+                                <span class="dep-head-mark dep-pa--{{ $stateMark }}" title="{{ $stateLabel }}"><span class="dep-pa-mark" style="--p: {{ $stateFill }}" aria-hidden="true"></span></span>
+                                <h3 title="{{ $title }}">{{ $title }}</h3>
                             </div>
                         </div>
-                    </div>
-                    <div id="logsContainer" @scroll="handleScroll" @wheel="handleWheel"
-                        @touchstart="handleTouchStart" @touchmove="handleTouchMove" @keydown="handleKeyScroll" tabindex="0"
-                        class="logs-viewer-viewport flex min-h-40 flex-1 flex-col overflow-y-auto overflow-x-hidden scrollbar">
-                        <div id="logs" class="flex min-w-0 flex-col font-logs text-[11px] leading-relaxed sm:text-xs">
-                            <div x-show="searchQuery.trim() && matchCount === 0"
-                                class="py-2 text-neutral-500">
-                                No matches found.
+                        <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                        <dl class="dep-facts">
+                            <div>
+                                <dt>Status</dt>
+                                <dd class="dep-status dep-pa--{{ $stateMark }}">{{ $stateLabel }}</dd>
                             </div>
-                            @forelse ($this->logLines as $line)
-                                @php
-                                    $lineContent = (isset($line['command']) && $line['command'] ? '[CMD]: ' : '') . trim($line['line']);
-                                    $searchableContent = $line['timestamp'] . ' ' . $lineContent;
-                                @endphp
-                                <div data-log-line data-log-content="{{ $searchableContent }}"
-                                    @class([
-                                        'mt-2' => isset($line['command']) && $line['command'],
-                                        'log-line logs-viewer-line',
-                                    ])>
-                                    <span x-show="showTimestamps"
-                                        class="logs-viewer-timestamp">{{ $line['timestamp'] }}</span>
-                                    <span data-line-text="{{ $lineContent }}"
-                                        @class([
-                                            'text-success dark:text-warning' => $line['hidden'],
-                                            'text-red-500' => $line['stderr'],
-                                            'font-bold' => isset($line['command']) && $line['command'],
-                                            'logs-viewer-line-text',
-                                        ])>{{ $lineContent }}</span>
+                            <div>
+                                <dt>Started</dt>
+                                <dd title="{{ formatDateInServerTimezone($deployment->created_at, $server) }}">
+                                    {{ \Carbon\Carbon::parse($deployment->created_at)->diffForHumans() }}</dd>
+                            </div>
+                            <div>
+                                <dt>{{ $running ? 'Running for' : 'Took' }}</dt>
+                                <dd class="tabular-nums">{{ $took ?? 'Waiting' }}</dd>
+                            </div>
+                            <div>
+                                <dt>Trigger</dt>
+                                <dd>{{ $trigger }}</dd>
+                            </div>
+                            @if ($isImage)
+                                <div class="min-w-0">
+                                    <dt>Image</dt>
+                                    <dd class="truncate" title="{{ $image }}">{{ $image }}</dd>
                                 </div>
-                            @empty
-                                <span class="mb-2 font-logs text-neutral-400">No logs yet.</span>
-                            @endforelse
+                            @else
+                                <div class="min-w-0">
+                                    <dt>Commit</dt>
+                                    <dd class="truncate">
+                                        @if ($commitUrl)
+                                            <a href="{{ $commitUrl }}" target="_blank" rel="noopener noreferrer" class="dep-link font-mono">{{ substr($commit, 0, 7) }}</a>
+                                        @else
+                                            <span class="font-mono">{{ $isSha ? substr($commit, 0, 7) : $commit }}</span>
+                                        @endif
+                                        @if ($application->git_branch)
+                                            <span class="text-neutral-500 dark:text-fg-faint">on {{ $application->git_branch }}</span>
+                                        @endif
+                                    </dd>
+                                </div>
+                            @endif
+                            <div class="min-w-0">
+                                <dt>Server</dt>
+                                <dd class="truncate">{{ $serverName }}</dd>
+                            </div>
+                        </dl>
+                        @if ($running)
+                            <livewire:project.application.deployment-navbar :application_deployment_queue="$deployment"
+                                wire:key="deployment-actions-{{ $deployment_uuid }}-{{ $status }}" />
+                        @endif
+                        </div>
+                    </header>
+                    @if ($hasNotice)
+                    <div class="application-settings-section-body" wire:key="deployment-notice" x-data x-init="window.depReveal?.($el)">
+
+
+
+                    @if ($this->hostKeyChangedSourceUrl)
+                        <x-callout type="danger" title="The SSH host key of the Git host changed" class="mt-4">
+                            The Git host sent an SSH host key that is not the saved or published key. This can be an attack. Ask the
+                            administrator of the Git host if the key changed. Then fetch the current key, compare its
+                            fingerprint with the fingerprint from the administrator, and accept it only if they are the same.
+                            <a href="{{ $this->hostKeyChangedSourceUrl }}#ssh-host-keys" {{ wireNavigate() }}
+                                class="font-medium underline underline-offset-2">Open SSH host keys</a>
+                        </x-callout>
+                    @elseif ($blocked && $imageScanGate)
+                        {{-- The image scan stopped it: say why and offer the two ways on. --}}
+                        <div class="dep-failure" data-deployment-failure>
+                            <span class="dep-failure-icon"><x-reicon name="shield-alert" class="size-4" /></span>
+                            <div class="min-w-0 flex-1">
+                                <p class="dep-failure-title">{{ data_get($imageScanGate, 'result.headline') }}</p>
+                                @if (filled($imageScanGate['action']))
+                                    <p class="dep-failure-text">{{ $imageScanGate['action'] }}</p>
+                                @endif
+                                @foreach (array_slice((array) data_get($imageScanGate, 'result.top', []), 0, 3) as $finding)
+                                    <p class="dep-failure-text">
+                                        <span class="font-medium text-neutral-800 dark:text-fg">{{ data_get($finding, 'display_id') }}</span>
+                                        · {{ data_get($finding, 'package') }} {{ data_get($finding, 'version') }}
+                                        @if (filled(data_get($finding, 'fixed_in')))
+                                            · fixed in {{ data_get($finding, 'fixed_in') }}
+                                        @endif
+                                    </p>
+                                @endforeach
+                            </div>
+                            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                <x-ui.button size="sm" variant="ghost" x-on:click="showError()">Show in log</x-ui.button>
+                                <x-ui.button size="sm" navigate :href="route('project.application.vulnerabilities', [
+                                    'project_uuid' => $application->environment->project->uuid,
+                                    'environment_uuid' => $application->environment->uuid,
+                                    'application_uuid' => $application->uuid,
+                                ])">Open Security</x-ui.button>
+                                @can('update', $application)
+                                    <x-ui.button size="sm" variant="danger" wire:click="deployAnyway" loading-target="deployAnyway">Deploy anyway</x-ui.button>
+                                @endcan
+                            </div>
+                            @cannot('update', $application)
+                                <p class="dep-failure-text basis-full pl-10">Ask someone with write access to deploy anyway.</p>
+                            @endcannot
+                        </div>
+                    @elseif ($status === 'failed' && $failedStep)
+                        @php
+                            $why = \App\Support\DeploymentFailure::explain($run['error'], $failedStep['key'], $failedStep['label'], $commit);
+                            $routeParams = ['project_uuid' => $application->environment->project->uuid, 'environment_uuid' => $application->environment->uuid, 'application_uuid' => $application->uuid];
+                        @endphp
+                        {{-- Why it failed in plain words, what to do, the button that helps; the raw error below it. --}}
+                        <div class="dep-failure" data-deployment-failure>
+                            <span class="dep-failure-icon"><x-reicon name="alert-circle" class="size-4" /></span>
+                            <div class="dep-failure-body">
+                                <p class="dep-failure-title">{{ $why['title'] }}<span class="dep-failure-step">at {{ $failedStep['label'] }}</span></p>
+                                <p class="dep-failure-hint">{{ $why['hint'] }}</p>
+                                @if (filled($run['error']))
+                                    <pre class="dep-failure-raw font-logs" title="{{ $run['error'] }}">{{ Str::limit($run['error'], 400) }}</pre>
+                                @endif
+                            </div>
+                            <div class="dep-failure-actions">
+                                <x-ui.button size="sm" x-on:click="showError()"><x-reicon name="file-content" class="size-3.5" />Show in log</x-ui.button>
+                                @can('deploy', $application)
+                                    @if ($why['action'] === 'latest')
+                                        <x-ui.button size="sm" variant="primary" wire:click="deployLatest" loading-target="deployLatest"><x-reicon name="rocket" class="size-3.5" />Deploy latest commit</x-ui.button>
+                                    @elseif ($why['action'] === 'retry')
+                                        <x-ui.button size="sm" variant="primary" wire:click="redeploy" loading-target="redeploy"><x-reicon name="restart" class="size-3.5" />Try again</x-ui.button>
+                                    @endif
+                                @endcan
+                                @if ($why['action'] === 'source')
+                                    <x-ui.button size="sm" variant="primary" :href="route('project.application.source', $routeParams)" navigate>Open Git source</x-ui.button>
+                                @elseif ($why['action'] === 'server' && $server)
+                                    <x-ui.button size="sm" variant="primary" :href="route('server.show', ['server_uuid' => $server->uuid])" navigate>Open server</x-ui.button>
+                                @elseif ($why['action'] === 'healthcheck')
+                                    <x-ui.button size="sm" variant="primary" :href="route('project.application.healthcheck', $routeParams)" navigate>Open health check</x-ui.button>
+                                @endif
+                            </div>
+                        </div>
+                    @elseif ($scanSkippedNotice)
+                        <x-callout type="warning" title="Not scanned" class="mt-4">
+                            {{ data_get($imageScanGate, 'result.headline') }}
+                            <a href="{{ route('project.application.vulnerabilities', [
+                                'project_uuid' => $application->environment->project->uuid,
+                                'environment_uuid' => $application->environment->uuid,
+                                'application_uuid' => $application->uuid,
+                            ]) }}" {{ wireNavigate() }} class="font-medium underline underline-offset-2">Open Security</a>
+                        </x-callout>
+                    @endif
+                    </div>
+                    @endif
+                </section>
+
+                {{-- Time vs estimate: each step on one time axis. Estimate (dashed): its median time in the last deployments, one
+                     after the other. Actual: when it ran and how long; the part over its plan is orange. While it runs: a
+                     line for now, the steps still to come where they will run, and the expected end (ETA). --}}
+                @if (count($steps) > 0)
+                    @php
+                        // All times in ms.
+                        $planOf = $plan['plan'];
+                        $hasPlan = collect($steps)->contains(fn ($step) => isset($planOf[$step['key']]));
+                        $delta = fn (int $d) => ($d < 0 ? '−' : '+').$fmt(abs($d));
+                        $elapsed = (int) ($run['total_ms'] ?? 0);
+                        // Estimate: the steps one after the other. Projection: a step still to come starts when the one before ends.
+                        $rows = [];
+                        $planAt = 0;
+                        $nextFree = 0;
+                        foreach ($steps as $step) {
+                            // A step a failed run never reached has no estimate here: the chart and the total stay the run's own.
+                            $p = $step['state'] === 'notrun' ? null : ($planOf[$step['key']] ?? null);
+                            $row = ['step' => $step, 'plan' => $p, 'planAt' => $planAt];
+                            if ($step['state'] === 'waiting') {
+                                $row['at'] = max($elapsed, $nextFree);
+                                $row['ms'] = $p ?? 0;
+                            } else {
+                                $row['at'] = (int) ($step['offset_ms'] ?? 0);
+                                $row['ms'] = (int) ($step['ms'] ?? 0);
+                            }
+                            // A step that runs takes at least its estimate.
+                            $nextFree = $row['at'] + ($step['state'] === 'running' ? max($row['ms'], $p ?? 0) : $row['ms']);
+                            $planAt += $p ?? $row['ms'];
+                            $rows[] = $row;
+                        }
+                        $planTotal = $hasPlan ? $planAt : null;
+                        $end = $running ? $nextFree : $elapsed;
+                        // The difference with the estimate, when the deployment finished. While it runs there is no expected end: the
+                        // estimate is the only forecast.
+                        $gap = $planTotal !== null && $status === 'finished' ? $end - $planTotal : null;
+                        // Room on the right for the playhead between two polls; the same while it runs and after, so the end does
+                        // not zoom the chart.
+                        $axisEnd = (int) ceil(max(1, $planTotal ?? 0, $end, $elapsed) * 1.2);
+                        $tick = collect([100, 200, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000, 600000, 900000, 1800000, 3600000])
+                            ->first(fn ($t) => $axisEnd / $t <= 7) ?? 3600000;
+                        // A place on the axis: ms against the axis length in --axis (on .dep-pa). When a poll makes the axis
+                        // longer, --axis glides to the new length and every bar, line, label and the grid move with it.
+                        // (Plain calc(): a browser animates it, not min().)
+                        $pct = fn (int|float $ms) => 'calc('.max(0, (int) round($ms)).' * 100% / var(--axis))';
+                        // The marker of the end, after the end only: green when it finished, red when it stopped. While it
+                        // runs the chart shows the estimate and now.
+                        // The end is on the estimate when it is within 3 % of it (at least 250 ms): the summary says "as
+                        // estimated" and the chart shows one line and one tag, not two times that are almost the same.
+                        $near = $planTotal !== null ? max(250, (int) round($planTotal * 0.03)) : 250;
+                        $onEstimate = ! $running && $planTotal !== null && abs($end - $planTotal) < $near;
+                        [$endLabel, $endTone] = $status === 'finished' ? ['Finished', 'is-done'] : ['Stopped', 'is-bad'];
+                    @endphp
+                    @php
+                        $timingInfo = 'How long each step took. '.($hasPlan
+                            ? 'The estimate of a step is its usual time in the last '.$plan['runs'].' '.Str::plural('deployment', $plan['runs']).' of this application; the part over it is orange.'
+                            : 'There is no estimate yet: it comes from earlier deployments of this application.')
+                            .' Click a step to open its log.';
+                    @endphp
+                    <x-ui.section class="dep-pa-card" title="Timing" :info="$timingInfo">
+                        <x-slot:actions>
+                            <span class="dep-pa-sum">
+                                <b data-ph="elapsed">{{ $fmt($elapsed) }}</b>{{ ($running ? ' so far' : '').($planTotal !== null ? ' of '.$fmt($planTotal).' estimated' : '') }}
+                                @if ($gap !== null)
+                                    <span class="dep-pa-sep" aria-hidden="true">·</span>
+                                    <span data-ph="gap" @class(['dep-pa-gap', 'is-late' => $gap >= $near, 'is-early' => $gap <= -$near])>{{ abs($gap) < $near ? 'as estimated' : $fmt(abs($gap)).' '.($gap > 0 ? 'slower' : 'faster') }}</span>
+                                @endif
+                            </span>
+                        </x-slot:actions>
+
+                        {{-- The playhead: while it runs, the now line, the bar of the running step, its time and the elapsed time
+                             move every frame from the clock (resources/js/deployment-playhead.js); a poll brings the rest. --}}
+                        <div @class(['dep-pa dep-pa-frame', 'is-on-estimate' => $onEstimate]) style="--axis: {{ $axisEnd }}; --tick-ms: {{ $tick }}" x-data="depPlayhead" data-uuid="{{ $deployment_uuid }}"
+                            data-live="{{ $running && $run['origin_ms'] ? '1' : '0' }}" data-origin="{{ $run['origin_ms'] }}"
+                            data-server-now="{{ (int) now()->getTimestampMs() }}" data-plan-total="{{ $planTotal }}" data-near="{{ $near }}">
+                            <div class="dep-pa-row is-head">
+                                <span class="dep-pa-k">Step</span>
+                                <span class="dep-pa-track">
+                                    @for ($t = $tick; $t < $axisEnd; $t += $tick)
+                                        <span class="dep-pa-tick" data-l="{{ (int) round($t) }}" style="left: {{ $pct($t) }}">{{ $fmt($t) }}</span>
+                                    @endfor
+                                </span>
+                            </div>
+                            <div class="dep-pa-body">
+                                {{-- Lines over all rows: the estimate, after the end the end and the band to a later end, while it
+                                     runs now. --}}
+                                <div class="dep-pa-marks" aria-hidden="true">
+                                    @if ($planTotal !== null && ! $running && $end > $planTotal)
+                                        <span class="dep-pa-band" data-l="{{ (int) round($planTotal) }}" data-r="{{ (int) round($end) }}" style="left: {{ $pct($planTotal) }}; width: calc({{ $pct($end) }} - {{ $pct($planTotal) }})"></span>
+                                    @endif
+                                    @if ($planTotal !== null)
+                                        <span class="dep-pa-vline is-plan" data-estimate data-l="{{ (int) round($planTotal) }}" style="left: {{ $pct($planTotal) }}"></span>
+                                    @endif
+                                    @unless ($running)
+                                        <span class="dep-pa-vline is-end {{ $endTone }}" data-l="{{ (int) round($end) }}" style="left: {{ $pct($end) }}"></span>
+                                    @endunless
+                                    @if ($running)
+                                        <span class="dep-pa-vline is-now" data-ph="now" data-l="{{ (int) round($elapsed) }}" style="left: {{ $pct($elapsed) }}"></span>
+                                    @endif
+                                </div>
+                                @foreach ($rows as $row)
+                                    @php
+                                        $step = $row['step'];
+                                        $state = $step['state'] === 'failed' && $step['key'] === 'scan' && $blocked ? 'blocked' : $step['state'];
+                                        $p = $row['plan'];
+                                        $within = $p === null ? $row['ms'] : min($row['ms'], $p);
+                                        $over = $p === null ? 0 : max(0, $row['ms'] - $p);
+                                        // The difference with the estimate, when it is worth a badge (100ms or more).
+                                        $d = $p !== null && in_array($step['state'], ['done', 'running'], true) && abs($row['ms'] - $p) >= 100 ? $row['ms'] - $p : null;
+                                        // A step that has not started: its time sits at the end of its estimate (it does not move with the
+                                        // playhead); the others after their bar.
+                                        $tail = $state === 'waiting' && $p !== null ? $row['planAt'] + $p : max($row['at'] + $row['ms'], $p !== null ? $row['planAt'] + $p : 0);
+                                        // The pie in the circle: how far the step is (a running step against its estimate).
+                                        $progress = match ($state) {
+                                            'waiting', 'skipped', 'notrun' => 0,
+                                            'running' => $p ? round(min(0.9, max(0.1, $row['ms'] / max(1, $p))), 2) : 0.5,
+                                            'cancelled' => 0.5,
+                                            default => 1,
+                                        };
+                                    @endphp
+                                    <button type="button" wire:key="timing-{{ $step['key'] }}" data-step-key="{{ $step['key'] }}" x-data x-init="window.depEnter?.($el)" class="dep-pa-row dep-pa--{{ $state }}" x-on:click="openStep('{{ $step['key'] }}')" title="Open the log of {{ $step['label'] }}">
+                                        <span class="dep-pa-k">
+                                            <span class="dep-pa-mark" style="--p: {{ $progress }}" aria-hidden="true"></span>
+                                            <span class="dep-pa-name">{{ $step['label'] }}</span>
+                                        </span>
+                                        <span class="dep-pa-track">
+                                            @if ($p !== null)
+                                                <span class="dep-pa-plan" data-l="{{ (int) round($row['planAt']) }}" data-w="{{ (int) round($p) }}" style="left: {{ $pct($row['planAt']) }}; width: {{ $pct($p) }}"></span>
+                                            @endif
+                                            @if ($state === 'waiting')
+                                                <span class="dep-pa-bar is-next" data-ph="next" data-ms="{{ $row['ms'] }}" data-plan-at="{{ $row['planAt'] }}" data-l="{{ (int) round($row['at']) }}" data-w="{{ (int) round($row['ms']) }}" style="left: {{ $pct($row['at']) }}; width: {{ $pct($row['ms']) }}"></span>
+                                            @elseif ($state === 'notrun')
+                                            @else
+                                                <span class="dep-pa-bar" @if ($state === 'running') data-ph="within" @endif data-l="{{ (int) round($row['at']) }}" data-w="{{ (int) round($within) }}" style="left: {{ $pct($row['at']) }}; width: {{ $pct($within) }}"></span>
+                                                @if ($over > 0 || $state === 'running')
+                                                    <span class="dep-pa-bar is-over" @if ($state === 'running') data-ph="over" @endif data-l="{{ (int) round($row['at'] + $within) }}" data-w="{{ (int) round($over) }}" style="left: {{ $pct($row['at'] + $within) }}; width: {{ $pct($over) }}{{ $over > 0 ? '' : '; display: none' }}"></span>
+                                                @endif
+                                            @endif
+                                            <span class="dep-pa-val" data-l="{{ (int) round($tail) }}" data-x=" + 0.5rem" style="left: calc({{ $pct($tail) }} + 0.5rem)"
+                                                @if ($state === 'running') data-ph="val" data-at="{{ $row['at'] }}" data-plan="{{ $p }}" data-plan-at="{{ $row['planAt'] }}" @elseif ($state === 'waiting') data-ph="next-val" @endif>
+                                                <span data-ph-text>{{ $state === 'waiting' ? $fmt($p) : ($state === 'notrun' ? 'Not run' : $fmt($row['ms'])) }}</span>
+                                                @if ($state === 'blocked')
+                                                    <span class="dep-pa-badge is-late">Blocked</span>
+                                                @elseif ($state === 'failed')
+                                                    <span class="dep-pa-badge is-bad">Failed</span>
+                                                @elseif ($state === 'running' && $p !== null)
+                                                    <span data-ph-delta @class(['dep-pa-badge', 'is-late' => ($d ?? 0) > 0, 'is-early' => ($d ?? 0) < 0]) @if ($d === null || $d < 100) hidden @endif>{{ $d !== null ? $delta($d) : '' }}</span>
+                                                @elseif ($d !== null)
+                                                    <span @class(['dep-pa-badge', 'is-late' => $d > 0, 'is-early' => $d < 0])>{{ $delta($d) }}</span>
+                                                @endif
+                                            </span>
+                                        </span>
+                                    </button>
+                                @endforeach
+                            </div>
+                            <div class="dep-pa-row is-foot">
+                                <span class="dep-pa-k dep-pa-legend">
+                                    @if ($hasPlan)<span><i class="is-plan"></i>Estimate</span>@endif
+                                    <span><i class="is-actual"></i>This deployment</span>
+                                    @if ($hasPlan)<span><i class="is-over"></i>Over the estimate</span>@endif
+                                </span>
+                                <span class="dep-pa-track">
+                                    @php
+                                        $marks = collect([
+                                            // Text, place, tone, is it the estimate, what it means (on hover).
+                                            $planTotal !== null ? ['Estimate '.$fmt($planTotal), $planTotal, 'is-plan', true, 'The usual time of this deployment, from the last '.$plan['runs'].' '.Str::plural('deployment', $plan['runs']).' of this application'] : null,
+                                            $running ? null : [$endLabel.' '.$fmt($end), $end, $endTone, false, null],
+                                        ])->filter()->sortBy(1)->values();
+                                    @endphp
+                                    @php
+                                        // A marker hangs under its line, centred, with a pointer up to the line. Two markers close together
+                                        // share one tag with a pointer at each line.
+                                        $close = $marks->count() > 1 && ($marks[1][1] - $marks[0][1]) / $axisEnd < 0.1;
+                                    @endphp
+                                    @if ($close)
+                                        {{-- Two markers close together: one tag under both lines, a pointer at each. --}}
+                                        <span class="dep-pa-pair" @if ($running) data-ph="pair" @endif data-l="{{ (int) round($marks[0][1]) }}" data-r="{{ (int) round($marks[1][1]) }}" style="left: {{ $pct($marks[0][1]) }}; width: calc({{ $pct($marks[1][1]) }} - {{ $pct($marks[0][1]) }})">
+                                            <i class="dep-pa-stem {{ $marks[0][2] }}" @if ($marks[0][3]) data-estimate @endif style="left: 0"></i>
+                                            <i class="dep-pa-stem {{ $marks[1][2] }}" @if ($marks[1][3]) data-estimate @endif style="right: 0"></i>
+                                            <span @class(['dep-pa-chip is-pair', 'is-right' => $marks[1][1] / $axisEnd > 0.7])>
+                                                <span class="dep-pa-tone {{ $marks[0][2] }}" @if ($marks[0][3]) data-estimate @endif @if ($marks[0][4]) title="{{ $marks[0][4] }}" @endif @if ($running && ! $marks[0][3]) data-ph="end-text" @endif>{{ $marks[0][0] }}</span><span class="dep-pa-pair-sep" aria-hidden="true">·</span><span class="dep-pa-tone {{ $marks[1][2] }}" @if ($marks[1][3]) data-estimate @endif @if ($marks[1][4]) title="{{ $marks[1][4] }}" @endif @if ($running && ! $marks[1][3]) data-ph="end-text" @endif>{{ $marks[1][0] }}</span>
+                                            </span>
+                                        </span>
+                                    @else
+                                        @foreach ($marks as [$text, $at, $tone, $isEstimate, $meaning])
+                                            <span class="dep-pa-pin {{ $tone }}" @if ($isEstimate) data-estimate @endif @if ($running && ! $isEstimate) data-ph="end-pin" @endif data-l="{{ (int) round($at) }}" style="left: {{ $pct($at) }}"><span class="dep-pa-chip" @if ($meaning) title="{{ $meaning }}" @endif @if ($running && ! $isEstimate) data-ph="end-text" @endif>{{ $text }}</span></span>
+                                        @endforeach
+                                    @endif
+                                </span>
+                            </div>
+                        </div>
+                    </x-ui.section>
+
+                    @include('livewire.project.application.deployment.usage')
+                @endif
+
+                {{-- Logs: its own section, with the controls in its header as on Proxy › Logs (search, follow, the view,
+                     Display options, Actions). Steps: a row per step (GitHub Actions style) that opens to its numbered
+                     lines; Raw logs: every line as written. --}}
+                <x-ui.section title="Logs" info="The lines of each step. Raw logs shows every line as the deployment wrote it. Copied and downloaded logs hide secrets."
+                    class="logs-settings-section dep-logs-section">
+                    <x-slot:actions>
+                        <x-table.search pill duotone placeholder="Find in logs" data-dep-search x-model.debounce.300ms="searchQuery" />
+                        <span class="ui-logs-match-count" x-cloak x-show="searchQuery.trim()" x-text="matchCount + (matchCount === 1 ? ' match' : ' matches')" aria-live="polite"></span>
+                        @if ($isKeepAliveOn)
+                            <x-ui.button size="sm" square label="Follow the log" x-on:click="toggleScroll"
+                                x-bind:class="alwaysScroll && 'button-highlighted'" x-bind:aria-pressed="alwaysScroll ? 'true' : 'false'">
+                                <svg class="size-4" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-5-5 5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                            </x-ui.button>
+                        @endif
+                        <span class="mx-1 h-5 w-px bg-neutral-200 dark:bg-white/[0.08]" aria-hidden="true"></span>
+                        <x-ui.menu size="sm" label="Display options" panel-class="ui-logs-menu w-52">
+                            <x-slot:trigger>
+                                <x-ui.button size="sm"><x-reicon name="settings" variant="duotone" class="size-4" />Display options</x-ui.button>
+                            </x-slot:trigger>
+                            <x-ui.menu.heading>View</x-ui.menu.heading>
+                            @foreach (['steps' => 'Steps', 'raw' => 'Raw logs'] as $viewKey => $viewLabel)
+                                <x-ui.menu.item :checked="false" radio keep-open x-bind:aria-checked="view === '{{ $viewKey }}' ? 'true' : 'false'"
+                                    x-on:click="view = '{{ $viewKey }}'">
+                                    <span>{{ $viewLabel }}</span>
+                                    <x-slot:check><x-reicon name="check" class="ui-menu-check usage-range-check" /></x-slot:check>
+                                </x-ui.menu.item>
+                            @endforeach
+                            <x-ui.menu.separator />
+                            <x-ui.menu.heading>Show</x-ui.menu.heading>
+                            <x-ui.menu.item :checked="false" keep-open x-bind:aria-checked="showTimestamps ? 'true' : 'false'"
+                                x-on:click="showTimestamps = !showTimestamps">
+                                <span>Timestamps</span>
+                                <x-slot:check><x-ui.option-check /></x-slot:check>
+                            </x-ui.menu.item>
+                            @can('update', $application)
+                                <x-ui.menu.item :checked="$is_debug_enabled" keep-open wire:click="toggleDebug">
+                                    <span>Debug logs</span>
+                                    <x-slot:check><x-ui.option-check /></x-slot:check>
+                                </x-ui.menu.item>
+                            @endcan
+                        </x-ui.menu>
+                        <x-ui.menu hover size="sm" label="Log actions" panel-class="ui-logs-menu w-60">
+                            <x-slot:trigger>
+                                <x-ui.button size="sm">Actions <x-reicon name="chevron-down" class="size-3.5" /></x-ui.button>
+                            </x-slot:trigger>
+                            <x-ui.menu.item icon="copy" x-on:click="copyLogs()">Copy logs</x-ui.menu.item>
+                            <x-ui.menu.item icon="download" x-on:click="downloadLogs()">Download visible logs</x-ui.menu.item>
+                            @can('update', $application)
+                                <x-ui.menu.item icon="download" x-bind:disabled="downloadingAll" x-on:click="downloadAll()">
+                                    <span x-text="downloadingAll ? 'Downloading full log' : 'Download full log (with debug)'">Download full log (with debug)</span>
+                                </x-ui.menu.item>
+                            @endcan
+                            <x-ui.menu.item icon="external-link" x-on:click="makeFullscreen()">
+                                <span x-text="fullscreen ? 'Exit full screen' : 'Full screen'">Full screen</span>
+                            </x-ui.menu.item>
+                            <x-ui.menu.separator />
+                            <p class="ui-logs-menu-note">Copied and downloaded logs hide secrets.</p>
+                        </x-ui.menu>
+                    </x-slot:actions>
+
+                <div id="screen" :class="fullscreen ? 'fullscreen flex flex-col' : ''">
+                    <div class="logs-viewer dep-log flex min-h-0 w-full flex-col overflow-hidden"
+                        :class="fullscreen ? 'h-full' : 'rounded-xl border'">
+                        <div class="dep-log-fullbar" x-cloak x-show="fullscreen">
+                            <span>Logs</span>
+                            <x-ui.button size="sm" x-on:click="makeFullscreen()">Exit full screen</x-ui.button>
+                        </div>
+
+                        <div id="logsContainer" @scroll="handleScroll" @wheel="handleWheel"
+                            @touchstart="handleTouchStart" @touchmove="handleTouchMove" @keydown="handleKeyScroll" tabindex="0"
+                            class="dep-log-viewport scrollbar" :class="fullscreen && 'dep-log-viewport--full'">
+                            <div id="logs" class="dep-log-lines flex min-w-0 flex-col" :class="view === 'raw' && 'is-raw'">
+                                @foreach ($steps as $step)
+                                    @php
+                                        $key = $step['key'];
+                                        $time = match ($step['state']) {
+                                            'done' => $fmt($step['ms']),
+                                            'running' => $fmt($step['ms']) ?: 'Running',
+                                            'waiting' => 'Waiting',
+                                            'skipped' => 'Skipped',
+                                            'notrun' => 'Not run',
+                                            default => $stepState($step).($step['ms'] !== null ? ' · '.$fmt($step['ms']) : ''),
+                                        };
+                                    @endphp
+                                    @php
+                                        $markState = $step['state'] === 'failed' && $key === 'scan' && $blocked ? 'blocked' : $step['state'];
+                                        $markFill = match ($step['state']) { 'waiting', 'skipped', 'notrun' => 0, 'running', 'cancelled' => 0.5, default => 1 };
+                                    @endphp
+                                    <div x-init="window.depEnter?.($el)" @class(['dep-step', 'dep-step--'.$step['state'], 'dep-pa--'.$markState, 'is-last' => $loop->last]) data-step="{{ $key }}" data-step-state="{{ $step['state'] }}"
+                                        wire:key="step-{{ $deployment_uuid }}-{{ $key }}">
+                                        <button type="button" class="dep-step-head" x-on:click="toggleStep('{{ $key }}')"
+                                            :aria-expanded="isOpen('{{ $key }}') ? 'true' : 'false'" @disabled($step['lines'] === 0)>
+                                            <x-reicon name="chevron-down" class="dep-step-chevron" ::class="isOpen('{{ $key }}') || '-rotate-90'" />
+                                            <span class="dep-pa-mark" style="--p: {{ $markFill }}" aria-hidden="true"></span>
+                                            <span class="dep-step-label">
+                                                <span class="dep-step-name">{{ $step['label'] }}</span>
+                                                <span class="dep-step-matches" x-cloak x-show="searchQuery.trim()"
+                                                    x-text="(stepMatches['{{ $key }}'] ?? 0) + ((stepMatches['{{ $key }}'] ?? 0) === 1 ? ' match' : ' matches')"></span>
+                                            </span>
+                                            <span class="dep-step-time">{{ $time }}</span>
+                                        </button>
+                                        @if ($step['lines'] > 0)
+                                            <div class="dep-step-body font-logs" style="--gutter: {{ strlen((string) count($stepLines[$key] ?? [])) }}ch" wire:ignore.self x-show="view === 'raw' || isOpen('{{ $key }}')"
+                                                @unless (in_array($step['state'], ['running', 'failed'], true)) x-cloak @endunless>
+                                                @foreach ($stepLines[$key] ?? [] as $index => $line)
+                                                    @php
+                                                        $isCommand = ! empty($line['command']);
+                                                        $lineText = trim($line['line']);
+                                                        $lineContent = ($isCommand ? '[CMD]: ' : '').$lineText;
+                                                        $searchableContent = $line['timestamp'].' '.$lineContent;
+                                                        // Tools also write normal progress to stderr (git, docker): only the failed step shows it as an error.
+                                                        $isError = $line['stderr'] && ! $isCommand && $step['state'] === 'failed';
+                                                    @endphp
+                                                    <div data-log-line data-line-index="{{ $index }}" data-log-content="{{ $searchableContent }}"
+                                                        @if ($isError) data-log-error @endif
+                                                        @class(['log-line logs-viewer-line', 'is-cmd' => $isCommand, 'is-error' => $isError, 'is-debug' => $line['hidden']])>
+                                                        <span x-show="showTimestamps" class="logs-viewer-timestamp">{{ $line['timestamp'] }}</span>
+                                                        {{-- Syntax colors; a search shows the plain text with its matches, an empty search the colors again. --}}
+                                                        <span data-line-text="{{ $lineText }}" class="logs-viewer-line-text">@if ($isError){{ $lineText }}@else{!! \App\Support\DeploymentSteps::highlight($lineText, $isCommand) !!}@endif</span>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endforeach
+                                @if (count($lines) === 0)
+                                    <p class="dep-log-empty">{{ $status === 'queued' ? 'Waiting in the queue. The log starts when the deployment starts.' : 'No logs yet.' }}</p>
+                                @endif
+                                <div x-show="searchQuery.trim() && matchCount === 0" x-cloak class="dep-log-empty">No matches found.</div>
+                            </div>
                         </div>
                     </div>
                 </div>
+                </x-ui.section>
             </div>
         </div>
-                </div>
-            </div>
-        </section>
+    </section>
 </div>

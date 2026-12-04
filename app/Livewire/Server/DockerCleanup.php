@@ -5,6 +5,7 @@ namespace App\Livewire\Server;
 use App\Jobs\DockerCleanupJob;
 use App\Models\DockerCleanupExecution;
 use App\Models\Server;
+use App\Support\ServerHealth;
 use Cron\CronExpression;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Carbon;
@@ -38,6 +39,21 @@ class DockerCleanup extends Component
 
     #[Validate('boolean')]
     public bool $disableApplicationImageRetention = false;
+
+    /** Schedule presets: key => [cron, label]. Custom shows the cron field. */
+    public const SCHEDULES = [
+        'hourly' => ['0 * * * *', 'Hourly'],
+        'daily' => ['0 0 * * *', 'Daily 00:00'],
+        'weekly' => ['0 0 * * 0', 'Sundays 00:00'],
+        'monthly' => ['0 0 1 * *', 'Monthly, 1st'],
+        'custom' => [null, 'Custom cron'],
+    ];
+
+    /** The optional steps of a cleanup, switched on the circuit: property => true when it deletes. */
+    private const OPTIONS = ['deleteUnusedVolumes', 'deleteUnusedNetworks', 'disableApplicationImageRetention'];
+
+    public string $schedule = 'custom';
+
 
     #[Computed]
     public function isCleanupStale(): bool
@@ -117,6 +133,7 @@ class DockerCleanup extends Component
             $this->deleteUnusedVolumes = $this->server->settings->delete_unused_volumes;
             $this->deleteUnusedNetworks = $this->server->settings->delete_unused_networks;
             $this->disableApplicationImageRetention = $this->server->settings->disable_application_image_retention;
+            $this->schedule = self::scheduleFor($this->dockerCleanupFrequency);
         }
     }
 
@@ -129,6 +146,110 @@ class DockerCleanup extends Component
         } catch (\Throwable $e) {
             return handleError($e, $this);
         }
+    }
+
+    public static function scheduleFor(string $frequency): string
+    {
+        $cron = VALID_CRON_STRINGS[$frequency] ?? $frequency;
+        foreach (self::SCHEDULES as $key => [$value]) {
+            if ($value === $cron) {
+                return $key;
+            }
+        }
+
+        return 'custom';
+    }
+
+    /** The Schedule dropdown of the circuit. Custom waits for the cron field and its Save. */
+    public function saveSchedule(string $schedule): void
+    {
+        if (! array_key_exists($schedule, self::SCHEDULES)) {
+            return;
+        }
+        $this->schedule = $schedule;
+        $cron = self::SCHEDULES[$schedule][0];
+        if ($cron !== null) {
+            $this->dockerCleanupFrequency = $cron;
+            $this->instantSave();
+        }
+    }
+
+    /** The Runs dropdown of the circuit: "always", or the disk usage in percent above which it runs. */
+    public function saveTrigger(string $trigger): void
+    {
+        if ($trigger === 'always') {
+            $this->forceDockerCleanup = true;
+        } elseif (ctype_digit($trigger) && (int) $trigger >= 1 && (int) $trigger <= 99) {
+            $this->forceDockerCleanup = false;
+            $this->dockerCleanupThreshold = (int) $trigger;
+        } else {
+            return;
+        }
+        $this->instantSave();
+    }
+
+    /** A switch on a branch of the circuit. */
+    public function toggleOption(string $option): void
+    {
+        if (! in_array($option, self::OPTIONS, true)) {
+            return;
+        }
+        $this->{$option} = ! $this->{$option};
+        $this->instantSave();
+    }
+
+    /** The Alpine expression that opens the Run cleanup dialog (the button of the top bar clicks it too). */
+    public const RUN_CLICK = "document.getElementById('cleanup-run-trigger')?.click()";
+
+    /**
+     * "Action required" of this page: the cleanup items of the server Overview (disk almost full, last cleanup failed)
+     * and a stalled schedule. Ignored items share the list of the Overview (settings.ignored_attention).
+     *
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>}
+     */
+    private function attention(): array
+    {
+        $fix = fn (array $item) => [...$item, 'href' => null, 'click' => self::RUN_CLICK, 'link' => 'Run cleanup'];
+        $health = ServerHealth::for($this->server);
+        $own = fn (array $list) => collect($list)->filter(fn (array $item) => in_array($item['key'], ['disk', 'cleanup'], true))->map($fix)->values()->all();
+        $items = $own($health->items);
+        $ignored = $own($health->ignored);
+        if (! isCloud() && $this->isCleanupStale) {
+            $stalled = $fix([
+                'key' => 'cleanup-stalled',
+                'tone' => 'warning',
+                'icon' => 'broom',
+                'title' => 'Docker cleanup may be stalled',
+                'reason' => 'The last cleanup ran '.($this->lastExecutionTime ?? 'at an unknown time').'.'
+                    .($this->isSchedulerHealthy ? '' : ' The scheduled job manager also looks inactive.')
+                    .' On the Coolify instance, run `php artisan cleanup:redis --clear-locks` to clear stale locks.',
+            ]);
+            $saved = (array) ($this->server->settings->ignored_attention ?? []);
+            isset($saved['cleanup-stalled'])
+                ? $ignored[] = [...$stalled, 'ignored' => (array) $saved['cleanup-stalled']]
+                : $items[] = $stalled;
+        }
+
+        return [$items, $ignored];
+    }
+
+    public function ignoreAttention(string $key): void
+    {
+        $this->authorize('update', $this->server);
+        if (! collect($this->attention()[0])->contains('key', $key)) {
+            return;
+        }
+        $ignored = (array) ($this->server->settings->ignored_attention ?? []);
+        $ignored[$key] = ['at' => now()->toIso8601String(), 'by' => auth()->user()?->name];
+        $this->server->settings->update(['ignored_attention' => $ignored]);
+    }
+
+    public function restoreAttention(string $key): void
+    {
+        $this->authorize('update', $this->server);
+        $ignored = (array) ($this->server->settings->ignored_attention ?? []);
+        unset($ignored[$key]);
+        $this->server->settings->update(['ignored_attention' => $ignored ?: null]);
     }
 
     public function manualCleanup()
@@ -166,7 +287,9 @@ class DockerCleanup extends Component
 
     public function render()
     {
-        return view('livewire.server.docker-cleanup');
+        [$attentionItems, $attentionIgnored] = $this->attention();
+
+        return view('livewire.server.docker-cleanup', ['attentionItems' => $attentionItems, 'attentionIgnored' => $attentionIgnored]);
     }
 
     /**

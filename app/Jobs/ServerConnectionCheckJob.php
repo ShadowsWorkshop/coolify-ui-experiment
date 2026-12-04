@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Events\ServerReachabilityChanged;
 use App\Helpers\SshMultiplexingHelper;
 use App\Models\Server;
+use App\Models\ServerConnectionFailure;
 use App\Services\ServerTransfer\ServerTransferClaimer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Process\ProcessResult;
@@ -96,6 +97,9 @@ class ServerConnectionCheckJob implements ShouldBeEncrypted, ShouldQueue
 
             // Check basic connectivity first
             $isReachable = $this->checkConnection();
+            if (! $isReachable) {
+                ServerConnectionFailure::record($this->server, 'automatic', $this->connectionError);
+            }
 
             if ($this->hostKeyChanged) {
                 // A failed host key check with the pinned key (an unreadable known_hosts file) is a normal connection error.

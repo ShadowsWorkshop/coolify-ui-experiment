@@ -1338,7 +1338,7 @@ function applicationParser(Application $resource, int $pull_request_id = 0, ?int
                         $resource->docker_compose_domains = json_encode(putComposeServiceDomain(
                             $domains,
                             $originalServiceName,
-                            $domainValue,
+                            withEveryBaseDomain($server, "$serviceNameForDomain-$uuid", $domainValue),
                             array_keys($services),
                         ));
                         $resource->save();
@@ -2742,7 +2742,7 @@ function serviceParser(Service $resource): Collection
                 // Only save fqdn to ServiceApplication, not ServiceDatabase
                 if ($isServiceApplication && is_null($savedService->fqdn)) {
                     // Save URL (with scheme) to database, not FQDN
-                    $savedService->fqdn = $url;
+                    $savedService->fqdn = withEveryBaseDomain($server, "$fqdnFor-$uuid", $url);
                     $savedService->save();
                 }
 
@@ -2821,7 +2821,7 @@ function serviceParser(Service $resource): Collection
                     $isCurrentService = $serviceExists && $serviceExists->id === $savedService->id;
                     if (! $envExists && ! $portSuffixedExists && ! $fqdnHasPort && $isCurrentService) {
                         // Save URL otherwise it won't work.
-                        $serviceExists->fqdn = $url;
+                        $serviceExists->fqdn = withEveryBaseDomain($server, str($fqdnFor)->replace('_', '-')->value()."-$uuid", $url);
                         $serviceExists->save();
                     }
                     // Create FQDN variable (use firstOrCreate to avoid overwriting values
@@ -2865,7 +2865,7 @@ function serviceParser(Service $resource): Collection
                     // Only set FQDN if it's for the current service being processed (prevent race conditions)
                     $isCurrentService = $serviceExists && $serviceExists->id === $savedService->id;
                     if (! $envExists && ! $portSuffixedExists && ! $fqdnHasPort && $isCurrentService) {
-                        $serviceExists->fqdn = $url;
+                        $serviceExists->fqdn = withEveryBaseDomain($server, str($urlFor)->replace('_', '-')->value()."-$uuid", $url);
                         $serviceExists->save();
                     }
                     // Create URL variable (use firstOrCreate to avoid overwriting values

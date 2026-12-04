@@ -109,35 +109,33 @@ it('links deployment commit hashes to the source commit page', function () {
     );
 });
 
-it('swaps the logs viewer to another deployment of the same application only', function () {
+it('links the older and newer deployment of the same application and numbers it', function () {
     $makeDeployment = fn (Application $application, string $uuid) => ApplicationDeploymentQueue::create([
         'application_id' => $application->id,
         'deployment_uuid' => $uuid,
         'server_id' => $this->server->id,
         'status' => ApplicationDeploymentStatus::FINISHED->value,
     ]);
-    $first = $makeDeployment($this->application, 'deploy-first');
-    $second = $makeDeployment($this->application, 'deploy-second');
+    $makeDeployment($this->application, 'deploy-first');
     $otherApplication = Application::factory()->create([
         'environment_id' => $this->environment->id,
         'destination_id' => $this->destination->id,
         'destination_type' => $this->destination->getMorphClass(),
     ]);
-    $foreign = $makeDeployment($otherApplication, 'deploy-foreign');
+    $makeDeployment($otherApplication, 'deploy-foreign');
+    $second = $makeDeployment($this->application, 'deploy-second');
+    $makeDeployment($this->application, 'deploy-third');
 
     Livewire::test(Show::class, [
         'project_uuid' => $this->project->uuid,
         'environment_uuid' => $this->environment->uuid,
         'application_uuid' => $this->application->uuid,
-        'deployment_uuid' => $first->deployment_uuid,
+        'deployment_uuid' => $second->deployment_uuid,
     ])
-        ->assertSet('deployment_uuid', 'deploy-first')
-        ->call('selectDeployment', $second->deployment_uuid)
-        ->assertSet('deployment_uuid', 'deploy-second')
-        ->assertSet('application_deployment_queue.id', $second->id)
-        ->assertDispatched('deploymentSelected', deploymentUuid: 'deploy-second')
-        ->call('selectDeployment', $foreign->deployment_uuid)
-        ->assertSet('deployment_uuid', 'deploy-second');
+        ->assertSee('Deployment #2')
+        ->assertSeeHtml('/deployment/deploy-first"')
+        ->assertSeeHtml('/deployment/deploy-third"')
+        ->assertDontSeeHtml('deploy-foreign');
 });
 
 it('exports the displayed deployment logs with secrets hidden and the full log with debug lines', function () {

@@ -92,11 +92,10 @@
                                     <x-reicon name="restart" class="size-3.5" x-show="!busy" />
                                     <span x-text="busy ? 'Restarting…' : 'Restart'">Restart</span>
                                 </x-slot:main>
-                                <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                    @click="open = false; document.getElementById('database-stop-trigger')?.click()" role="menuitem">
-                                    <x-reicon name="stop-circle" class="size-3.5 text-error" />
+                                <x-ui.menu.item icon="stop-circle" danger
+                                    @click="open = false; document.getElementById('database-stop-trigger')?.click()">
                                     Stop
-                                </button>
+                                </x-ui.menu.item>
                             @else
                                 <x-slot:main x-bind:disabled="busy" @click="busy = true; $wire.dispatch('startEvent')">
                                     <x-loading-on-button x-show="busy" x-cloak />
@@ -129,11 +128,10 @@
                                         <x-reicon name="restart" class="size-3.5" x-show="!busy" />
                                         <span x-text="busy ? 'Restarting…' : 'Restart'">Restart</span>
                                     </x-slot:main>
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        @click="open = false; document.getElementById('database-stop-trigger')?.click()" role="menuitem">
-                                        <x-reicon name="stop-circle" class="size-3.5 text-error" />
+                                    <x-ui.menu.item icon="stop-circle" danger
+                                        @click="open = false; document.getElementById('database-stop-trigger')?.click()">
                                         Stop
-                                    </button>
+                                    </x-ui.menu.item>
                                 @else
                                     <x-slot:main x-bind:disabled="busy" @click="busy = true; $wire.dispatch('startEvent')">
                                         <x-loading-on-button x-show="busy" x-cloak />

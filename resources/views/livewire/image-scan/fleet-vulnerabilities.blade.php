@@ -1,7 +1,4 @@
 @php
-    $checkbox = fn (bool $selected) => $selected
-        ? 'flex size-4 shrink-0 items-center justify-center rounded-[5px] border border-coollabs bg-coollabs text-white dark:border-brand dark:bg-brand dark:text-white'
-        : 'flex size-4 shrink-0 items-center justify-center rounded-[5px] border border-neutral-300 bg-white dark:border-white/[0.14] dark:bg-white/[0.045]';
     $groupLabel = 'px-2 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-neutral-400 dark:text-fg-faint';
     $muted = 'text-[11px] text-neutral-500 dark:text-fg-faint';
     $secondary = 'truncate text-[11px] text-neutral-600 dark:text-fg-dim';
@@ -40,14 +37,12 @@
         </div>
     @endif
 
-    <div class="min-w-0 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
+    <div class="min-w-0 overflow-hidden table-shell">
         <x-table.toolbar class="border-b border-neutral-200 p-3 dark:border-white/[0.08]">
-            <x-slot:search>
-                <x-table.search placeholder="Search by CVE, GHSA, or package" loading-target="search"
-                    wire:model.live.debounce.300ms="search" />
-            </x-slot:search>
+            <x-table.search pill placeholder="Search by CVE, GHSA, or package" loading-target="search"
+                wire:model.live.debounce.300ms="search" />
 
-            <x-table.filter :active-count="count($statuses) + count($servers) + count($projects)" reset-action="resetFilters">
+            <x-table.filter square :active-count="count($statuses) + count($servers) + count($projects)" reset-action="resetFilters">
                 <span class="{{ $groupLabel }}">Status</span>
                 @foreach ($statusOptions as $option => $optionLabel)
                     @php
@@ -57,14 +52,7 @@
                         aria-selected="{{ $selected ? 'true' : 'false' }}"
                         wire:click="toggleStatus('{{ $option }}')">
                         <span>{{ $optionLabel }}</span>
-                        <span class="{{ $checkbox($selected) }}">
-                            @if ($selected)
-                                <svg class="size-3" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                                    <path d="m2.25 6.15 2.35 2.3 5.15-5" stroke="currentColor" stroke-width="1.8"
-                                        stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                            @endif
-                        </span>
+                        <x-ui.option-check />
                     </button>
                 @endforeach
                 @if ($serverOptions !== [])
@@ -77,14 +65,7 @@
                             aria-selected="{{ $selected ? 'true' : 'false' }}"
                             wire:click="toggleServer({{ \Illuminate\Support\Js::from($uuid) }})">
                             <span class="truncate" title="{{ $name }}">{{ $name }}</span>
-                            <span class="{{ $checkbox($selected) }}">
-                                @if ($selected)
-                                    <svg class="size-3" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                                        <path d="m2.25 6.15 2.35 2.3 5.15-5" stroke="currentColor" stroke-width="1.8"
-                                            stroke-linecap="round" stroke-linejoin="round" />
-                                    </svg>
-                                @endif
-                            </span>
+                            <x-ui.option-check />
                         </button>
                     @endforeach
                 @endif
@@ -98,20 +79,13 @@
                             aria-selected="{{ $selected ? 'true' : 'false' }}"
                             wire:click="toggleProject({{ \Illuminate\Support\Js::from($uuid) }})">
                             <span class="truncate" title="{{ $name }}">{{ $name }}</span>
-                            <span class="{{ $checkbox($selected) }}">
-                                @if ($selected)
-                                    <svg class="size-3" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                                        <path d="m2.25 6.15 2.35 2.3 5.15-5" stroke="currentColor" stroke-width="1.8"
-                                            stroke-linecap="round" stroke-linejoin="round" />
-                                    </svg>
-                                @endif
-                            </span>
+                            <x-ui.option-check />
                         </button>
                     @endforeach
                 @endif
             </x-table.filter>
 
-            <x-image-scan.export-menu :count="$shownCount" noun="resource" :with-ids="false" />
+            <x-image-scan.export-menu size="sm" :count="$shownCount" noun="resource" :with-ids="false" />
         </x-table.toolbar>
 
         <div class="relative">
@@ -130,14 +104,16 @@
                         description="Resources that were not scanned are hidden. Coolify scans an image when it deploys or starts it on a server that scans images." />
                 @endif
             @else
-                <div class="data-table">
-                    <div class="data-table-header image-scan-fleet-grid">
-                        <span>Resource</span>
-                        <span>{{ $searching ? 'Match' : 'Status' }}</span>
-                        <span class="image-scan-fleet-action">{{ $searching ? 'State' : 'Action' }}</span>
-                        <span class="image-scan-secondary">Server</span>
-                        <span class="image-scan-secondary image-scan-fleet-tertiary">Checked</span>
-                    </div>
+                {{-- Below 1280px the Checked column hides. --}}
+                <x-ui.table :framed="false" label="Resources" columns="var(--fleet-cols)"
+                    class="[--fleet-cols:minmax(10rem,1.3fr)_minmax(8rem,0.9fr)_minmax(12rem,1.8fr)_minmax(7rem,0.8fr)_6.5rem] max-xl:[--fleet-cols:minmax(10rem,1.3fr)_minmax(8rem,0.9fr)_minmax(10rem,1.6fr)_minmax(7rem,0.8fr)]">
+                    <x-slot:head>
+                        <x-ui.table.th>Resource</x-ui.table.th>
+                        <x-ui.table.th>{{ $searching ? 'Match' : 'Status' }}</x-ui.table.th>
+                        <x-ui.table.th class="image-scan-fleet-action">{{ $searching ? 'State' : 'Action' }}</x-ui.table.th>
+                        <x-ui.table.th class="image-scan-secondary">Server</x-ui.table.th>
+                        <x-ui.table.th class="image-scan-secondary max-xl:hidden!">Checked</x-ui.table.th>
+                    </x-slot:head>
                     @foreach ($items as $entry)
                         @php
                             $resource = $entry['resource'];
@@ -153,9 +129,8 @@
                                 default => null,
                             };
                         @endphp
-                        <div wire:key="fleet-{{ $entry['key'] }}"
-                            class="data-table-row image-scan-fleet-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.08]">
-                            <div class="flex min-w-0 items-center gap-2">
+                        <x-ui.table.row wire:key="fleet-{{ $entry['key'] }}">
+                            <x-ui.table.cell class="flex items-center gap-2">
                                 <span class="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded text-neutral-500 dark:text-fg-dim">
                                     <x-resource-logo :resource="$resource" icon-class="size-3.5" />
                                 </span>
@@ -175,28 +150,28 @@
                                     <span class="block truncate {{ $muted }}"
                                         title="{{ $entry['project']?->name }} / {{ $entry['environment']?->name }}">{{ $entry['project']?->name }} / {{ $entry['environment']?->name }}</span>
                                 </div>
-                            </div>
+                            </x-ui.table.cell>
 
                             @if ($searching)
                                 @php
                                     $match = $entry['match'];
                                 @endphp
-                                <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                                <x-ui.table.cell label="Match" class="flex flex-wrap items-center gap-1.5">
                                     <x-image-scan.severity-badge :severity="$match['severity']" />
                                     <span class="min-w-0 truncate font-mono text-[11px] text-neutral-700 dark:text-fg"
                                         title="{{ $match['id'] }} {{ $match['package'] }} {{ $match['version'] }}">{{ $match['id'] }} · {{ $match['package'] }} {{ $match['version'] }}</span>
                                     @if ($match['more'] > 0)
                                         <span class="{{ $muted }}">+{{ number_format($match['more']) }} more</span>
                                     @endif
-                                </div>
-                                <span class="image-scan-fleet-action text-[12px] text-neutral-700 dark:text-fg">
-                                    {{ $stateLabels[$match['state']] }}@if ($match['state'] === 'fixed' && filled($match['fixedIn']))<span class="{{ $muted }}"> → {{ $match['fixedIn'] }}</span>@endif
-                                </span>
+                                </x-ui.table.cell>
+                                <x-ui.table.cell label="State" class="image-scan-fleet-action">
+                                    <span class="text-[12px] text-neutral-700 dark:text-fg">{{ $stateLabels[$match['state']] }}@if ($match['state'] === 'fixed' && filled($match['fixedIn']))<span class="{{ $muted }}"> → {{ $match['fixedIn'] }}</span>@endif</span>
+                                </x-ui.table.cell>
                             @else
                                 @php
                                     $imagesLine = \App\Services\ImageScan\TeamVulnerabilities::imagesLine($security, $entry['images']);
                                 @endphp
-                                <div class="flex min-w-0 flex-col items-start justify-center gap-0.5">
+                                <x-ui.table.cell class="flex flex-col items-start justify-center gap-0.5">
                                     @if ($badgeType !== null)
                                         <x-status-badge :type="$badgeType" :label="$statusLabel" />
                                     @else
@@ -205,8 +180,8 @@
                                     @if ($imagesLine !== null)
                                         <span class="{{ $muted }} tabular-nums">{{ $imagesLine }}</span>
                                     @endif
-                                </div>
-                                <div class="image-scan-fleet-action min-w-0">
+                                </x-ui.table.cell>
+                                <x-ui.table.cell class="image-scan-fleet-action">
                                     @if ($action !== null)
                                         @php
                                             $actionClass = $action['muted'] ? 'text-[12px] text-neutral-500 dark:text-fg-faint' : 'text-[12px] text-neutral-800 dark:text-fg';
@@ -219,15 +194,18 @@
                                             <span class="line-clamp-2 {{ $actionClass }}">{{ $action['text'] }}</span>
                                         @endif
                                     @endif
-                                </div>
+                                </x-ui.table.cell>
                             @endif
 
-                            <span class="image-scan-secondary {{ $secondary }}" title="{{ $entry['server']?->name }}">{{ $entry['server']?->name }}</span>
-                            <span class="image-scan-secondary image-scan-fleet-tertiary {{ $muted }}"
-                                @if ($checkedAt) title="{{ $checkedAt->toDayDateTimeString() }}" @endif>{{ $checkedAt?->diffForHumans() }}</span>
-                        </div>
+                            <x-ui.table.cell label="Server" class="image-scan-secondary">
+                                <span class="block {{ $secondary }}" title="{{ $entry['server']?->name }}">{{ $entry['server']?->name }}</span>
+                            </x-ui.table.cell>
+                            <x-ui.table.cell label="Checked" class="image-scan-secondary max-xl:hidden!">
+                                <span class="{{ $muted }}" @if ($checkedAt) title="{{ $checkedAt->toDayDateTimeString() }}" @endif>{{ $checkedAt?->diffForHumans() }}</span>
+                            </x-ui.table.cell>
+                        </x-ui.table.row>
                     @endforeach
-                </div>
+                </x-ui.table>
             @endif
         </div>
 

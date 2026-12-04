@@ -14,12 +14,12 @@
 @if (count($options) > 1)
     <x-table.dropdown panel-class="min-w-56! max-w-80! p-1!">
         <x-slot:trigger>
-            <button type="button" aria-haspopup="listbox" :aria-expanded="open"
-                @class(['button max-w-64 min-w-0 normal-case!', 'button-highlighted' => $current !== null])>
+            <x-ui.button :variant="$current !== null ? 'primary' : 'default'" class="max-w-64 min-w-0"
+                aria-haspopup="listbox" x-bind:aria-expanded="open">
                 <x-reicon name="layers" class="size-3.5 shrink-0" />
                 <span class="truncate" title="{{ $current ?? 'All images' }}">{{ $current ?? 'All images' }}</span>
                 <x-reicon name="chevron-down" class="size-3.5 shrink-0" />
-            </button>
+            </x-ui.button>
         </x-slot:trigger>
         @foreach (['' => 'All images', ...array_combine($options, $options)] as $value => $label)
             <button type="button" class="listbox-option" role="option"

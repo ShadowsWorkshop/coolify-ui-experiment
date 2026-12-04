@@ -1,240 +1,103 @@
 @props(['application', 'currentRoute', 'flush' => false, 'navOnly' => false])
 
 @php
-        $applicationRouteParameters = [
-            'project_uuid' => $application->environment->project->uuid,
-            'environment_uuid' => $application->environment->uuid,
-            'application_uuid' => $application->uuid,
-        ];
+    $applicationRouteParameters = [
+        'project_uuid' => $application->environment->project->uuid,
+        'environment_uuid' => $application->environment->uuid,
+        'application_uuid' => $application->uuid,
+    ];
+    $server = $application->destination->server;
+    $isSwarm = $server->isSwarm();
+    $isComposeApp = $application->build_pack === 'dockercompose';
+    $canUseTerminal = ! $isSwarm && auth()->user()?->can('canAccessTerminal');
+    $is = fn (string $route): bool => $currentRoute === $route;
+    $startsWith = fn (string $prefix): bool => str($currentRoute)->startsWith($prefix);
 
-        $configurationMenuItems = [
-            [
-                'label' => 'General',
-                'route' => 'project.application.configuration',
-                'active' => $currentRoute === 'project.application.configuration',
-            ],
-            [
-                'label' => 'Domains',
-                'route' => 'project.application.domains',
-                'active' => $currentRoute === 'project.application.domains',
-            ],
-            [
-                'label' => 'Advanced',
-                'route' => 'project.application.advanced',
-                'active' => $currentRoute === 'project.application.advanced',
-            ],
-            [
-                'label' => 'Swarm',
-                'route' => 'project.application.swarm',
-                'active' => $currentRoute === 'project.application.swarm',
-                'visible' => $application->destination->server->isSwarm(),
-            ],
-            [
-                'label' => 'Environment Variables',
-                'route' => 'project.application.environment-variables',
-                'active' => $currentRoute === 'project.application.environment-variables',
-            ],
-            [
-                'label' => 'Persistent Storage',
-                'route' => 'project.application.persistent-storage',
-                'active' => $currentRoute === 'project.application.persistent-storage',
-            ],
-            [
-                'label' => 'Backups',
-                'route' => 'project.application.backup.index',
-                'active' => str($currentRoute)->startsWith('project.application.backup'),
-            ],
-            [
-                'label' => 'Terminal',
-                'route' => 'project.application.command',
-                'active' => $currentRoute === 'project.application.command',
-                'navigate' => false,
-                'visible' => ! $application->destination->server->isSwarm() && auth()->user()?->can('canAccessTerminal'),
-            ],
-            [
-                'label' => 'Files',
-                'route' => 'project.application.files',
-                'active' => $currentRoute === 'project.application.files',
-                'visible' => ! $application->destination->server->isSwarm() && auth()->user()?->can('canAccessTerminal'),
-            ],
-            [
-                'label' => 'Deployment Logs',
-                'route' => 'project.application.deployment.index',
-                'active' => str($currentRoute)->startsWith('project.application.deployment'),
-            ],
-            [
-                'label' => 'Runtime Logs',
-                'route' => 'project.application.logs',
-                'active' => $currentRoute === 'project.application.logs',
-            ],
-            [
-                'label' => 'Git Source',
-                'route' => 'project.application.source',
-                'active' => $currentRoute === 'project.application.source',
-                'visible' => $application->git_based(),
-            ],
-            [
-                'label' => 'Servers',
-                'route' => 'project.application.servers',
-                'active' => $currentRoute === 'project.application.servers',
-                'badge' => true,
-            ],
-            [
-                'label' => 'Scheduled Tasks',
-                'route' => 'project.application.scheduled-tasks.show',
-                'active' => str($currentRoute)->startsWith('project.application.scheduled-tasks'),
-            ],
-            [
-                'label' => 'Webhooks',
-                'route' => 'project.application.webhooks',
-                'active' => $currentRoute === 'project.application.webhooks',
-            ],
-            [
-                'label' => 'Preview Deployments',
-                'route' => 'project.application.preview-deployments',
-                'active' => $currentRoute === 'project.application.preview-deployments',
-                'visible' => $application->git_based() || $application->build_pack === 'dockerimage',
-            ],
-            [
-                'label' => 'Healthcheck',
-                'route' => 'project.application.healthcheck',
-                'active' => $currentRoute === 'project.application.healthcheck',
-                'visible' => $application->build_pack !== 'dockercompose',
-            ],
-            [
-                'label' => 'Rollback',
-                'route' => 'project.application.rollback',
-                'active' => $currentRoute === 'project.application.rollback',
-            ],
-            [
-                'label' => 'Resource Limits',
-                'route' => 'project.application.resource-limits',
-                'active' => $currentRoute === 'project.application.resource-limits',
-                'visible' => $application->build_pack !== 'dockercompose',
-            ],
-            [
-                'label' => 'Resource Operations',
-                'route' => 'project.application.resource-operations',
-                'active' => $currentRoute === 'project.application.resource-operations',
-            ],
-            [
-                'label' => 'Maintenance Mode',
-                'route' => 'project.application.maintenance',
-                'active' => $currentRoute === 'project.application.maintenance',
-            ],
-            [
-                'label' => 'Metrics',
-                'route' => 'project.application.metrics',
-                'active' => $currentRoute === 'project.application.metrics',
-            ],
-            [
-                'label' => 'Analytics',
-                'route' => 'project.application.analytics',
-                'active' => $currentRoute === 'project.application.analytics',
-            ],
-            [
-                'label' => 'Security',
-                'route' => 'project.application.vulnerabilities',
-                'active' => $currentRoute === 'project.application.vulnerabilities',
-                'security' => \App\Services\ImageScan\SecurityStatus::stored($application)->status->value,
-            ],
-            [
-                'label' => 'Tags',
-                'route' => 'project.application.tags',
-                'active' => $currentRoute === 'project.application.tags',
-            ],
-            [
-                'label' => 'Danger Zone',
-                'route' => 'project.application.danger',
-                'active' => $currentRoute === 'project.application.danger',
-            ],
-        ];
+    // Like the server sidebar: groups split by a line, a toggle holds its pages (children) and opens when one is active.
+    $menuItems = [
+        ['label' => 'Overview', 'route' => 'project.application.overview', 'icon' => 'dashboard', 'group' => 'Overview', 'active' => $is('project.application.overview')],
+        ['label' => 'Terminal', 'route' => 'project.application.command', 'icon' => 'browser-terminal', 'group' => 'Overview', 'active' => $is('project.application.command'), 'navigate' => false, 'visible' => $canUseTerminal],
 
-        $configurationMenuItems = array_values(array_filter(
-            $configurationMenuItems,
-            fn (array $item): bool => $item['visible'] ?? true,
-        ));
+        ['label' => 'Configuration', 'route' => 'project.application.configuration', 'icon' => 'settings', 'group' => 'Settings', 'active' => $is('project.application.configuration')],
+        ['label' => 'Domains', 'route' => 'project.application.domains', 'icon' => 'globe', 'group' => 'Settings', 'active' => $is('project.application.domains')],
+        ['label' => 'Variables & Secrets', 'keywords' => 'environment env', 'route' => 'project.application.environment-variables', 'icon' => 'variables', 'group' => 'Settings', 'active' => $is('project.application.environment-variables')],
+        ['label' => 'Storage', 'route' => 'project.application.persistent-storage', 'icon' => 'storages', 'group' => 'Settings', 'toggle' => true, 'children' => [
+            ['label' => 'Persistent Storage', 'route' => 'project.application.persistent-storage', 'icon' => 'storages', 'active' => $is('project.application.persistent-storage')],
+            ['label' => 'Files', 'route' => 'project.application.files', 'icon' => 'folder', 'active' => $is('project.application.files'), 'beta' => true, 'visible' => $canUseTerminal],
+            ['label' => 'Backups', 'route' => 'project.application.backup.index', 'icon' => 'database', 'active' => $startsWith('project.application.backup')],
+        ]],
+        ['label' => 'Container', 'route' => 'project.application.networks', 'icon' => 'box2', 'group' => 'Settings', 'toggle' => true, 'children' => [
+            // A compose application has the networks of its compose file; swarm services are not supported.
+            ['label' => 'Networks', 'route' => 'project.application.networks', 'icon' => 'destinations', 'active' => $is('project.application.networks'), 'visible' => ! $isComposeApp && ! $isSwarm],
+            ['label' => 'Swarm', 'route' => 'project.application.swarm', 'icon' => 'destinations', 'active' => $is('project.application.swarm'), 'visible' => $isSwarm],
+        ]],
 
-        // Icons follow the main sidebar's reicon set
-        $menuIcons = [
-            'General' => 'settings',
-            'Domains' => 'globe',
-            'Advanced' => 'grid',
-            'Swarm' => 'destinations',
-            'Environment Variables' => 'variables',
-            'Persistent Storage' => 'storages',
-            'Backups' => 'database',
-            'Terminal' => 'browser-terminal',
-            'Files' => 'folder',
-            'Deployment Logs' => 'time-back',
-            'Runtime Logs' => 'unordered-list',
-            'Git Source' => 'sources',
-            'Servers' => 'servers',
-            'Scheduled Tasks' => 'calendar',
-            'Webhooks' => 'webhook',
-            'Preview Deployments' => 'eye',
-            'Healthcheck' => 'feedback',
-            'Rollback' => 'time-back',
-            'Resource Limits' => 'cpu',
-            'Resource Operations' => 'server-update',
-            'Maintenance Mode' => 'bandage',
-            'Metrics' => 'graph',
-            'Analytics' => 'analytics',
-            'Security' => 'shield-alert',
-            'Tags' => 'tags',
-            'Danger Zone' => 'danger',
-        ];
+        ['label' => 'Deployments', 'route' => 'project.application.deployment.index', 'icon' => 'deploy-canvas', 'group' => 'Deploy', 'toggle' => true, 'children' => [
+            ['label' => 'History', 'route' => 'project.application.deployment.index', 'icon' => 'time-back', 'active' => $startsWith('project.application.deployment')],
+            ['label' => 'Rollback', 'route' => 'project.application.rollback', 'icon' => 'history', 'active' => $is('project.application.rollback')],
+            ['label' => 'Previews', 'route' => 'project.application.preview-deployments', 'icon' => 'eye', 'active' => $is('project.application.preview-deployments'), 'visible' => $application->git_based() || $application->build_pack === 'dockerimage'],
+            ['label' => 'Scaling', 'route' => 'project.application.servers', 'icon' => 'servers', 'active' => $is('project.application.servers'), 'badge' => true],
+            ['label' => 'Webhooks', 'route' => 'project.application.webhooks', 'icon' => 'webhook', 'active' => $is('project.application.webhooks')],
+            ['label' => 'Git Source', 'route' => 'project.application.source', 'icon' => 'sources', 'active' => $is('project.application.source'), 'visible' => $application->git_based()],
+        ]],
+        ['label' => 'Observability', 'route' => 'project.application.logs', 'icon' => 'graph', 'group' => 'Deploy', 'toggle' => true, 'children' => [
+            ['label' => 'Logs', 'route' => 'project.application.logs', 'icon' => 'unordered-list', 'active' => $is('project.application.logs')],
+            ['label' => 'Metrics', 'route' => 'project.application.metrics', 'icon' => 'graph', 'active' => $is('project.application.metrics')],
+            ['label' => 'Analytics', 'route' => 'project.application.analytics', 'icon' => 'analytics', 'active' => $is('project.application.analytics')],
+        ]],
+        ['label' => 'Security', 'route' => 'project.application.vulnerabilities', 'icon' => 'shield-alert', 'group' => 'Deploy', 'active' => $is('project.application.vulnerabilities'),
+            'security' => \App\Services\ImageScan\SecurityStatus::stored($application)->status->value],
 
-        // Discord-style groups for the settings sidebar
-        $menuGroups = [
-            'Settings' => ['General', 'Domains', 'Environment Variables', 'Persistent Storage', 'Advanced', 'Swarm', 'Healthcheck'],
-            'Observe & troubleshoot' => ['Runtime Logs', 'Deployment Logs', 'Terminal', 'Files', 'Metrics', 'Analytics', 'Security'],
-            'Deploy' => ['Git Source', 'Servers', 'Preview Deployments'],
-            'Automation' => ['Scheduled Tasks', 'Webhooks', 'Backups'],
-            'Operations' => ['Resource Operations', 'Maintenance Mode', 'Resource Limits', 'Rollback', 'Tags'],
-            'Danger Zone' => ['Danger Zone'],
-        ];
-        $groupedMenuItems = collect($menuGroups)
-            ->map(fn (array $labels) => collect($labels)
-                ->map(fn (string $label) => collect($configurationMenuItems)->firstWhere('label', $label))
-                ->filter()
-                ->values())
-            ->filter(fn ($items) => $items->isNotEmpty());
+        ['label' => 'Scheduled Tasks', 'route' => 'project.application.scheduled-tasks.show', 'icon' => 'calendar', 'group' => 'Operations', 'toggle' => true, 'children' => [
+            ['label' => 'Tasks', 'route' => 'project.application.scheduled-tasks.show', 'icon' => 'calendar', 'active' => $is('project.application.scheduled-tasks.show')],
+            ['label' => 'Run history', 'route' => 'project.application.scheduled-tasks.runs', 'icon' => 'time-back', 'active' => $startsWith('project.application.scheduled-tasks.run')],
+        ]],
+        ['label' => 'Operations', 'route' => 'project.application.resource-operations', 'icon' => 'server-update', 'group' => 'Operations', 'toggle' => true, 'children' => [
+            ['label' => 'Clone & Move', 'route' => 'project.application.resource-operations', 'icon' => 'server-update', 'active' => $is('project.application.resource-operations')],
+            ['label' => 'Maintenance Mode', 'route' => 'project.application.maintenance', 'icon' => 'bandage', 'active' => $is('project.application.maintenance')],
+        ]],
 
-        // In-page sections (cards) shown as sub-items under the active page
-        $isComposeApp = $application->build_pack === 'dockercompose';
-        $pageSections = [
-            'project.application.configuration' => array_values(array_filter([
-                ['id' => 'application-details-section', 'label' => 'Application details'],
-                ['id' => 'access-section', 'label' => 'Access'],
-                ['id' => 'build-pipeline-section', 'label' => 'Build & deploy'],
-                $isComposeApp ? null : ['id' => 'container-section', 'label' => 'Container'],
-            ])),
-            'project.application.advanced' => [
-                ['id' => 'advanced-build-section', 'label' => 'Build & deploy'],
-                ['id' => 'advanced-container-section', 'label' => 'Container'],
-                ['id' => 'advanced-proxy-section', 'label' => 'Proxy'],
-            ],
-            'project.application.webhooks' => [
-                ['id' => 'deploy-webhook-section', 'label' => 'Deploy webhook'],
-                ['id' => 'manual-git-webhooks-section', 'label' => 'Manual Git webhooks'],
-            ],
-            'project.application.preview-deployments' => array_values(array_filter([
-                ['id' => 'preview-template-section', 'label' => 'URL template'],
-                $application->build_pack === 'dockerimage'
-                    ? ['id' => 'manual-preview-section', 'label' => 'Manual preview']
-                    : null,
-                ['id' => 'preview-deployments-section', 'label' => 'Deployments'],
-            ])),
-            'project.application.resource-operations' => [
-                ['id' => 'clone-resource-section', 'label' => 'Clone resource'],
-                ['id' => 'move-resource-section', 'label' => 'Move resource'],
-            ],
-        ];
+        ['label' => 'Danger Zone', 'route' => 'project.application.danger', 'icon' => 'danger', 'group' => 'Danger Zone', 'active' => $is('project.application.danger')],
+    ];
 
-        // Pages and in-page sections that the command palette (⌘K) can search on this page
-        $settingsSearchItems = settingsSearchItems($groupedMenuItems, $applicationRouteParameters, $pageSections);
-    @endphp
+    $groupedMenuItems = collect($menuItems)
+        ->filter(fn (array $item): bool => $item['visible'] ?? true)
+        ->map(function (array $item): array {
+            if (isset($item['children'])) {
+                $item['children'] = array_values(array_filter($item['children'], fn (array $child): bool => $child['visible'] ?? true));
+                $item['active'] = collect($item['children'])->contains('active', true);
+            }
+
+            return $item;
+        })
+        ->filter(fn (array $item): bool => ! isset($item['children']) || $item['children'] !== [])
+        ->groupBy('group');
+
+    // In-page sections: shown under an active top-level page (Configuration); the command palette (⌘K) finds all of them.
+    $pageSections = [
+        'project.application.configuration' => array_values(array_filter([
+            ['id' => 'application-details-section', 'label' => 'Identity'],
+            ['id' => 'access-section', 'label' => 'Access'],
+            ['id' => 'build-pipeline-section', 'label' => $application->build_pack === 'dockerimage' ? 'Image & deploy' : 'Build & deploy'],
+            ['id' => 'features-section', 'label' => 'Features'],
+        ])),
+        'project.application.webhooks' => array_values(array_filter([
+            ['id' => 'deploy-webhook-section', 'label' => 'Deploy webhook'],
+            $application->git_based() ? ['id' => 'manual-git-webhooks-section', 'label' => 'Manual Git webhooks'] : null,
+        ])),
+        'project.application.preview-deployments' => array_values(array_filter([
+            ['id' => 'preview-template-section', 'label' => 'URL template'],
+            $application->build_pack === 'dockerimage' ? ['id' => 'manual-preview-section', 'label' => 'Manual preview'] : null,
+            ['id' => 'preview-deployments-section', 'label' => 'Deployments'],
+        ])),
+        'project.application.resource-operations' => [
+            ['id' => 'clone-resource-section', 'label' => 'Clone resource'],
+            ['id' => 'move-resource-section', 'label' => 'Move resource'],
+        ],
+    ];
+
+    $settingsSearchItems = settingsSearchItems($groupedMenuItems, $applicationRouteParameters, $pageSections);
+@endphp
 
 @php
     // The main sidebar and the mobile drawer show this menu (see components/navbar.blade.php).
@@ -253,56 +116,78 @@
     'is-flush' => $flush,
 ]) data-settings-search-items="{{ json_encode($settingsSearchItems) }}">
 @endif
-                <nav aria-label="Configuration sections"
-                    class="grid grid-cols-1 gap-0.5">
-                    @foreach ($groupedMenuItems as $groupLabel => $groupItems)
-                        @unless ($loop->first)
-                            <div class="my-2 border-t border-neutral-200 dark:border-white/[0.06]"
-                                aria-hidden="true"></div>
-                        @endunless
-                        @foreach ($groupItems as $menuItem)
-                            @php $sections = $pageSections[$menuItem['route']] ?? []; @endphp
-                            <div wire:key="{{ $placement }}-application-settings-group-{{ str($menuItem['label'])->slug() }}">
-                                <a wire:key="{{ $placement }}-application-settings-link-{{ str($menuItem['label'])->slug() }}"
-                                    @class([
-                                        'menu-item',
-                                        'menu-item-active' => $menuItem['active'],
-                                    ])
+    <nav aria-label="Application sections" class="grid grid-cols-1 gap-0.5">
+        @foreach ($groupedMenuItems as $groupLabel => $groupItems)
+            @unless ($loop->first)
+                <div class="my-2 border-t border-neutral-200 dark:border-white/[0.06]" aria-hidden="true"></div>
+            @endunless
+            @foreach ($groupItems as $menuItem)
+                @php
+                    $toggle = $menuItem['toggle'] ?? false;
+                    $slug = str($menuItem['label'])->slug();
+                    $sections = $toggle ? [] : ($pageSections[$menuItem['route']] ?? []);
+                @endphp
+                <div class="contents" wire:key="{{ $placement }}-application-menu-{{ $slug }}" @if ($toggle) x-data="{ open: @js((bool) $menuItem['active']) }" @endif>
+                    @if ($toggle)
+                        <button type="button" class="menu-item w-full text-left" x-on:click="open = ! open"
+                            x-bind:aria-expanded="open ? 'true' : 'false'" aria-controls="{{ $placement }}-application-menu-{{ $slug }}-children">
+                            <x-reicon :name="$menuItem['icon']" class="menu-item-icon" />
+                            <span class="menu-item-label">{{ $menuItem['label'] }}</span>
+                            <span class="ml-auto flex shrink-0 items-center gap-1.5">
+                                <x-reicon name="chevron-down" class="size-3 shrink-0 opacity-30 transition-transform" x-bind:class="open ? '' : '-rotate-90'" />
+                            </span>
+                        </button>
+                    @else
+                        <a @class(['menu-item', 'menu-item-active' => $menuItem['active']])
                             @if ($menuItem['navigate'] ?? true) {{ wireNavigate() }} @endif
-                                    href="{{ route($menuItem['route'], $applicationRouteParameters) }}"
-                                    >
-                                    <x-reicon :name="$menuIcons[$menuItem['label']] ?? 'settings'" class="menu-item-icon" />
-                                    <span class="menu-item-label">{{ $menuItem['label'] }}</span>
-                                    @if ($menuItem['label'] === 'Files')
-                                        <x-beta-badge class="ml-auto shrink-0" />
+                            href="{{ route($menuItem['route'], $applicationRouteParameters) }}">
+                            <x-reicon :name="$menuItem['icon']" class="menu-item-icon" />
+                            <span class="menu-item-label">{{ $menuItem['label'] }}</span>
+                            <x-image-scan.security-dot :status="$menuItem['security'] ?? null" />
+                        </a>
+                        {{-- Sub-sections belong to the current page only; collapse them for every other item so the sidebar stays short. --}}
+                        @if ($menuItem['active'] && filled($sections))
+                            <div class="nav-children flex flex-col gap-0.5 py-1" x-data="{ activeSection: '' }">
+                                @foreach ($sections as $section)
+                                    <button type="button" class="menu-subitem"
+                                        :class="activeSection === '{{ $section['id'] }}' && 'menu-subitem-active'"
+                                        x-on:click="activeSection = '{{ $section['id'] }}'; history.replaceState(null, '', '#{{ $section['id'] }}'); window.scrollToSettingsSection?.('{{ $section['id'] }}')">
+                                        <span class="menu-item-label text-left">{{ $section['label'] }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        @endif
+                    @endif
+                    @if ($toggle)
+                        {{-- As the server sidebar: the line runs under the centre of the parent's icon in the main
+                             navigation, and under the start of the label in the page rail. --}}
+                        <div x-show="open" x-cloak id="{{ $placement }}-application-menu-{{ $slug }}-children"
+                            @class(['col-span-full grid grid-cols-1 gap-0.5 border-l border-neutral-200 pl-2 dark:border-white/[0.08]', $placement === 'main-nav' ? 'ml-[18.5px]' : 'ml-[9.5px]'])>
+                            @foreach ($menuItem['children'] as $child)
+                                <a wire:key="{{ $placement }}-application-menu-{{ str($menuItem['label'].'-'.$child['label'])->slug() }}"
+                                    @class(['menu-item', 'menu-item-active' => $child['active']])
+                                    @if ($child['navigate'] ?? true) {{ wireNavigate() }} @endif
+                                    href="{{ route($child['route'], $applicationRouteParameters) }}">
+                                    <x-reicon :name="$child['icon']" class="menu-item-icon" />
+                                    <span class="menu-item-label">{{ $child['label'] }}</span>
+                                    @if ($child['beta'] ?? false)
+                                        <x-ui.badge variant="tag" tone="accent" class="ml-auto shrink-0">Beta</x-ui.badge>
                                     @endif
-                                    <x-image-scan.security-dot :status="$menuItem['security'] ?? null" />
-                                    @if ($menuItem['badge'] ?? false)
+                                    @if ($child['badge'] ?? false)
                                         <span class="shrink-0">
                                             <livewire:project.application.server-status-badge :application="$application"
                                                 :key="$placement.'-application-server-status-'.$application->uuid" />
                                         </span>
                                     @endif
                                 </a>
-                                {{-- Sub-sections belong to the current page only; collapse them for
-                                     every other item so the sidebar stays short. --}}
-                                @if ($menuItem['active'] && filled($sections))
-                                    <div class="nav-children flex flex-col gap-0.5 py-1"
-                                        x-data="{ activeSection: '' }">
-                                        @foreach ($sections as $section)
-                                            <button type="button" class="menu-subitem"
-                                                :class="activeSection === '{{ $section['id'] }}' && 'menu-subitem-active'"
-                                                x-on:click="activeSection = '{{ $section['id'] }}'; history.replaceState(null, '', '#{{ $section['id'] }}'); window.scrollToSettingsSection?.('{{ $section['id'] }}')">
-                                                <span class="menu-item-label text-left">{{ $section['label'] }}</span>
-                                            </button>
-                                        @endforeach
-                                    </div>
-                                @endif
-                            </div>
-                        @endforeach
-                    @endforeach
-                </nav>
-            @if ($placement === 'main-nav')
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        @endforeach
+    </nav>
+@if ($placement === 'main-nav')
 </div>
 @endteleport
 @else

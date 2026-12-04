@@ -15,11 +15,10 @@
                 <div class="w-fit shrink-0">
                     <x-modal-input title="New Destination">
                         <x-slot:content>
-                            <button type="button"
-                                class="button button-highlighted">
-                                <x-reicon name="plus" class="size-3.5" />
+                            <x-ui.button variant="primary">
+                                <x-ui.icon name="plus" :size="14" />
                                 New destination
-                            </button>
+                            </x-ui.button>
                         </x-slot:content>
                         <livewire:destination.new.docker />
                     </x-modal-input>
@@ -62,48 +61,36 @@
 
         <div x-cloak x-show="viewMode === 'grid'" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             @foreach ($destinations as $destination)
-                <a x-show="matches(@js([$destination->name, $destination->server->name, $destination->getMorphClass() === 'App\\Models\\SwarmDocker' ? 'Docker Swarm' : 'Standalone Docker']))" class="group flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                    {{ wireNavigate() }}
-                    href="{{ route('destination.show', ['destination_uuid' => data_get($destination, 'uuid')]) }}">
-                    <div class="flex items-start gap-3">
-                        <div
-                            class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
-                            <x-reicon name="destinations" class="size-4" />
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <h2 class="truncate text-[13px]! leading-4! font-semibold! text-black dark:text-fg">
-                                {{ $destination->name }}
-                            </h2>
-                            <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">
-                                {{ $destination->server->name }}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="mt-auto flex items-center gap-2 pt-4">
-                        @if ($destination->getMorphClass() === 'App\Models\SwarmDocker')
+                @php($isSwarm = $destination->getMorphClass() === 'App\Models\SwarmDocker')
+                <x-ui.card x-show="matches({{ Js::from([$destination->name, $destination->server->name, $isSwarm ? 'Docker Swarm' : 'Standalone Docker']) }})"
+                    :name="$destination->name" :description="$destination->server->name" icon="destinations"
+                    :href="route('destination.show', ['destination_uuid' => data_get($destination, 'uuid')])">
+                    <x-slot:pinned>
+                        @if ($isSwarm)
                             <x-status-badge label="Docker Swarm" type="warning" />
                         @else
                             <x-status-badge label="Standalone Docker" type="success" />
                         @endif
-                    </div>
-                </a>
+                    </x-slot:pinned>
+                </x-ui.card>
             @endforeach
         </div>
-        <div x-show="viewMode === 'table'" class="overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
-            <div class="grid min-w-[620px] grid-cols-[minmax(0,1fr)_minmax(10rem,.7fr)_10rem] border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-faint">
-                <div>Destination</div><div>Server</div><div>Type</div>
-            </div>
+        <x-ui.table x-show="viewMode === 'table'" columns="minmax(0,1fr) minmax(10rem,.7fr) 10rem" min-width="620px" label="Destinations">
+            <x-slot:head>
+                <x-ui.table.th>Destination</x-ui.table.th>
+                <x-ui.table.th>Server</x-ui.table.th>
+                <x-ui.table.th>Type</x-ui.table.th>
+            </x-slot:head>
             @foreach ($destinations as $destination)
-                @php($isSwarm = $destination->getMorphClass() === 'App\\Models\\SwarmDocker')
-                <a x-show="matches(@js([$destination->name, $destination->server->name, $isSwarm ? 'Docker Swarm' : 'Standalone Docker']))" {{ wireNavigate() }} href="{{ route('destination.show', ['destination_uuid' => $destination->uuid]) }}"
-                    class="grid min-h-14 min-w-[620px] grid-cols-[minmax(0,1fr)_minmax(10rem,.7fr)_10rem] items-center border-b border-neutral-200 px-4 py-2.5 text-[12px] transition-colors last:border-b-0 hover:bg-neutral-50 hover:no-underline dark:border-white/[0.07] dark:hover:bg-white/[0.025]">
-                    <div class="truncate font-semibold text-black dark:text-fg">{{ $destination->name }}</div>
-                    <div class="truncate text-neutral-500 dark:text-fg-dim">{{ $destination->server->name }}</div>
-                    <div><x-status-badge :label="$isSwarm ? 'Docker Swarm' : 'Standalone Docker'" :type="$isSwarm ? 'warning' : 'success'" /></div>
-                </a>
+                @php($isSwarm = $destination->getMorphClass() === 'App\Models\SwarmDocker')
+                <x-ui.table.row x-show="matches({{ Js::from([$destination->name, $destination->server->name, $isSwarm ? 'Docker Swarm' : 'Standalone Docker']) }})"
+                    :href="route('destination.show', ['destination_uuid' => $destination->uuid])">
+                    <x-ui.table.cell label="Destination" class="truncate font-semibold text-black dark:text-fg">{{ $destination->name }}</x-ui.table.cell>
+                    <x-ui.table.cell label="Server" class="truncate text-neutral-500 dark:text-fg-dim">{{ $destination->server->name }}</x-ui.table.cell>
+                    <x-ui.table.cell label="Type"><x-status-badge :label="$isSwarm ? 'Docker Swarm' : 'Standalone Docker'" :type="$isSwarm ? 'warning' : 'success'" /></x-ui.table.cell>
+                </x-ui.table.row>
             @endforeach
-        </div>
+        </x-ui.table>
         @include('livewire.shared.list-search-empty', ['label' => 'destinations'])
         </div>
     @endif

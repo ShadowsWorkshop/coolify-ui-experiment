@@ -154,6 +154,40 @@ describe('integration tokens', function () {
         Http::assertNothingSent();
     });
 
+    test('a cloudflare tunnel token gets the tunnel capability by default and is not sent to cloudflare', function () {
+        Http::fake();
+        $tunnelToken = base64_encode(json_encode(['a' => 'acc-9', 't' => 'tun-9', 's' => 'c2VjcmV0']));
+
+        $uuid = $this->withToken(dnsApiToken($this->user, $this->team))->postJson('/api/v1/security/integration-tokens', [
+            'provider' => 'cloudflare_tunnel', 'name' => 'Office tunnel', 'token' => $tunnelToken,
+        ])->assertCreated()->json('uuid');
+
+        $token = IntegrationToken::query()->where('uuid', $uuid)->firstOrFail();
+        expect($token->team_id)->toBe($this->team->id)
+            ->and($token->provider)->toBe('cloudflare_tunnel')
+            ->and($token->capabilities)->toBe(['tunnel'])
+            ->and($token->metadata)->toBe(['account_id' => 'acc-9', 'tunnel_id' => 'tun-9']);
+        Http::assertNothingSent();
+    });
+
+    test('a cloudflare tunnel token does not accept metadata or a text that is not a tunnel token', function () {
+        Http::fake();
+        $bearer = dnsApiToken($this->user, $this->team);
+        $tunnelToken = base64_encode(json_encode(['a' => 'acc-9', 't' => 'tun-9', 's' => 'c2VjcmV0']));
+
+        $this->withToken($bearer)->postJson('/api/v1/security/integration-tokens', [
+            'provider' => 'cloudflare_tunnel', 'name' => 'Office tunnel', 'token' => $tunnelToken,
+            'metadata' => ['account_id' => 'other'],
+        ])->assertUnprocessable()->assertJsonStructure(['errors' => ['metadata']]);
+
+        $this->withToken($bearer)->postJson('/api/v1/security/integration-tokens', [
+            'provider' => 'cloudflare_tunnel', 'name' => 'Office tunnel', 'token' => 'not-a-tunnel-token',
+        ])->assertStatus(400)->assertJson(['message' => 'This is not a Cloudflare Tunnel token. Paste only the token of the install command (it starts with eyJ).']);
+
+        expect(IntegrationToken::query()->where('provider', 'cloudflare_tunnel')->exists())->toBeFalse();
+        Http::assertNothingSent();
+    });
+
     test('list and get return the token settings but never the secret', function () {
         $bearer = dnsApiToken($this->user, $this->team);
 

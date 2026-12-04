@@ -69,68 +69,34 @@
                                     <span x-text="deploying ? 'Restarting…' : 'Restart'">Restart</span>
                                 </x-slot:main>
                                 @if ($serviceStatus->contains('running'))
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        @click="$wire.dispatch('pullAndRestartEvent'); open = false" role="menuitem">
-                                        <x-reicon name="refresh" class="size-3.5 opacity-70" />
-                                        Restart (pull latest)
-                                    </button>
+                                    <x-ui.menu.item icon="refresh" tabindex="0" @click="$wire.dispatch('pullAndRestartEvent'); open = false">Restart (pull latest)</x-ui.menu.item>
                                 @endif
                                 @if ($serviceStatus->contains('degraded'))
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        @click="$wire.dispatch('forceDeployEvent'); open = false" role="menuitem">
-                                        <x-reicon name="refresh" class="size-3.5 opacity-70" />
-                                        Force Restart
-                                    </button>
+                                    <x-ui.menu.item icon="refresh" tabindex="0" @click="$wire.dispatch('forceDeployEvent'); open = false">Force Restart</x-ui.menu.item>
                                 @endif
-                                <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                    @disabled(!auth()->user()->can('stop', $service))
-                                    @click="open = false; document.getElementById('service-stop-trigger')?.click()" role="menuitem">
-                                    <x-reicon name="stop-circle" class="size-3.5 text-error" />
-                                    Stop
-                                </button>
+                                <x-ui.menu.item icon="stop-circle" danger tabindex="0" :disabled="! auth()->user()->can('stop', $service)" @click="open = false; document.getElementById('service-stop-trigger')?.click()">Stop</x-ui.menu.item>
                             @else
                                 <x-slot:main x-bind:disabled="deploying" @click="deploying = true; $wire.dispatch('startEvent')">
                                     <x-loading-on-button x-show="deploying" x-cloak />
                                     <x-reicon name="play-circle" class="size-3.5" x-show="!deploying" />
                                     <span x-text="deploying ? 'Deploying…' : 'Deploy'">Deploy</span>
                                 </x-slot:main>
-                                <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                    @click="$wire.dispatch('forceDeployEvent'); open = false" role="menuitem">
-                                    <x-reicon name="refresh" class="size-3.5 opacity-70" />
-                                    Force Deploy
-                                </button>
-                                <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                    @disabled(!auth()->user()->can('stop', $service))
-                                    @click="$wire.dispatch('cleanupEvent'); open = false" role="menuitem">
-                                    <x-reicon name="trash" class="size-3.5 opacity-70" />
-                                    Force Cleanup Containers
-                                </button>
+                                <x-ui.menu.item icon="refresh" tabindex="0" @click="$wire.dispatch('forceDeployEvent'); open = false">Force Deploy</x-ui.menu.item>
+                                <x-ui.menu.item icon="trash" tabindex="0" :disabled="! auth()->user()->can('stop', $service)" @click="$wire.dispatch('cleanupEvent'); open = false">Force Cleanup Containers</x-ui.menu.item>
                             @endif
                         </x-split-action>
                     @endcan
                 @else
                     @can('deploy', $service)
-                        <div id="service-mobile-actions" class="relative"
-                            x-data="{ open: false }" @click.outside="open = false"
-                            @keydown.escape.window="open = false">
-                            <button type="button" class="button gap-1.5" @click="open = !open"
-                                :aria-expanded="open" aria-haspopup="menu">
-                                <span>Actions</span>
-                                <span class="inline-flex transition-transform" :class="open && 'rotate-180'">
+                        <x-ui.menu hover id="service-mobile-actions" label="Service actions">
+                            <x-slot:trigger>
+                                <x-ui.button class="gap-1.5">
+                                    <span>Actions</span>
                                     <x-reicon name="chevron-down" class="size-3 opacity-55" />
-                                </span>
-                            </button>
-
-                            <div x-cloak x-show="open" x-transition.origin.top.left
-                                class="listbox-panel right-0! left-auto!" role="menu">
-                                <div class="listbox-option cursor-default! justify-start! gap-2.5! text-neutral-400! dark:text-fg-faint!"
-                                    role="menuitem" aria-disabled="true">
-                                    <x-reicon name="play-circle" class="size-3.5 opacity-70" />
-                                    <span>Deploy (<a href="{{ $environmentVariablesUrl }}" {{ wireNavigate() }}
-                                            class="cursor-pointer underline underline-offset-2">missing required env vars</a>)</span>
-                                </div>
-                            </div>
-                        </div>
+                                </x-ui.button>
+                            </x-slot:trigger>
+                            <x-ui.menu.item icon="play-circle" :href="$environmentVariablesUrl">Deploy (missing required env vars)</x-ui.menu.item>
+                        </x-ui.menu>
                     @endcan
                 @endif
 
@@ -164,65 +130,35 @@
                                         <span x-text="deploying ? 'Restarting…' : 'Restart current version'">Restart current version</span>
                                     </x-slot:main>
                                     @if ($serviceStatus->contains('running'))
-                                        <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                            @click="$wire.dispatch('pullAndRestartEvent'); open = false" role="menuitem">
-                                            <x-reicon name="refresh" class="size-3.5 opacity-70" />
-                                            Pull latest and restart
-                                        </button>
+                                        <x-ui.menu.item icon="refresh" tabindex="0" @click="$wire.dispatch('pullAndRestartEvent'); open = false">Pull latest and restart</x-ui.menu.item>
                                     @endif
                                     @if ($serviceStatus->contains('degraded'))
-                                        <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                            @click="$wire.dispatch('forceDeployEvent'); open = false" role="menuitem">
-                                            <x-reicon name="refresh" class="size-3.5 opacity-70" />
-                                            Force Restart
-                                        </button>
+                                        <x-ui.menu.item icon="refresh" tabindex="0" @click="$wire.dispatch('forceDeployEvent'); open = false">Force Restart</x-ui.menu.item>
                                     @endif
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        @disabled(!auth()->user()->can('stop', $service))
-                                        @click="open = false; document.getElementById('service-stop-trigger')?.click()" role="menuitem">
-                                        <x-reicon name="stop-circle" class="size-3.5 text-error" />
-                                        Stop
-                                    </button>
+                                    <x-ui.menu.item icon="stop-circle" danger tabindex="0" :disabled="! auth()->user()->can('stop', $service)" @click="open = false; document.getElementById('service-stop-trigger')?.click()">Stop</x-ui.menu.item>
                                 @else
                                     <x-slot:main x-bind:disabled="deploying" @click="deploying = true; $wire.dispatch('startEvent')">
                                         <x-loading-on-button x-show="deploying" x-cloak />
                                         <x-reicon name="play-circle" class="size-3.5" x-show="!deploying" />
                                         <span x-text="deploying ? 'Deploying…' : 'Deploy'">Deploy</span>
                                     </x-slot:main>
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        @click="$wire.dispatch('forceDeployEvent'); open = false" role="menuitem">
-                                        <x-reicon name="refresh" class="size-3.5 opacity-70" />
-                                        Force Deploy
-                                    </button>
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        @disabled(!auth()->user()->can('stop', $service))
-                                        @click="$wire.dispatch('cleanupEvent'); open = false" role="menuitem">
-                                        <x-reicon name="trash" class="size-3.5 opacity-70" />
-                                        Force Cleanup Containers
-                                    </button>
+                                    <x-ui.menu.item icon="refresh" tabindex="0" @click="$wire.dispatch('forceDeployEvent'); open = false">Force Deploy</x-ui.menu.item>
+                                    <x-ui.menu.item icon="trash" tabindex="0" :disabled="! auth()->user()->can('stop', $service)" @click="$wire.dispatch('cleanupEvent'); open = false">Force Cleanup Containers</x-ui.menu.item>
                                 @endif
                             </x-split-action>
                         @endcan
                     @else
                         @can('deploy', $service)
-                            <div id="service-desktop-actions" class="relative" x-data="{ open: false }"
-                                x-effect="$dispatch('resource-actions-toggled', { open })"
-                                @click.outside="open = false" @keydown.escape.window="open = false">
-                                <button type="button" class="button button-highlighted" @click="open = !open"
-                                    :aria-expanded="open" aria-haspopup="menu">
-                                    Actions
-                                    <x-reicon name="chevron-down" class="size-3 opacity-55" />
-                                </button>
-                                <div x-cloak x-show="open" x-transition.origin.top.right
-                                    class="listbox-panel top-full! right-0! left-auto! mt-1! w-64! min-w-0!" role="menu">
-                                    <div class="listbox-option cursor-default! justify-start! gap-2.5! text-neutral-400! dark:text-fg-faint!"
-                                        role="menuitem" aria-disabled="true">
-                                        <x-reicon name="play-circle" class="size-3.5 opacity-70" />
-                                        <span>Deploy (<a href="{{ $environmentVariablesUrl }}" {{ wireNavigate() }}
-                                                class="cursor-pointer underline underline-offset-2">missing required env vars</a>)</span>
-                                    </div>
-                                </div>
-                            </div>
+                            <x-ui.menu hover id="service-desktop-actions" label="Service actions" panel-class="w-64! min-w-0!"
+                                x-effect="$dispatch('resource-actions-toggled', { open })">
+                                <x-slot:trigger>
+                                    <x-ui.button variant="primary">
+                                        Actions
+                                        <x-reicon name="chevron-down" class="size-3 opacity-55" />
+                                    </x-ui.button>
+                                </x-slot:trigger>
+                                <x-ui.menu.item icon="play-circle" :href="$environmentVariablesUrl">Deploy (missing required env vars)</x-ui.menu.item>
+                            </x-ui.menu>
                         @endcan
                     @endif
                 </div>

@@ -10,22 +10,22 @@
         <x-server.sidebar :server="$server" activeMenu="swarm" />
 
         <div class="application-settings-form w-full">
-            <x-application.settings-section id="server-swarm-section" title="Docker Swarm"
+            <x-ui.section id="server-swarm-section" title="Docker Swarm"
                 helper="Legacy Docker Swarm role configuration for this server.">
                 <x-slot:actions>
-                    <x-deprecated-badge />
+                    <x-ui.badge variant="tag" tone="warning">Deprecated</x-ui.badge>
                 </x-slot:actions>
 
-                <x-callout type="warning" title="Docker Swarm support is deprecated">
+                <x-ui.notice tone="warning" title="Docker Swarm support is deprecated">
                     {{ config('deprecations.swarm') }}
                     <a class="font-medium underline" href="https://coolify.io/docs/knowledge-base/docker/swarm"
                         target="_blank">Read the migration guidance.</a>
-                </x-callout>
+                </x-ui.notice>
 
                 @if (!$canUseSwarm)
-                    <x-callout type="info" title="Unavailable for new teams" class="mt-4">
+                    <x-ui.notice tone="info" title="Unavailable for new teams" class="mt-4">
                         Docker Swarm cannot be enabled because this team has no existing Swarm resources.
-                    </x-callout>
+                    </x-ui.notice>
                 @endif
 
                 <div class="mt-4 grid gap-4 lg:grid-cols-2">
@@ -44,7 +44,7 @@
                         ]"
                         :disabled="!$canUseSwarm || $server->settings->is_swarm_manager || !auth()->user()->can('update', $server)" />
                 </div>
-            </x-application.settings-section>
+            </x-ui.section>
         </div>
     </div>
 </div>

@@ -5,7 +5,6 @@ namespace App\Livewire\Server;
 use App\Livewire\Concerns\RemembersCanvasView;
 use App\Models\Server;
 use App\Services\ImageScan\VulnerabilityMarkers;
-use App\Support\ValidationPatterns;
 use App\Traits\ListensToTeamChannel;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -51,30 +50,18 @@ class Resources extends Component
      */
     private function sortColumns(): array
     {
-        if ($this->activeTab === 'managed') {
-            return [
-                'name' => fn ($resource): string => (string) data_get($resource, 'name'),
-                'project' => fn ($resource): string => (string) data_get($resource->project(), 'name'),
-                'environment' => fn ($resource): string => (string) data_get($resource, 'environment.name'),
-                'type' => fn ($resource): string => (string) $resource->type(),
-                'status' => fn ($resource): string => (string) data_get($resource, 'status'),
-            ];
-        }
-
         return [
-            'name' => fn ($container): string => (string) data_get($container, 'Names'),
-            'image' => fn ($container): string => (string) data_get($container, 'Image'),
-            'status' => fn ($container): string => (string) data_get($container, 'State'),
+            'name' => fn ($resource): string => (string) data_get($resource, 'name'),
+            'project' => fn ($resource): string => (string) data_get($resource->project(), 'name'),
+            'environment' => fn ($resource): string => (string) data_get($resource, 'environment.name'),
+            'type' => fn ($resource): string => (string) $resource->type(),
+            'status' => fn ($resource): string => (string) data_get($resource, 'status'),
         ];
     }
 
     public ?Server $server = null;
 
     public $parameters = [];
-
-    public array $unmanagedContainers = [];
-
-    public $activeTab = 'managed';
 
     public function getListeners()
     {
@@ -83,97 +70,10 @@ class Resources extends Component
         ]);
     }
 
-    public function startUnmanaged($id)
-    {
-        try {
-            $this->authorize('update', $this->server);
-            if (! ValidationPatterns::isValidContainerName($id)) {
-                $this->dispatch('error', 'Invalid container identifier.');
-
-                return;
-            }
-            $this->server->startUnmanaged($id);
-            $this->dispatch('success', 'Container started.');
-            $this->loadUnmanagedContainers();
-        } catch (\Throwable $e) {
-            return handleError($e, $this);
-        }
-    }
-
-    public function restartUnmanaged($id)
-    {
-        try {
-            $this->authorize('update', $this->server);
-            if (! ValidationPatterns::isValidContainerName($id)) {
-                $this->dispatch('error', 'Invalid container identifier.');
-
-                return;
-            }
-            $this->server->restartUnmanaged($id);
-            $this->dispatch('success', 'Container restarted.');
-            $this->loadUnmanagedContainers();
-        } catch (\Throwable $e) {
-            return handleError($e, $this);
-        }
-    }
-
-    public function stopUnmanaged($id)
-    {
-        try {
-            $this->authorize('update', $this->server);
-            if (! ValidationPatterns::isValidContainerName($id)) {
-                $this->dispatch('error', 'Invalid container identifier.');
-
-                return;
-            }
-            $this->server->stopUnmanaged($id);
-            $this->dispatch('success', 'Container stopped.');
-            $this->loadUnmanagedContainers();
-        } catch (\Throwable $e) {
-            return handleError($e, $this);
-        }
-    }
-
     public function refreshStatus()
     {
         $this->server->refresh();
-        if ($this->activeTab === 'managed') {
-            $this->loadManagedContainers();
-        } else {
-            $this->loadUnmanagedContainers();
-        }
         $this->dispatch('success', 'Resource statuses refreshed.');
-    }
-
-    public function loadManagedContainers()
-    {
-        try {
-            if ($this->activeTab !== 'managed') {
-                $this->search = '';
-                $this->sort = 'name_asc';
-                $this->resetPage();
-            }
-            $this->activeTab = 'managed';
-            $this->server->refresh();
-        } catch (\Throwable $e) {
-            return handleError($e, $this);
-        }
-    }
-
-    public function loadUnmanagedContainers()
-    {
-        if ($this->activeTab !== 'unmanaged') {
-            $this->search = '';
-            $this->sort = 'name_asc';
-            $this->resetPage();
-        }
-        $this->activeTab = 'unmanaged';
-        try {
-            $this->authorize('view', $this->server);
-            $this->unmanagedContainers = $this->server->loadUnmanagedContainers()->toArray();
-        } catch (\Throwable $e) {
-            return handleError($e, $this);
-        }
     }
 
     public function mount()
@@ -198,15 +98,12 @@ class Resources extends Component
         $columns = $this->sortColumns();
         [$column, $direction] = explode('_', $this->sort, 2) + [1 => 'asc'];
         $sortValue = $columns[$column] ?? $columns['name'];
-        $resources = ($this->activeTab === 'managed'
-            ? $this->server->definedResources()
-            : collect($this->unmanagedContainers))
+        $resources = $this->server->definedResources()
             ->sortBy($columns['name'], SORT_NATURAL | SORT_FLAG_CASE)
             ->sortBy($sortValue, SORT_NATURAL | SORT_FLAG_CASE, $direction === 'desc');
         $search = trim($this->search);
         if ($search !== '') {
-            $nameKey = $this->activeTab === 'managed' ? 'name' : 'Names';
-            $resources = $resources->filter(fn ($resource) => str((string) data_get($resource, $nameKey))
+            $resources = $resources->filter(fn ($resource) => str((string) data_get($resource, 'name'))
                 ->contains($search, ignoreCase: true));
         }
         $this->perPage = max(1, min(100, $this->perPage));
@@ -225,7 +122,7 @@ class Resources extends Component
                 $this->perPage,
                 $page,
             ),
-            'markers' => $this->activeTab === 'managed' ? VulnerabilityMarkers::for($pageResources) : [],
+            'markers' => VulnerabilityMarkers::for($pageResources),
         ]);
     }
 }

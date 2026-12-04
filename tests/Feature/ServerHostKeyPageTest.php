@@ -2,9 +2,9 @@
 
 use App\Helpers\SshMultiplexingHelper;
 use App\Jobs\ServerConnectionCheckJob;
+use App\Livewire\Server\Connection;
 use App\Livewire\Server\Navbar;
 use App\Livewire\Server\Security\HostKey;
-use App\Livewire\Server\Security\Index;
 use App\Livewire\Server\Security\Patches;
 use App\Models\AuditEvent;
 use App\Models\InstanceSettings;
@@ -42,10 +42,18 @@ beforeEach(function () {
     session(['currentTeam' => $this->team]);
 });
 
-it('opens the host key page for an admin of the server team', function () {
+it('shows the host key in the Security section of the Connection page for an admin of the server team', function () {
+    $this->get(route('server.connection', ['server_uuid' => $this->server->uuid]))
+        ->assertOk()
+        ->assertSeeInOrder(['Access', 'Security', 'Trust new key', 'Failure history']);
     $this->get(route('server.security', ['server_uuid' => $this->server->uuid]))
         ->assertOk()
-        ->assertSee('Trust new key');
+        ->assertDontSee('Trust new key');
+});
+
+it('sends the old host key page to the Security section of the Connection page', function () {
+    $this->get(route('server.security.host-key', ['server_uuid' => $this->server->uuid]))
+        ->assertRedirect(route('server.connection', ['server_uuid' => $this->server->uuid]).'#server-host-key-section');
 });
 
 it('trusts the pending key that the admin compared', function () {
@@ -124,6 +132,25 @@ it('does not turn a disabled host key check back on from a stale dropdown', func
     expect(AuditEvent::query()->where('event', 'ui.server.ssh_host_key.check_enforced')->exists())->toBeFalse();
 });
 
+it('turns a disabled host key check on in the mode that the dropdown chose, with the password', function () {
+    config(['constants.ssh.host_key_checking' => 'warn']);
+    $this->server->settings->forceFill(['is_ssh_host_key_check_disabled' => true])->save();
+
+    Livewire::test(HostKey::class, ['server_uuid' => $this->server->uuid])
+        ->call('setHostKeyCheckMode', 'enforce', 'wrong-password')
+        ->assertReturned('The provided password is incorrect.');
+    expect($this->server->settings->fresh()->is_ssh_host_key_check_disabled)->toBeTrue();
+
+    Livewire::test(HostKey::class, ['server_uuid' => $this->server->uuid])
+        ->call('setHostKeyCheckMode', 'enforce', 'password')
+        ->assertReturned(true);
+
+    expect($this->server->settings->fresh())
+        ->is_ssh_host_key_check_disabled->toBeFalse()
+        ->is_ssh_host_key_check_enforced->toBeTrue();
+    expect(AuditEvent::query()->where('event', 'ui.server.ssh_host_key.check_enabled')->exists())->toBeTrue();
+});
+
 it('ignores a host key check mode that the dropdown does not offer', function () {
     Livewire::test(HostKey::class, ['server_uuid' => $this->server->uuid])
         ->call('setHostKeyCheckMode', 'off')
@@ -195,23 +222,22 @@ it('queues the connection check instead of running it during the request', funct
 
 it('polls until the queued connection check changes the server state', function () {
     $this->server->settings->forceFill(['is_reachable' => false, 'is_usable' => false])->save();
-    $page = Livewire::test(Index::class, ['server_uuid' => $this->server->uuid])
+    $page = Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
         ->dispatch('hostKeySettingsChanged')
         ->assertSet('isWaitingForConnectionCheck', true)
         ->call('pollConnectionCheck')
-        ->assertSet('isWaitingForConnectionCheck', true)
-        ->assertDontSeeLivewire(Patches::class);
+        ->assertSet('isWaitingForConnectionCheck', true);
 
     $this->server->settings->forceFill(['is_reachable' => true, 'is_usable' => true])->save();
 
-    // The page loads again, so that the patching section and the navbar show the new state.
+    // The page loads again, so that the navbar and the sidebar show the new state.
     $page->call('pollConnectionCheck')
-        ->assertRedirect(route('server.security', ['server_uuid' => $this->server->uuid]));
+        ->assertRedirect(route('server.connection', ['server_uuid' => $this->server->uuid]));
 });
 
 it('stops polling when the connection check takes longer than a minute', function () {
     $this->server->settings->forceFill(['is_reachable' => false, 'is_usable' => false])->save();
-    $page = Livewire::test(Index::class, ['server_uuid' => $this->server->uuid])
+    $page = Livewire::test(Connection::class, ['server_uuid' => $this->server->uuid])
         ->dispatch('hostKeySettingsChanged')
         ->assertSet('isWaitingForConnectionCheck', true);
 
@@ -260,6 +286,9 @@ it('does not open the host key page for a member of the server team', function (
 
     $this->get(route('server.security', ['server_uuid' => $this->server->uuid]))
         ->assertForbidden()
+        ->assertDontSee('Trust new key');
+    $this->get(route('server.connection', ['server_uuid' => $this->server->uuid]))
+        ->assertOk()
         ->assertDontSee('Trust new key');
 
     Livewire::test(HostKey::class, ['server_uuid' => $this->server->uuid])

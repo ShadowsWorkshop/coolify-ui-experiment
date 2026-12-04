@@ -11,9 +11,9 @@
                     description="Add a Doppler, Infisical, or HashiCorp Vault token first."
                     icon-name="keys" size="sm">
                     <x-slot:actions>
-                        <a class="button" href="{{ route('security.integration-tokens') }}" {{ wireNavigate() }}>
+                        <x-ui.button href="{{ route('security.integration-tokens') }}" navigate>
                             Integration tokens
-                        </a>
+                        </x-ui.button>
                     </x-slot:actions>
                 </x-empty>
             @else
@@ -92,31 +92,30 @@
                                 @else
                                     <x-forms.input label="Search keys" placeholder="Filter key names"
                                         wire:model.live.debounce.300ms="search" />
-                                    <div class="divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-white/[0.07] dark:border-white/[0.08]">
+                                    <x-ui.rows variant="list" padded class="rounded-lg border border-neutral-200 dark:border-white/[0.08]">
                                         @forelse ($filteredKeys as $key)
-                                            <div wire:key="secret-key-{{ $key }}"
-                                                class="flex items-center justify-between gap-3 px-3 py-2">
-                                                <div class="flex min-w-0 flex-col">
-                                                    <span class="font-mono text-[12px] text-black dark:text-fg">{{ $key }}</span>
-                                                    <span class="font-mono text-[11px] text-neutral-400 dark:text-fg-dim">{{ '{{vault.'.$key.'}'.'}' }}</span>
-                                                </div>
-                                                @if (isset($invalidKeys[$key]))
-                                                    <span class="shrink-0 text-[11px] text-neutral-500 dark:text-fg-dim">
-                                                        Not a valid variable name
-                                                    </span>
-                                                @else
-                                                    <x-forms.button wire:click="addReference({{ \Illuminate\Support\Js::from($key) }})"
-                                                        wire:target="addReference({{ \Illuminate\Support\Js::from($key) }})">
-                                                        Add as variable
-                                                    </x-forms.button>
-                                                @endif
-                                            </div>
+                                            <x-ui.rows.row wire:key="secret-key-{{ $key }}">
+                                                <span class="block font-mono text-[12px] text-black dark:text-fg">{{ $key }}</span>
+                                                <span class="block font-mono text-[11px] text-neutral-400 dark:text-fg-dim">{{ '{{vault.'.$key.'}'.'}' }}</span>
+                                                <x-slot:actions>
+                                                    @if (isset($invalidKeys[$key]))
+                                                        <span class="shrink-0 text-[11px] text-neutral-500 dark:text-fg-dim">
+                                                            Not a valid variable name
+                                                        </span>
+                                                    @else
+                                                        <x-forms.button wire:click="addReference({{ \Illuminate\Support\Js::from($key) }})"
+                                                            wire:target="addReference({{ \Illuminate\Support\Js::from($key) }})">
+                                                            Add as variable
+                                                        </x-forms.button>
+                                                    @endif
+                                                </x-slot:actions>
+                                            </x-ui.rows.row>
                                         @empty
-                                            <div class="px-3 py-2 text-[12px] text-neutral-500 dark:text-fg-dim">
+                                            <li class="px-3 py-2 text-[12px] text-neutral-500 dark:text-fg-dim">
                                                 No keys match the search.
-                                            </div>
+                                            </li>
                                         @endforelse
-                                    </div>
+                                    </x-ui.rows>
                                     <p class="text-[11px] text-neutral-500 dark:text-fg-dim">
                                         Key names only — values stay in the secret manager. "Add as variable" creates
                                         <span class="font-mono">KEY={{ '{{vault.KEY}'.'}' }}</span>; you can also paste a reference

@@ -26,17 +26,17 @@
     },
 }" @avatar-updated.window="avatarUrl = $event.detail.url" @keydown.escape.window="closePanel()" @resize.window="open && fitPanel()"
     @click.outside="closePanel()">
-    <button type="button" x-ref="userMenuButton" @click="open ? closePanel() : openPanel()"
+    <x-ui.button x-ref="userMenuButton" x-on:click="open ? closePanel() : openPanel()"
         title="{{ $userName }}" aria-label="Account menu for {{ $userName }}"
-        @if ($sidebar) :class="collapsed ? 'w-8 px-0' : 'w-full'" @endif
+        :x-bind:class="$sidebar ? 'collapsed ? \'w-8 px-0\' : \'w-full\'' : null"
         @class([
-            'button rounded-lg px-2 normal-case',
-            'min-w-0' => $sidebar,
+            'rounded-lg px-2 normal-case' => ! $sidebar,
+            'sidebar-account-pill min-w-0 !rounded-full !border-neutral-200 !bg-white pl-1 pr-2 normal-case !shadow-none hover:!bg-neutral-50 dark:!border-white/[0.08] dark:!bg-white/[0.03] dark:hover:!bg-white/[0.06]' => $sidebar,
         ])>
         <img x-cloak x-show="avatarUrl" :src="avatarUrl" alt="{{ $userName }}"
             class="size-5 shrink-0 rounded-full object-cover">
         <span x-show="!avatarUrl"
-            class="flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-[11px] font-semibold text-neutral-700 dark:bg-white/[0.1] dark:text-fg">
+            class="flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-[11px] font-semibold text-neutral-700 dark:bg-white/[0.05] dark:text-fg">
             {{ $userInitial }}
         </span>
         @if ($sidebar)
@@ -47,7 +47,7 @@
             viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
-    </button>
+    </x-ui.button>
 
     {{-- In the sidebar the panel is fixed to the button, so the scrolling sidebar does not clip it.
          The panel scrolls when it is taller than the space next to the button. --}}

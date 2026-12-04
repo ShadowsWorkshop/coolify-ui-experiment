@@ -48,24 +48,24 @@
             Resolved file:
             <code class="font-mono text-coollabs dark:text-brand-light" x-text="directory + location"></code>
         </p>
-        <x-callout class="col-span-full" x-cloak x-show="repeatsBase" title="Base directory is repeated">
+        <x-ui.notice tone="warning" class="col-span-full" x-cloak x-show="repeatsBase" title="Base directory is repeated">
             {{ $fileLabel }} is relative to the base directory, so it should not start with
-            <code class="rounded bg-black/10 px-1 dark:bg-white/10" x-text="directory"></code> again.
+            <code class="rounded bg-black/10 px-1 dark:bg-white/[0.05]" x-text="directory"></code> again.
             <button type="button" class="font-medium underline" x-show="!({{ $disabled }})"
                 @click="file = suggestion">Use <span x-text="suggestion"></span></button>
-        </x-callout>
+        </x-ui.notice>
         @if ($compose)
-            <x-callout class="col-span-full" x-cloak x-show="composeInSubdirectory"
+            <x-ui.notice tone="warning" class="col-span-full" x-cloak x-show="composeInSubdirectory"
                 title="Relative paths resolve from the base directory">
                 Docker Compose runs in the base directory
-                <code class="rounded bg-black/10 px-1 dark:bg-white/10" x-text="directory || '/'"></code>,
+                <code class="rounded bg-black/10 px-1 dark:bg-white/[0.05]" x-text="directory || '/'"></code>,
                 not in the directory of the Compose file. Relative paths in the file, such as a build context of
-                <code class="rounded bg-black/10 px-1 dark:bg-white/10">..</code>, resolve from the base directory.
+                <code class="rounded bg-black/10 px-1 dark:bg-white/[0.05]">..</code>, resolve from the base directory.
                 If these paths are relative to the Compose file, set the base directory to
-                <code class="rounded bg-black/10 px-1 dark:bg-white/10" x-text="directory + fileDirectory"></code>.
+                <code class="rounded bg-black/10 px-1 dark:bg-white/[0.05]" x-text="directory + fileDirectory"></code>.
                 <button type="button" class="font-medium underline" x-show="!({{ $disabled }})"
                     @click="useFileDirectoryAsBase()">Use <span x-text="directory + fileDirectory"></span> as base directory</button>
-            </x-callout>
+            </x-ui.notice>
         @endif
     @endif
     {{ $slot }}

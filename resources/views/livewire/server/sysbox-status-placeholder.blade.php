@@ -1,5 +1,5 @@
 <div>
-    <x-callout type="info" title="Checking Sysbox">
+    <x-ui.notice tone="info" title="Checking Sysbox">
         Coolify checks if Sysbox is installed on this server.
-    </x-callout>
+    </x-ui.notice>
 </div>

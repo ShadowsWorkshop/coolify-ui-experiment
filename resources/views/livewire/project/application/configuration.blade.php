@@ -10,7 +10,9 @@
             <x-application.configuration-sidebar :application="$application" :current-route="$currentRoute" />
 
             <div class="min-w-0">
-            @if ($currentRoute === 'project.application.configuration')
+            @if ($currentRoute === 'project.application.overview')
+                <livewire:project.application.overview :application="$application" />
+            @elseif ($currentRoute === 'project.application.configuration')
                 <livewire:project.application.general :application="$application" />
             @elseif ($currentRoute === 'project.application.domains')
                 <livewire:project.application.domains :application="$application" />
@@ -18,8 +20,8 @@
                 <livewire:project.shared.maintenance :resource="$application" />
             @elseif ($currentRoute === 'project.application.swarm' && $application->destination->server->isSwarm())
                 <livewire:project.application.swarm :application="$application" />
-            @elseif ($currentRoute === 'project.application.advanced')
-                <livewire:project.application.advanced :application="$application" />
+            @elseif ($currentRoute === 'project.application.networks' && $application->build_pack !== 'dockercompose' && ! $application->destination->server->isSwarm())
+                <livewire:project.application.networks :application="$application" />
             @elseif ($currentRoute === 'project.application.environment-variables')
                 <livewire:project.shared.environment-variable.all :resource="$application" />
                 <livewire:project.shared.secret-manager-links :resource="$application" />
@@ -31,6 +33,10 @@
                 <livewire:project.shared.destination :resource="$application" />
             @elseif ($currentRoute === 'project.application.scheduled-tasks.show')
                 <livewire:project.shared.scheduled-task.all :resource="$application" />
+            @elseif ($currentRoute === 'project.application.scheduled-tasks.runs')
+                <livewire:project.shared.scheduled-task.runs :resource="$application" />
+            @elseif ($currentRoute === 'project.application.scheduled-tasks.run')
+                <livewire:project.shared.scheduled-task.run :resource="$application" :run-uuid="request()->route('run_uuid')" />
             @elseif ($currentRoute === 'project.application.webhooks')
                 <livewire:project.shared.webhooks :resource="$application" />
             @elseif ($currentRoute === 'project.application.preview-deployments')
@@ -54,8 +60,6 @@
                     <livewire:image-scan.packages resource-type="application" :resource-uuid="$application->uuid" />
                     <livewire:image-scan.scan-settings scope-type="application" :scope-uuid="$application->uuid" />
                 </div>
-            @elseif ($currentRoute === 'project.application.tags')
-                <livewire:project.shared.tags :resource="$application" />
             @elseif ($currentRoute === 'project.application.danger')
                 <livewire:project.shared.danger :resource="$application" />
             @endif

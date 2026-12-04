@@ -5,7 +5,7 @@ use App\Jobs\CheckMissingDatabaseBackupsJob;
 use App\Jobs\CheckMissingVolumeBackupsJob;
 use App\Jobs\ServerCloudProviderStatusCheckJob;
 use App\Jobs\ServerManagerJob;
-use App\Livewire\Server\CloudflareTunnel;
+use App\Livewire\Server\Connection;
 use App\Livewire\Server\Show;
 use App\Models\Application;
 use App\Models\CloudProviderToken;
@@ -153,7 +153,7 @@ test('the tunnel settings of an archive cannot disable its Cloudflare tunnel', f
     $this->actingAs($this->user);
     session(['currentTeam' => $this->team]);
 
-    Livewire::test(CloudflareTunnel::class, ['server_uuid' => $server->uuid])->call('toggleCloudflareTunnels');
+    Livewire::test(Connection::class, ['server_uuid' => $server->uuid])->call('disableCloudflareTunnel');
 
     expect((bool) $server->fresh()->settings->is_cloudflare_tunnel)->toBeTrue();
     Http::assertNothingSent();

@@ -20,8 +20,8 @@ class Form extends Component
     public function mount()
     {
         try {
+            // The field holds the template as stored (with {{domain}}); the page shows an example address next to it.
             $this->previewUrlTemplate = $this->application->preview_url_template;
-            $this->generateRealUrl();
         } catch (\Throwable $e) {
             return handleError($e, $this);
         }
@@ -35,8 +35,8 @@ class Form extends Component
             $this->validate();
             $this->application->preview_url_template = str_replace(' ', '', $this->previewUrlTemplate);
             $this->application->save();
-            $this->dispatch('success', 'Preview url template updated.');
-            $this->generateRealUrl();
+            $this->previewUrlTemplate = $this->application->preview_url_template;
+            $this->dispatch('success', 'Preview address saved.');
         } catch (\Throwable $e) {
             return handleError($e, $this);
         }
@@ -49,8 +49,7 @@ class Form extends Component
             $this->application->preview_url_template = '{{pr_id}}.{{domain}}';
             $this->previewUrlTemplate = $this->application->preview_url_template;
             $this->application->save();
-            $this->generateRealUrl();
-            $this->dispatch('success', 'Preview url template updated.');
+            $this->dispatch('success', 'Preview address saved.');
         } catch (\Throwable $e) {
             return handleError($e, $this);
         }

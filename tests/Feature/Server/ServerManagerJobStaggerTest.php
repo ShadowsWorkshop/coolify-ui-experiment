@@ -3,6 +3,7 @@
 use App\Enums\ServerRole;
 use App\Jobs\CheckAndStartSentinelJob;
 use App\Jobs\ImageRescanJob;
+use App\Jobs\SampleProxyMetricsJob;
 use App\Jobs\ServerManagerJob;
 use App\Jobs\ServerPatchCheckJob;
 use App\Models\InstanceSettings;
@@ -180,3 +181,19 @@ it('does not dispatch the image rescan for a server that cannot be scanned', fun
     'unreachable' => [fn (Server $server) => $server->settings->forceFill(['is_reachable' => false])->saveQuietly()],
     'transferred away' => [fn (Server $server) => $server->forceFill(['server_metadata' => ['transfer' => ['status' => 'transferred']]])->saveQuietly()],
 ]);
+
+it('samples the proxy for its metrics each minute, only on a server with a running Traefik proxy', function () {
+    $traefik = createStaggerTestServer($this->team);
+    $traefik->proxy->set('type', 'TRAEFIK');
+    $traefik->proxy->set('status', 'running');
+    $traefik->save();
+    $stopped = createStaggerTestServer($this->team);
+    $stopped->proxy->set('type', 'TRAEFIK');
+    $stopped->proxy->set('status', 'exited');
+    $stopped->save();
+
+    runStaggerTestManagerAt(Carbon::parse('2025-01-15 12:01:00'));
+
+    Queue::assertPushed(SampleProxyMetricsJob::class, fn (SampleProxyMetricsJob $job) => $job->server->is($traefik));
+    Queue::assertNotPushed(SampleProxyMetricsJob::class, fn (SampleProxyMetricsJob $job) => $job->server->is($stopped));
+});

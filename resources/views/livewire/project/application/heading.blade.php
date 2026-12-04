@@ -62,18 +62,14 @@
                                     {{ $application->stoppedAfterRestartLimit() ? 'Retry deployment' : 'Deploy' }}
                                 </x-slot:main>
                                 @if (!$application->destination->server->isSwarm())
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!" wire:click="deploy(true)"
-                                        @click="open = false" role="menuitem">
-                                        <x-reicon name="refresh" class="size-3.5 opacity-70" />
+                                    <x-ui.menu.item icon="refresh" tabindex="0" wire:click="deploy(true)" @click="open = false">
                                         {{ $application->stoppedAfterRestartLimit() ? 'Retry deployment (without cache)' : 'Deploy (without cache)' }}
-                                    </button>
+                                    </x-ui.menu.item>
                                 @endif
                                 @if ($application->container_present !== false)
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        @click="open = false; document.getElementById('application-mobile-stop-trigger')?.click()" role="menuitem">
-                                        <x-reicon name="stop-circle" class="size-3.5 text-error" />
+                                    <x-ui.menu.item icon="stop-circle" danger tabindex="0" @click="open = false; document.getElementById('application-mobile-stop-trigger')?.click()">
                                         Remove container
-                                    </button>
+                                    </x-ui.menu.item>
                                 @endif
                             @else
                                 @if ($application->destination->server->isSwarm())
@@ -93,28 +89,19 @@
                                         <x-reicon name="refresh" class="size-3.5" />
                                         Redeploy
                                     </x-slot:main>
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        wire:click="{{ str($application->status)->startsWith('running') ? 'force_deploy_without_cache' : 'deploy(true)' }}"
-                                        @click="open = false" role="menuitem">
-                                        <x-reicon name="refresh" class="size-3.5 opacity-70" />
+                                    <x-ui.menu.item icon="refresh" tabindex="0" wire:click="{{ str($application->status)->startsWith('running') ? 'force_deploy_without_cache' : 'deploy(true)' }}" @click="open = false">
                                         Redeploy (without cache)
-                                    </button>
+                                    </x-ui.menu.item>
                                     @if ($application->build_pack !== 'dockercompose')
-                                        <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                            @click="open = false; document.getElementById('application-mobile-restart-trigger')?.click()"
-                                            role="menuitem">
-                                            <x-reicon name="restart" class="size-3.5 opacity-70" />
+                                        <x-ui.menu.item icon="restart" tabindex="0" @click="open = false; document.getElementById('application-mobile-restart-trigger')?.click()">
                                             Restart
-                                        </button>
+                                        </x-ui.menu.item>
                                     @endif
                                 @endif
                                 @unless ($application->destination->server->isSwarm() && $application->build_pack === 'dockercompose')
-                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                        @click="open = false; document.getElementById('application-mobile-stop-trigger')?.click()"
-                                        role="menuitem">
-                                        <x-reicon name="stop-circle" class="size-3.5 text-error" />
+                                    <x-ui.menu.item icon="stop-circle" danger tabindex="0" @click="open = false; document.getElementById('application-mobile-stop-trigger')?.click()">
                                         Stop
-                                    </button>
+                                    </x-ui.menu.item>
                                 @endunless
                             @endif
                         </x-split-action>
@@ -190,18 +177,14 @@
                                         {{ $application->stoppedAfterRestartLimit() ? 'Retry deployment' : 'Deploy' }}
                                     </x-slot:main>
                                     @if (!$application->destination->server->isSwarm())
-                                        <button type="button" class="listbox-option justify-start! gap-2.5!" wire:click="deploy(true)"
-                                            @click="open = false" role="menuitem">
-                                            <x-reicon name="refresh" class="size-3.5 opacity-70" />
+                                        <x-ui.menu.item icon="refresh" tabindex="0" wire:click="deploy(true)" @click="open = false">
                                             {{ $application->stoppedAfterRestartLimit() ? 'Retry deployment (without cache)' : 'Deploy (without cache)' }}
-                                        </button>
+                                        </x-ui.menu.item>
                                     @endif
                                     @if ($application->container_present !== false)
-                                        <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                            @click="open = false; document.getElementById('application-mobile-stop-trigger')?.click()" role="menuitem">
-                                            <x-reicon name="stop-circle" class="size-3.5 text-error" />
+                                        <x-ui.menu.item icon="stop-circle" danger tabindex="0" @click="open = false; document.getElementById('application-mobile-stop-trigger')?.click()">
                                             Remove container
-                                        </button>
+                                        </x-ui.menu.item>
                                     @endif
                                 @else
                                     @if ($application->destination->server->isSwarm())
@@ -221,28 +204,19 @@
                                             <x-reicon name="refresh" class="size-3.5" />
                                             Redeploy
                                         </x-slot:main>
-                                        <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                            wire:click="{{ str($application->status)->startsWith('running') ? 'force_deploy_without_cache' : 'deploy(true)' }}"
-                                            @click="open = false" role="menuitem">
-                                            <x-reicon name="refresh" class="size-3.5 opacity-70" />
+                                        <x-ui.menu.item icon="refresh" tabindex="0" wire:click="{{ str($application->status)->startsWith('running') ? 'force_deploy_without_cache' : 'deploy(true)' }}" @click="open = false">
                                             Redeploy (without cache)
-                                        </button>
+                                        </x-ui.menu.item>
                                         @if ($application->build_pack !== 'dockercompose')
-                                            <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                                @click="open = false; document.getElementById('application-mobile-restart-trigger')?.click()"
-                                                role="menuitem">
-                                                <x-reicon name="restart" class="size-3.5 opacity-70" />
+                                            <x-ui.menu.item icon="restart" tabindex="0" @click="open = false; document.getElementById('application-mobile-restart-trigger')?.click()">
                                                 Restart
-                                            </button>
+                                            </x-ui.menu.item>
                                         @endif
                                     @endif
                                     @unless ($application->destination->server->isSwarm() && $application->build_pack === 'dockercompose')
-                                        <button type="button" class="listbox-option justify-start! gap-2.5!"
-                                            @click="open = false; document.getElementById('application-mobile-stop-trigger')?.click()"
-                                            role="menuitem">
-                                            <x-reicon name="stop-circle" class="size-3.5 text-error" />
+                                        <x-ui.menu.item icon="stop-circle" danger tabindex="0" @click="open = false; document.getElementById('application-mobile-stop-trigger')?.click()">
                                             Stop
-                                        </button>
+                                        </x-ui.menu.item>
                                     @endunless
                                 @endif
                             </x-split-action>

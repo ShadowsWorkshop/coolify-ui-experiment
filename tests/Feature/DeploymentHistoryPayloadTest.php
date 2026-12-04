@@ -116,14 +116,17 @@ it('does not load deployment payload columns for the history list on any Livewir
         'status' => ApplicationDeploymentStatus::FAILED->value,
         'pull_request_id' => 7,
     ]);
-    ($this->recordDeploymentQueries)();
-
-    Livewire::test(Index::class, [
+    $component = Livewire::test(Index::class, [
         'project_uuid' => $this->project->uuid,
         'environment_uuid' => $this->environment->uuid,
         'application_uuid' => $this->application->uuid,
-        'embedded' => true,
-    ])
+    ]);
+    // From here on: the page header (a child component) loaded with the first render; every later request loads only
+    // the list.
+    ($this->recordDeploymentQueries)();
+
+    $component
+        ->set('defaultTake', 3)
         ->assertSeeInOrder(['history-d5', 'history-d4', 'history-d3'])
         ->assertSee('Message of history-d5')
         ->assertDontSee('history-d2')
@@ -156,10 +159,7 @@ it('does not load deployment payload columns for the history list on any Livewir
         ->assertSee('history-d5')
         ->assertSee('history-d1')
         ->call('$refresh')
-        ->assertSee('history-d5')
-        ->dispatch('deploymentSelected', deploymentUuid: 'history-d2')
-        ->assertSet('selectedDeploymentUuid', 'history-d2')
-        ->assertSee('history-d2');
+        ->assertSee('history-d5');
 
     ($this->assertNoPayloadQueries)();
 });

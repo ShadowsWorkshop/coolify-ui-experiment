@@ -14,11 +14,10 @@
             <x-canvas-view-toggle on-canvas :views="['list' => ['List view', 'unordered-list']]"
                 :list-url="$listUrl" :canvas-url="url()->current()" />
             @if ($canAddVariables)
-                <button type="button" x-data x-on:click="$dispatch('open-new-shared-variable')"
-                    class="button button-highlighted whitespace-nowrap">
+                <x-ui.button variant="primary" class="whitespace-nowrap" x-data x-on:click="$dispatch('open-new-shared-variable')">
                     <x-reicon name="plus" class="size-3.5" />
                     Add variable
-                </button>
+                </x-ui.button>
             @endif
         </div>
     </div>

@@ -20,27 +20,26 @@
                     @if ($sendTestReason === null)
                         <x-modal-input title="Send Test Email">
                             <x-slot:content>
-                                <button type="button" class="button">
-                                    <x-reicon name="notifications" class="size-3.5" />
+                                <x-ui.button>
+                                    <x-ui.icon name="notifications" :size="14" />
                                     Send test
-                                </button>
+                                </x-ui.button>
                             </x-slot:content>
                             <form wire:submit.prevent="sendTestEmail" class="flex w-full flex-col gap-4">
                                 <x-forms.input wire:model="testEmailAddress" placeholder="test@example.com"
                                     id="testEmailAddress" label="Recipient" required />
                                 <div class="flex justify-end border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                    <button type="submit" @click="modalOpen=false"
-                                        class="button button-highlighted">
+                                    <x-ui.button variant="primary" type="submit" x-on:click="modalOpen=false">
                                         Send email
-                                    </button>
+                                    </x-ui.button>
                                 </div>
                             </form>
                         </x-modal-input>
                     @else
-                        <button type="button" class="button" disabled title="{{ $sendTestReason }}">
-                            <x-reicon name="notifications" class="size-3.5" />
+                        <x-ui.button disabled :tooltip="$sendTestReason">
+                            <x-ui.icon name="notifications" :size="14" />
                             Send test
-                        </button>
+                        </x-ui.button>
                     @endif
                 </x-slot:actions>
 

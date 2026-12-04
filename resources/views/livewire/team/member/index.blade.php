@@ -64,47 +64,32 @@
 
     <x-team.settings-layout>
     <div class="application-settings-form flex flex-col gap-6">
-        <x-application.settings-section title="Members" flush>
-            <div
-                class="flex flex-col gap-2 border-b border-neutral-200 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.08]">
-                <div class="relative w-full max-w-sm">
-                    <x-reicon name="search"
-                        class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                    <input x-model.debounce.150ms="search" x-on:input="page = 1" type="search"
-                        placeholder="Search members" aria-label="Search members"
-                        class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-8! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint">
-                    <button x-cloak x-show="search" x-on:click="search = ''; page = 1" type="button"
-                        class="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                        aria-label="Clear search">
-                        <x-reicon name="x" class="size-3" />
-                    </button>
+        <x-application.settings-section title="Members">
+            <x-slot:actions>
+                <x-table.search pill placeholder="Search members" x-model.debounce.150ms="search" x-on:input="page = 1" />
+                <x-forms.listbox id="member-role-filter" size="sm" aria-label="Role" :wire="false" x-model="roleFilter"
+                    x-effect="page = 1" :value="'all'" :options="[
+                        ['value' => 'all', 'label' => 'All roles'],
+                        ['value' => 'owner', 'label' => 'Owner'],
+                        ['value' => 'admin', 'label' => 'Admin'],
+                        ['value' => 'member', 'label' => 'Member'],
+                    ]" />
+                {{-- The table header, with its sort, is hidden below 901px. --}}
+                <div class="min-[901px]:hidden">
+                    <x-forms.listbox id="member-sort" size="sm" aria-label="Sort" :wire="false" x-model="sortBy"
+                        x-effect="page = 1" :value="'name-asc'" :options="[
+                            ['value' => 'name-asc', 'label' => 'Name A–Z'],
+                            ['value' => 'name-desc', 'label' => 'Name Z–A'],
+                            ['value' => 'email-asc', 'label' => 'Email A–Z'],
+                            ['value' => 'email-desc', 'label' => 'Email Z–A'],
+                            ['value' => 'role-desc', 'label' => 'Role'],
+                        ]" />
                 </div>
-                <div class="flex w-full gap-2 sm:w-auto">
-                    <div class="w-full sm:w-36">
-                        <x-forms.listbox id="member-role-filter" :wire="false" x-model="roleFilter"
-                            x-effect="page = 1" :value="'all'" :options="[
-                                ['value' => 'all', 'label' => 'All roles'],
-                                ['value' => 'owner', 'label' => 'Owner'],
-                                ['value' => 'admin', 'label' => 'Admin'],
-                                ['value' => 'member', 'label' => 'Member'],
-                            ]" />
-                    </div>
-                    <div class="w-full sm:w-40 min-[901px]:hidden">
-                        <x-forms.listbox id="member-sort" :wire="false" x-model="sortBy"
-                            x-effect="page = 1" :value="'name-asc'" :options="[
-                                ['value' => 'name-asc', 'label' => 'Name A–Z'],
-                                ['value' => 'name-desc', 'label' => 'Name Z–A'],
-                                ['value' => 'email-asc', 'label' => 'Email A–Z'],
-                                ['value' => 'email-desc', 'label' => 'Email Z–A'],
-                                ['value' => 'role-desc', 'label' => 'Role'],
-                            ]" />
-                    </div>
-                </div>
-            </div>
+            </x-slot:actions>
 
             @can('manageMembers', currentTeam())
                 <div
-                    class="border-b border-neutral-200 px-4 py-2.5 text-[12px] dark:border-white/[0.08]">
+                    class="text-[12px] mb-3">
                     @if ($membersWithoutTwoFactorCount > 0)
                         <span class="text-warning-700 dark:text-warning">{{ $membersWithoutTwoFactorCount }} of {{ $members->count() }} {{ Str::plural('member', $members->count()) }} {{ $membersWithoutTwoFactorCount === 1 ? 'does' : 'do' }} not have two-factor authentication enabled.</span>
                     @else
@@ -113,34 +98,38 @@
                 </div>
             @endcan
 
-            <div x-cloak x-show="filteredMembers.length > 0" class="data-table flex flex-col">
-                <div @class([
-                    'data-table-header team-members-table-grid',
-                    'team-members-table-grid-2fa' => auth()->user()?->can('manageMembers', currentTeam()),
-                ])>
-                    <x-table.sort-header label="Name" asc="name-asc" desc="name-desc" then="page = 1" />
-                    <x-table.sort-header label="Email" asc="email-asc" desc="email-desc" then="page = 1" />
-                    <x-table.sort-header label="Role" asc="role-asc" desc="role-desc" first="desc" then="page = 1" />
-                    @can('manageMembers', currentTeam())
-                        <x-table.sort-header label="2FA" asc="twofa-asc" desc="twofa-desc" then="page = 1" />
-                    @endcan
-                    <span class="text-right">Actions</span>
-                </div>
+            @php
+                $canManageMembers = auth()->user()?->can('manageMembers', currentTeam());
+            @endphp
+            <x-ui.table label="Team members" x-cloak x-show="filteredMembers.length > 0"
+                :columns="$canManageMembers ? 'minmax(11rem,1.15fr) minmax(12rem,1.55fr) 7rem 4rem 6rem' : 'minmax(11rem,1.15fr) minmax(12rem,1.55fr) 7rem 6rem'">
+                <x-slot:head>
+                    <x-ui.table.th><x-table.sort-header label="Name" asc="name-asc" desc="name-desc" then="page = 1" /></x-ui.table.th>
+                    <x-ui.table.th><x-table.sort-header label="Email" asc="email-asc" desc="email-desc" then="page = 1" /></x-ui.table.th>
+                    <x-ui.table.th><x-table.sort-header label="Role" asc="role-asc" desc="role-desc" first="desc" then="page = 1" /></x-ui.table.th>
+                    @if ($canManageMembers)
+                        <x-ui.table.th><x-table.sort-header label="2FA" asc="twofa-asc" desc="twofa-desc" then="page = 1" /></x-ui.table.th>
+                    @endif
+                    <x-ui.table.th align="right">Actions</x-ui.table.th>
+                </x-slot:head>
                 @foreach ($members as $member)
                     <livewire:team.member :member="$member" :wire:key="$member->id" />
                 @endforeach
-            </div>
+            <x-slot:footer>
+<x-client-pagination total="filteredMembers.length" x-cloak x-show="filteredMembers.length > 0"
+                summary="`${firstVisibleRow}-${lastVisibleRow} of ${filteredMembers.length}`"
+                page-size-model="perPage" storage-key="coolify.page-size.team-members"
+                previous-action="goToPage(page - 1)" next-action="goToPage(page + 1)"
+                next-disabled="page >= lastPage" />
+</x-slot:footer>
+</x-ui.table>
 
             <div x-cloak x-show="filteredMembers.length === 0">
                 <x-empty size="sm" title="No matching members"
                     description="Try a different name, email address, or role." />
             </div>
 
-            <x-client-pagination total="filteredMembers.length" x-cloak x-show="filteredMembers.length > 0"
-                summary="`${firstVisibleRow}-${lastVisibleRow} of ${filteredMembers.length}`"
-                page-size-model="perPage" storage-key="coolify.page-size.team-members"
-                previous-action="goToPage(page - 1)" next-action="goToPage(page + 1)"
-                next-disabled="page >= lastPage" />
+            
         </x-application.settings-section>
 
         @can('manageMembers', currentTeam())

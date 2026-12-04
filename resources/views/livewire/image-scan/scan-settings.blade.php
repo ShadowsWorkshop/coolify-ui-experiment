@@ -10,8 +10,8 @@
         default => 'Rules for this app.',
     };
     $gateHelper = $isApplication
-        ? 'Stop a deploy when the new image has security problems.'
-        : 'Default for apps. Stop a deploy when the new image has security problems.';
+        ? 'Stop a deploy when the new image has vulnerabilities.'
+        : 'Default for apps. Stop a deploy when the new image has vulnerabilities.';
     $ignoresHelper = 'Ignored findings do not count for the status, alerts, or Block deploys. Ignore a finding from All findings on the Security page of a resource.';
 @endphp
 
@@ -28,15 +28,13 @@
             </x-application.settings-subsection>
             @if ($showsIgnores)
                 <x-application.settings-subsection title="Ignored findings" :helper="$ignoresHelper">
-                    <div class="overflow-hidden rounded-lg border border-neutral-200 dark:border-white/[0.08]">
-                        @include('livewire.image-scan.partials.scan-ignores')
-                    </div>
+                    @include('livewire.image-scan.partials.scan-ignores', ['framed' => true])
                 </x-application.settings-subsection>
             @endif
         </x-application.settings-section>
     @elseif ($embedded)
         <x-application.settings-subsection id="image-scan-rules-section" title="Rules" :helper="$rulesHelper" first>
-            @include('livewire.image-scan.partials.scan-rules')
+            @include($effectiveRules ? 'livewire.image-scan.partials.scan-rules-circuit' : 'livewire.image-scan.partials.scan-rules')
         </x-application.settings-subsection>
     @else
         <x-application.settings-section id="image-scan-rules-section" title="Rules" :helper="$rulesHelper">

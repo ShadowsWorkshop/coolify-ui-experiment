@@ -137,6 +137,44 @@ class DockerCleanupExecutions extends Component
         return $lines->count() > ($this->currentPage * $this->logsPerPage);
     }
 
+    /** The step of a cleanup log entry in plain words (App\Actions\Server\CleanupDocker runs these commands). */
+    public static function stepName(string $command): string
+    {
+        return match (true) {
+            $command === \App\Actions\Server\CleanupDocker::BUILD_CACHE_KEPT_LOG_COMMAND => 'Keep the build cache',
+            str_starts_with($command, 'docker rmi ') => 'Remove old application images',
+            str_contains($command, 'docker ps -a') && str_contains($command, 'docker rm') => 'Remove stopped containers',
+            str_starts_with($command, 'docker image prune') => 'Remove unused images',
+            str_starts_with($command, 'docker builder prune') => 'Clear the build cache',
+            str_contains($command, 'buildx prune') => 'Clear the Railpack build cache',
+            str_contains($command, 'coolify-helper') || str_contains($command, 'coolify-realtime') => 'Remove old Coolify images',
+            str_starts_with($command, 'docker volume prune') => 'Remove unused volumes',
+            str_starts_with($command, 'docker network prune') => 'Remove unused networks',
+            default => 'Command',
+        };
+    }
+
+    /** What a step did, from its output: the space it freed, or how many things it removed. */
+    public static function stepResult(string $output): string
+    {
+        $output = trim($output);
+        if ($output === '') {
+            return 'Nothing to remove';
+        }
+        if (str_starts_with($output, 'Skipped:')) {
+            return 'Skipped';
+        }
+        $space = preg_match('/^Total(?: reclaimed space)?:\s*(\S+)/mi', $output, $match) ? $match[1] : null;
+        $removed = preg_match_all('/^(?:Deleted|deleted)(?: Images| Containers| Volumes| Networks)?:?\s+\S/m', $output)
+            + preg_match_all('/^[0-9a-f]{12,64}\s*$/m', $output);
+        $parts = array_filter([
+            $removed > 0 ? $removed.' removed' : null,
+            $space !== null && $space !== '0B' ? $space.' freed' : null,
+        ]);
+
+        return $parts !== [] ? implode(' · ', $parts) : 'Done';
+    }
+
     public function render()
     {
         return view('livewire.server.docker-cleanup-executions');

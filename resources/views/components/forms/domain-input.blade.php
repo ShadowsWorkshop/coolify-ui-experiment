@@ -9,6 +9,7 @@
     'pathHelper' => 'Optional path, query, or fragment appended after the domain and port.',
 ])
 
+{{-- Protocol, host, port and path of one domain, on <x-ui.field> + <x-ui.input>. docs/ui/forms.md#adopted-components --}}
 <div class="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)_8rem]">
     <div class="min-w-0">
         <x-forms.listbox id="{{ $id }}.scheme" htmlId="{{ $id }}-protocol" label="Protocol" portal :options="[
@@ -17,58 +18,33 @@
         ]" />
     </div>
 
-    <div class="min-w-0">
-        <div class="mb-1.5 flex h-4 w-full items-center gap-1.5">
-            <label for="{{ $id }}-host" class="mb-0! flex items-center gap-1.5 leading-4">
-                {{ $hostLabel }} <x-highlighted text="*" />
-            </label>
-        </div>
-        <input id="{{ $id }}-host" type="text" class="input" wire:model="{{ $id }}.host"
-            placeholder="{{ $hostPlaceholder }}" autocomplete="off" required />
-        @error($errorId ?? "{$id}.host")
-            @php
-                preg_match('/(https?:\/\/\S+)$/', $message, $validationLinkMatches);
-                $validationLink = $validationLinkMatches[1] ?? null;
-            @endphp
-            <p class="mt-1 text-[12px] text-red-500">
-                @if ($validationLink)
-                    {{ str($message)->beforeLast($validationLink)->trim() }}
-                    <a class="font-medium underline" href="{{ $validationLink }}">Set them here.</a>
-                @else
-                    {{ $message }}
-                @endif
-            </p>
-        @enderror
-    </div>
+    <x-ui.field class="min-w-0" :label="$hostLabel" for="{{ $id }}-host" required :error-key="$errorId ?? $id.'.host'">
+        <x-ui.input id="{{ $id }}-host" wire:model="{{ $id }}.host" placeholder="{{ $hostPlaceholder }}"
+            autocomplete="off" required />
+    </x-ui.field>
 
-    <div class="min-w-0">
-        <div class="mb-1.5 flex h-4 w-full items-center gap-1.5">
-            <label for="{{ $id }}-port" class="mb-0! flex items-center gap-1.5 leading-4">Port</label>
-        </div>
-        <input id="{{ $id }}-port" type="number" class="input" wire:model="{{ $id }}.port"
-            placeholder="{{ $portPlaceholder }}" min="1" max="65535" inputmode="numeric"
-            @if ($inheritedPortExpression)
-                x-bind:placeholder="({{ $inheritedPortExpression }}) ?? ''"
-            @endif />
-    </div>
+    <x-ui.field class="min-w-0" label="Port" for="{{ $id }}-port">
+        @if ($inheritedPortExpression)
+            <x-ui.input id="{{ $id }}-port" type="number" :stepper="false" wire:model="{{ $id }}.port"
+                placeholder="{{ $portPlaceholder }}" min="1" max="65535" inputmode="numeric"
+                x-bind:placeholder="({{ $inheritedPortExpression }}) ?? ''" />
+        @else
+            <x-ui.input id="{{ $id }}-port" type="number" :stepper="false" wire:model="{{ $id }}.port"
+                placeholder="{{ $portPlaceholder }}" min="1" max="65535" inputmode="numeric" />
+        @endif
+    </x-ui.field>
 
     @if ($inheritedPortExpression)
         <div class="min-w-0 sm:col-span-3"
             x-show="!({{ $inheritedPortExpression }}) && !$wire.{{ $id }}?.port" x-cloak>
-            <x-callout type="danger" title="Port is required">
+            <x-ui.notice tone="error" title="Port is required">
                 The proxy cannot route this domain. Enter the port your container listens on in the Port field.
-            </x-callout>
+            </x-ui.notice>
         </div>
     @endif
 
-    <div class="min-w-0 sm:col-span-3">
-        <div class="mb-1.5 flex h-4 w-full items-center gap-1.5">
-            <label for="{{ $id }}-path" class="mb-0! flex items-center gap-1.5 leading-4">Path</label>
-        </div>
-        <input id="{{ $id }}-path" type="text" class="input" wire:model="{{ $id }}.path"
-            placeholder="{{ $pathPlaceholder }}" autocomplete="off" />
-        <p class="mt-1 text-[12px] text-neutral-500 dark:text-fg-dim">
-            {{ $pathHelper }}
-        </p>
-    </div>
+    <x-ui.field class="min-w-0 sm:col-span-3" label="Path" for="{{ $id }}-path" :description="$pathHelper">
+        <x-ui.input id="{{ $id }}-path" wire:model="{{ $id }}.path" placeholder="{{ $pathPlaceholder }}"
+            autocomplete="off" />
+    </x-ui.field>
 </div>

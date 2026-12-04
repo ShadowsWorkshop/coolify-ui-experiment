@@ -1,12 +1,6 @@
 <div class="mt-8 flex w-full max-w-none flex-col gap-6 lg:mt-3">
     @if ($github_apps->isEmpty())
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>GitHub App</h2>
-                    <p>Connect a GitHub App before selecting a private repository.</p>
-                </div>
-            </div>
+        <x-ui.section title="GitHub App" info="Connect a GitHub App before selecting a private repository.">
             <x-empty title="No GitHub Apps"
                 description="Create an app to grant Coolify access to selected repositories."
                 icon-name="sources">
@@ -16,28 +10,23 @@
                     </x-modal-input>
                 </x-slot:contents>
             </x-empty>
-        </section>
+        </x-ui.section>
     @elseif ($current_step === 'github_apps')
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Choose GitHub App</h2>
-                    <p>Select the installation that can access the repository you want to deploy.</p>
-                </div>
+        <x-ui.section title="Choose GitHub App" info="Select the installation that can access the repository you want to deploy." flush>
+            <x-slot:actions>
                 <x-modal-input buttonTitle="+ Add GitHub App" title="New GitHub App" closeOutside="false">
                     <livewire:source.github.create />
                 </x-modal-input>
-            </div>
-            <div class="application-settings-section-body p-0!">
+            </x-slot:actions>
                 @foreach ($github_apps as $ghapp)
                     <button type="button"
-                        class="group relative flex w-full items-center gap-3 border-b border-neutral-200 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.06] dark:hover:bg-white/[0.025]"
+                        class="group relative flex w-full items-center gap-3 border-b border-neutral-200 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.06] dark:hover:bg-white/[0.0125]"
                         wire:click.prevent="loadRepositories({{ $ghapp->id }})"
                         wire:loading.class="coolbox-loading"
                         wire:loading.attr="disabled" wire:target="loadRepositories({{ $ghapp->id }})"
                         wire:key="{{ $ghapp->id }}">
                         <div
-                            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-fg-dim">
+                            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.03] dark:text-fg-dim">
                             <x-reicon name="sources" class="size-4" />
                         </div>
                         <div class="min-w-0 flex-1">
@@ -50,26 +39,18 @@
                         </div>
                     </button>
                 @endforeach
-            </div>
-        </section>
+        </x-ui.section>
     @elseif ($current_step === 'repository')
-        <section class="application-settings-section">
-            <div class="application-settings-section-header">
-                <div>
-                    <h2>Choose repository</h2>
-                    <p>Search repositories available through {{ $github_app->name }}.</p>
-                </div>
+        <x-ui.section title="Choose repository" :info="'Search repositories available through '.e($github_app->name).'.'">
+            <x-slot:actions>
                 <div class="flex items-center gap-2">
-                    <x-forms.button wire:click.prevent="loadRepositories({{ $github_app->id }})">
-                        Refresh
-                    </x-forms.button>
-                    <a target="_blank" class="button" href="{{ getInstallationPath($github_app) }}">
+                    <x-ui.button size="sm" square label="Refresh repositories" wire:click.prevent="loadRepositories({{ $github_app->id }})" wire:loading.attr="disabled" wire:target="loadRepositories"><x-reicon name="refresh" variant="duotone" class="size-4" wire:loading.class="animate-spin" wire:target="loadRepositories" /></x-ui.button>
+                    <x-ui.button :href="getInstallationPath($github_app)" target="_blank">
                         GitHub access
                         <x-reicon name="arrow-right" class="size-3.5 -rotate-45" />
-                    </a>
+                    </x-ui.button>
                 </div>
-            </div>
-            <div class="application-settings-section-body">
+            </x-slot:actions>
                 @if ($repositories->isNotEmpty())
                     <div class="flex items-end gap-2">
                         <x-forms.listbox searchable id="selected_repository_id" label="Repository" required live
@@ -90,20 +71,15 @@
                     <x-empty size="sm" title="No repositories available"
                         description="Review this GitHub App installation and grant access to a repository." />
                 @endif
-            </div>
-        </section>
+        </x-ui.section>
 
         @if ($branches->isNotEmpty())
             <form wire:submit="submit">
-                <section class="application-settings-section">
-                    <div class="application-settings-section-header">
-                        <div>
-                            <h2>Build configuration</h2>
-                            <p>Choose the branch and build strategy for this application.</p>
-                        </div>
+                <x-ui.section title="Build configuration" info="Choose the branch and build strategy for this application.">
+                    <x-slot:actions>
                         <x-forms.button type="submit" wire:target="submit" isHighlighted>Continue</x-forms.button>
-                    </div>
-                    <div class="application-settings-section-body space-y-5">
+                    </x-slot:actions>
+                    <div class="space-y-5">
                         @include('livewire.project.new.partials.smart-scan-summary')
 
                         <div class="grid gap-4 sm:grid-cols-2">
@@ -166,7 +142,7 @@
                                 helper="Repository directory used as the build root." />
                         @endif
                     </div>
-                </section>
+                </x-ui.section>
             </form>
         @endif
     @endif

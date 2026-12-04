@@ -197,6 +197,9 @@ final class ServerTransferCoverage
             'digitalocean_droplet_status' => self::RUNTIME, 'hostinger_virtual_machine_status' => self::RUNTIME,
             'server_metadata' => 'Facts about the host and the transfer state of the source; the target collects its own.',
             'canvas_position' => 'Place of the server on the servers canvas of the source; the target places it with its own servers.',
+            'icon_path' => 'The server icon is not transferred; upload it again on the General page of the target.',
+            'icon_storage_type' => 'The server icon is not transferred. See icon_path.',
+            'icon_s3_storage_id' => 'The server icon is not transferred. See icon_path.',
         ],
         ServerSetting::class => [
             'server_id' => self::LINKED, 'is_reachable' => self::RUNTIME, 'is_usable' => self::RUNTIME, 'force_disabled' => self::RUNTIME,

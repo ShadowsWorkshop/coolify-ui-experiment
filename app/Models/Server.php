@@ -25,6 +25,7 @@ use App\Notifications\Server\Unreachable;
 use App\Services\DigitalOceanService;
 use App\Services\HetznerService;
 use App\Services\HostingerService;
+use App\Services\ServerIconStorageService;
 use App\Services\VultrService;
 use App\Support\ValidationPatterns;
 use App\Traits\Auditable;
@@ -154,6 +155,18 @@ class Server extends BaseModel
      */
     public const PROXY_ERROR_PAGE_MAX_BYTES = 1048576;
 
+    /** The pages of the proxy, all in the error-pages folder. */
+    public const PROXY_ERROR_PAGES = ['503.html', '502.html', '504.html', 'maintenance.html'];
+
+    /**
+     * Pages with response headers of their own, and their first headers. These two have a route of their own in
+     * Traefik. A 502 or 504 page replaces the answer of an app, so a header there would go on every answer.
+     */
+    public const PROXY_PAGE_DEFAULT_HEADERS = ['503.html' => [], 'maintenance.html' => ['Retry-After' => '300']];
+
+    /** Pages for an answer of the upstream: Traefik only. */
+    public const PROXY_GATEWAY_PAGES = ['502' => '502.html', '504' => '504.html'];
+
     /**
      * Default Caddy proxy image. caddy-docker-proxy 2.13 ships Caddy 2.11.
      */
@@ -196,6 +209,12 @@ class Server extends BaseModel
                 }
             }
             $server->fill($payload);
+        });
+        // Every failed validation writes its output here: Server › Connection keeps it in the failure history.
+        static::saved(function ($server) {
+            if ($server->wasChanged('validation_logs') && filled($server->validation_logs)) {
+                ServerConnectionFailure::recordValidation($server, $server->validation_logs);
+            }
         });
         static::saved(function ($server) {
             if ($server->wasChanged(['ip', 'port'])) {
@@ -282,6 +301,7 @@ class Server extends BaseModel
             $server->sslCertificates()->delete();
             $server->notificationThrottles()->delete();
             ImageScanPolicy::query()->where('scope_type', $server->getMorphClass())->where('scope_id', $server->id)->delete();
+            app(ServerIconStorageService::class)->deleteServer($server, save: false);
         });
 
         static::deleted(function (Server $server) {
@@ -354,6 +374,7 @@ class Server extends BaseModel
         'force_disabled' => 'boolean',
         'sentinel_waiting_since' => 'datetime',
         'canvas_position' => 'array',
+        'proxy_error_pages' => 'array',
     ];
 
     /**
@@ -365,6 +386,7 @@ class Server extends BaseModel
         'logdrain_axiom_api_key',
         'logdrain_newrelic_license_key',
         'proxy_error_page',
+        'proxy_error_pages',
     ];
 
     protected $schemalessAttributes = [
@@ -867,6 +889,11 @@ class Server extends BaseModel
                     ],
                 ],
             ];
+            $pageHeaders = $this->proxyPageHeaders('503.html');
+            if ($pageHeaders !== []) {
+                $dynamic_conf['http']['routers']['catchall']['middlewares'] = ['error-page-headers', 'error-pages'];
+                $dynamic_conf['http']['middlewares']['error-page-headers'] = ['headers' => ['customResponseHeaders' => $pageHeaders]];
+            }
             $dynamic_conf['http']['services']['error-pages'] = [
                 'loadBalancer' => [
                     'servers' => [
@@ -909,7 +936,113 @@ class Server extends BaseModel
      */
     public function proxyErrorPageHtml(): string
     {
-        return filled($this->proxy_error_page) ? $this->proxy_error_page : view('proxy.error-page')->render();
+        return $this->proxyErrorPageText('503.html');
+    }
+
+    /** The saved page of a file in PROXY_ERROR_PAGES, or null when it uses the page of Coolify. */
+    public function proxyErrorPageSaved(string $file): ?string
+    {
+        $page = $file === '503.html' ? $this->proxy_error_page : ($this->proxy_error_pages[$file] ?? null);
+
+        return filled($page) ? $page : null;
+    }
+
+    public function setProxyErrorPage(string $file, ?string $page): void
+    {
+        if ($file === '503.html') {
+            $this->proxy_error_page = $page;
+
+            return;
+        }
+        $pages = array_filter([...($this->proxy_error_pages ?? []), $file => $page], 'filled');
+        $this->proxy_error_pages = $pages === [] ? null : $pages;
+    }
+
+    /** The page of Coolify for a file in PROXY_ERROR_PAGES. */
+    public function proxyErrorPageDefault(string $file): string
+    {
+        return match ($file) {
+            '502.html' => view('proxy.gateway-page', ['title' => 'Bad gateway', 'status' => '502 Bad Gateway', 'heading' => 'This site could not answer', 'text' => 'sent a response that the proxy could not use. Please try again later.'])->render(),
+            '504.html' => view('proxy.gateway-page', ['title' => 'Gateway timeout', 'status' => '504 Gateway Timeout', 'heading' => 'This site took too long to answer', 'text' => 'did not answer the proxy in time. Please try again later.'])->render(),
+            'maintenance.html' => view('proxy.maintenance-page')->render(),
+            default => view('proxy.error-page')->render(),
+        };
+    }
+
+    /** What to store for this text: null when it is empty or the page of Coolify (line ends do not count). */
+    public function proxyErrorPageValue(string $file, string $text): ?string
+    {
+        $plain = str_replace("\r\n", "\n", $text);
+
+        return blank($plain) || $plain === str_replace("\r\n", "\n", $this->proxyErrorPageDefault($file)) ? null : $text;
+    }
+
+    public function proxyErrorPageText(string $file): string
+    {
+        return $this->proxyErrorPageSaved($file) ?? $this->proxyErrorPageDefault($file);
+    }
+
+    /**
+     * The response headers of a page: header name => value.
+     *
+     * @return array<string, string>
+     */
+    /** Docker's own networks: no destination, and no application can be added to them. */
+    public const DOCKER_SYSTEM_NETWORKS = ['bridge', 'host', 'none', 'ingress', 'docker_gwbridge'];
+
+    /**
+     * The Docker networks on this server, by name: driver, subnet, flags and connected containers (`docker network
+     * inspect`). Used by Docker › Destinations and the Networks page of an application.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function dockerNetworks(): array
+    {
+        return format_docker_command_output_to_json(instant_remote_process(
+            ["docker network ls -q | xargs -r docker network inspect --format '{{json .}}'"], $this, false
+        ))
+            ->filter(fn ($network) => filled(data_get($network, 'Name')))
+            ->mapWithKeys(fn ($network) => [(string) data_get($network, 'Name') => [
+                'name' => (string) data_get($network, 'Name'),
+                'id' => substr((string) data_get($network, 'Id'), 0, 12),
+                'driver' => (string) data_get($network, 'Driver'),
+                'scope' => (string) data_get($network, 'Scope'),
+                'subnet' => (string) data_get($network, 'IPAM.Config.0.Subnet', ''),
+                'gateway' => (string) data_get($network, 'IPAM.Config.0.Gateway', ''),
+                'ipv6' => (bool) data_get($network, 'EnableIPv6'),
+                'internal' => (bool) data_get($network, 'Internal'),
+                'attachable' => (bool) data_get($network, 'Attachable'),
+                'created_at' => strtotime(preg_replace('/\.\d+/', '', (string) data_get($network, 'Created'))) ?: 0,
+                'containers' => collect((array) data_get($network, 'Containers', []))
+                    ->map(fn ($container) => ['name' => (string) data_get($container, 'Name'), 'ip' => (string) str((string) data_get($container, 'IPv4Address'))->before('/')])
+                    ->sortBy('name', SORT_NATURAL)->values()->all(),
+                'system' => in_array((string) data_get($network, 'Name'), self::DOCKER_SYSTEM_NETWORKS, true),
+            ]])
+            ->sortKeys(SORT_NATURAL)
+            ->all();
+    }
+
+    public function proxyPageHeaders(string $file): array
+    {
+        return (array) (($this->proxy->page_headers ?? [])[$file] ?? self::PROXY_PAGE_DEFAULT_HEADERS[$file] ?? []);
+    }
+
+    /** @param  array<string, string>|null  $headers  null: the first headers of the page */
+    public function setProxyPageHeaders(string $file, ?array $headers): void
+    {
+        $saved = (array) ($this->proxy->page_headers ?? []);
+        unset($saved[$file]);
+        $this->proxy->page_headers = $headers === null ? $saved : [...$saved, $file => $headers];
+    }
+
+    /**
+     * The statuses with a custom page of their own (502, 504).
+     *
+     * @return list<string>
+     */
+    public function proxyCustomGatewayPages(): array
+    {
+        return array_map('strval', array_keys(array_filter(self::PROXY_GATEWAY_PAGES, fn (string $file) => $this->proxyErrorPageSaved($file) !== null)));
     }
 
     /**
@@ -928,8 +1061,9 @@ class Server extends BaseModel
     }
 
     /**
-     * Writes 503.html and starts the error page container, or removes the container when
-     * neither the catch-all nor a maintenance page uses it. Swarm servers are not supported.
+     * Writes the pages and starts the error page container, or removes the container when nothing
+     * uses it (the catch-all, a maintenance page, a custom 502 or 504 of Traefik). Swarm servers are
+     * not supported.
      */
     public function setupProxyErrorPageContainer(): void
     {
@@ -938,7 +1072,8 @@ class Server extends BaseModel
         }
 
         $container = self::PROXY_ERROR_PAGE_CONTAINER;
-        if (! $this->usesProxyErrorPage() && $this->maintenanceResources()->isEmpty()) {
+        $gatewayPages = $this->proxyType() === ProxyTypes::TRAEFIK->value && $this->proxyCustomGatewayPages() !== [];
+        if (! $this->usesProxyErrorPage() && ! $gatewayPages && $this->maintenanceResources()->isEmpty()) {
             instant_remote_process(["docker rm -f $container >/dev/null 2>&1 || true"], $this);
 
             return;
@@ -949,7 +1084,9 @@ class Server extends BaseModel
         $restart = RESTART_MODE;
 
         instant_remote_process(["mkdir -p $path"], $this);
-        $this->uploadProxyFile("$path/503.html", $this->proxyErrorPageHtml());
+        foreach (self::PROXY_ERROR_PAGES as $file) {
+            $this->uploadProxyFile("$path/$file", $this->proxyErrorPageText($file));
+        }
         instant_remote_process([
             dockerNetworkEnsureCommand('coolify'),
             "docker start $container >/dev/null 2>&1 || docker run -d --name $container --network coolify --restart $restart --label coolify.managed=true -v $mount:/www:ro ".self::PROXY_ERROR_PAGE_IMAGE.' httpd -f -p 80 -h /www',
@@ -999,7 +1136,7 @@ class Server extends BaseModel
         $this->setupProxyErrorPageContainer();
 
         foreach ($resources as $resource) {
-            $this->uploadProxyFile("$path/{$resource->maintenancePageFile()}", $resource->maintenancePageHtml());
+            $this->uploadProxyFile("$path/{$resource->maintenancePageFile()}", $resource->maintenancePageHtml($this));
         }
 
         $dynamicPath = $this->proxyPath().'/dynamic';
@@ -1029,6 +1166,7 @@ class Server extends BaseModel
     {
         $routers = [];
         $middlewares = [];
+        $pageHeaders = $this->proxyPageHeaders('maintenance.html');
         foreach ($resources as $resource) {
             $routes = $resource->maintenanceTraefikRouters();
             if ($routes->isEmpty()) {
@@ -1047,7 +1185,7 @@ class Server extends BaseModel
                     'entryPoints' => $route['entryPoints'],
                     'rule' => $route['rule'],
                     'service' => 'coolify-maintenance-noop',
-                    'middlewares' => ['coolify-maintenance-headers', $middleware],
+                    'middlewares' => $pageHeaders === [] ? [$middleware] : ['coolify-maintenance-headers', $middleware],
                     'priority' => $route['priority'],
                     'tls' => $route['tls'],
                 ], fn ($value) => $value !== null);
@@ -1058,9 +1196,9 @@ class Server extends BaseModel
             return null;
         }
 
-        $middlewares['coolify-maintenance-headers'] = [
-            'headers' => ['customResponseHeaders' => ['Retry-After' => '300']],
-        ];
+        if ($pageHeaders !== []) {
+            $middlewares['coolify-maintenance-headers'] = ['headers' => ['customResponseHeaders' => $pageHeaders]];
+        }
 
         return "# This file is generated by Coolify, do not edit it manually.\n\n".Yaml::dump([
             'http' => [
@@ -1357,6 +1495,8 @@ $siteAddress {
     {
         $this->proxy->last_applied_settings = str(base64_encode($configuration))->pipe('md5')->value();
         $this->proxy->certificates_restart_required = false;
+        // The Traefik settings the proxy runs with (Proxy › Configuration shows them in its Request flow).
+        $this->proxy->traefik_applied = $this->proxy->get('traefik');
         $this->save();
     }
 
@@ -1443,6 +1583,22 @@ $siteAddress {
     public function canBeReEnabled(): bool
     {
         return $this->settings->force_disabled === true && ! isCloud() && ! $this->isTransferredAway();
+    }
+
+    /**
+     * Why Coolify does not connect to this server, in a few words for the server cards and tables (the
+     * disabled notices of the server page say the same at length); null when Coolify manages it. A transfer
+     * disables the server; on Cloud only the plan server limit does; on self-hosted only the unreachable
+     * cleanup does (cleanup:unreachable-servers; a failed re-enable keeps that state).
+     */
+    public function disabledCause(): ?string
+    {
+        return match (true) {
+            $this->isTransferredAway() => 'moved away',
+            ! $this->settings->force_disabled => null,
+            isCloud() => 'plan server limit',
+            default => 'unreachable 7+ days',
+        };
     }
 
     /**
@@ -1894,25 +2050,10 @@ $siteAddress {
         return collect([]);
     }
 
-    public function loadUnmanagedContainers(): Collection
+    /** @param  mixed  $container  one line of `docker ps --format json` */
+    public static function containerIsManaged(mixed $container): bool
     {
-        if ($this->isFunctional()) {
-            $containers = instant_remote_process(["docker ps -a --format '{{json .}}'"], $this);
-            $containers = format_docker_command_output_to_json($containers);
-            $containers = $containers->map(function ($container) {
-                $labels = data_get($container, 'Labels');
-                if (! str($labels)->contains('coolify.managed')) {
-                    return $container;
-                }
-
-                return null;
-            });
-            $containers = $containers->filter();
-
-            return collect($containers);
-        } else {
-            return collect([]);
-        }
+        return str((string) data_get($container, 'Labels'))->contains('coolify.managed');
     }
 
     public function databases()
@@ -2312,6 +2453,28 @@ $siteAddress {
     }
 
     /**
+     * A newer kernel for the server: one already installed in /boot (a reboot loads it), else one the apt cache
+     * lists as upgradable (no network call). Null when the server runs the newest kernel it knows of.
+     *
+     * @return array{type: 'reboot'|'package', version: string, package?: string}|null
+     */
+    public static function detectKernelUpdate(?string $running, ?string $installed, ?string $packageLine): ?array
+    {
+        $running = trim((string) $running);
+        $installed = trim((string) $installed);
+        if ($running !== '' && $installed !== '' && strnatcmp($installed, $running) > 0) {
+            return ['type' => 'reboot', 'version' => $installed];
+        }
+
+        // apt list --upgradable: "linux-image-arm64/stable-security 6.1.123-1 arm64 [upgradable from: 6.1.119-1]"
+        if (preg_match('/^(linux-image\S*?)\/\S+\s+(\S+)/', trim((string) $packageLine), $match)) {
+            return ['type' => 'package', 'version' => $match[2], 'package' => $match[1]];
+        }
+
+        return null;
+    }
+
+    /**
      * Match /etc/os-release against SUPPORTED_OS: ID first, then each ID_LIKE token (e.g. Manjaro: ID=manjaro, ID_LIKE=arch).
      */
     public static function supportedOsFromOsRelease(?string $osRelease): bool|Stringable
@@ -2345,7 +2508,7 @@ $siteAddress {
 
         try {
             $output = instant_remote_process([
-                'echo "---PRETTY_NAME---" && grep PRETTY_NAME /etc/os-release | cut -d= -f2 | tr -d \'"\' && echo "---ARCH---" && uname -m && echo "---KERNEL---" && uname -r && echo "---CPUS---" && nproc && echo "---MEMORY---" && free -b | awk \'/Mem:/{print $2}\' && echo "---UPTIME_SINCE---" && uptime -s && echo "---DOCKER---" && (docker version --format \'{{.Server.Version}}\' 2>/dev/null || true) && echo "---COMPOSE---" && (docker compose version --short 2>/dev/null || true) && echo "---GPUS---" && (nvidia-smi --query-gpu=index,uuid,memory.total,name --format=csv,noheader,nounits 2>/dev/null || true) && echo "---NVIDIA_TOOLKIT---" && (command -v nvidia-container-runtime-hook nvidia-ctk 2>/dev/null || true)',
+                'echo "---PRETTY_NAME---" && grep PRETTY_NAME /etc/os-release | cut -d= -f2 | tr -d \'"\' && echo "---ARCH---" && uname -m && echo "---KERNEL---" && uname -r && echo "---CPUS---" && nproc && echo "---MEMORY---" && free -b | awk \'/Mem:/{print $2}\' && echo "---UPTIME_SINCE---" && uptime -s && echo "---DOCKER---" && (docker version --format \'{{.Server.Version}}\' 2>/dev/null || true) && echo "---COMPOSE---" && (docker compose version --short 2>/dev/null || true) && echo "---GPUS---" && (nvidia-smi --query-gpu=index,uuid,memory.total,name --format=csv,noheader,nounits 2>/dev/null || true) && echo "---NVIDIA_TOOLKIT---" && (command -v nvidia-container-runtime-hook nvidia-ctk 2>/dev/null || true) && echo "---HOSTNAME---" && (hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || true) && echo "---FILESYSTEM---" && (findmnt -no FSTYPE / 2>/dev/null || df -T / 2>/dev/null | awk \'NR==2{print $2}\' || true) && echo "---SWAP---" && (free -b 2>/dev/null | awk \'/Swap:/{print $2" "$3}\' || true) && echo "---VIRTUALIZATION---" && (systemd-detect-virt 2>/dev/null || true) && echo "---DISK---" && (df -B1 -P / 2>/dev/null | awk \'NR==2{print $2" "$3}\' || true) && echo "---KERNEL_INSTALLED---" && (ls -1 /boot 2>/dev/null | sed -n "s/^vmlinuz-//p" | sort -V | tail -n1) && echo "---KERNEL_PACKAGE---" && ((command -v apt >/dev/null 2>&1 && apt list --upgradable 2>/dev/null | grep -E "^linux-image" | head -n1) || true)',
             ], $this, false);
 
             if (! $output) {
@@ -2367,6 +2530,10 @@ $siteAddress {
                 }
             }
 
+            // DISK: "<total> <used>" bytes of the root filesystem.
+            $disk = preg_split('/\s+/', trim($sections['DISK'] ?? ''));
+            // SWAP: "<total> <used>" bytes.
+            $swap = preg_split('/\s+/', trim($sections['SWAP'] ?? ''));
             $metadata = [
                 'os' => $sections['PRETTY_NAME'] ?? 'Unknown',
                 'arch' => $sections['ARCH'] ?? 'Unknown',
@@ -2376,6 +2543,15 @@ $siteAddress {
                 'uptime_since' => $sections['UPTIME_SINCE'] ?? null,
                 'gpus' => self::parseNvidiaSmiGpus($sectionLines['GPUS'] ?? []),
                 'nvidia_container_toolkit' => ($sectionLines['NVIDIA_TOOLKIT'] ?? []) !== [],
+                'hostname' => filled($sections['HOSTNAME'] ?? null) ? $sections['HOSTNAME'] : null,
+                'filesystem' => filled($sections['FILESYSTEM'] ?? null) ? $sections['FILESYSTEM'] : null,
+                'swap_total_bytes' => is_numeric($swap[0] ?? null) ? (int) $swap[0] : null,
+                'swap_used_bytes' => is_numeric($swap[1] ?? null) ? (int) $swap[1] : null,
+                // systemd-detect-virt: "none" on bare metal, else the hypervisor or container (kvm, vmware, docker, …).
+                'virtualization' => filled($sections['VIRTUALIZATION'] ?? null) ? $sections['VIRTUALIZATION'] : null,
+                'disk_total_bytes' => is_numeric($disk[0] ?? null) ? (int) $disk[0] : null,
+                'disk_used_bytes' => is_numeric($disk[1] ?? null) ? (int) $disk[1] : null,
+                'kernel_update' => self::detectKernelUpdate($sections['KERNEL'] ?? null, $sections['KERNEL_INSTALLED'] ?? null, $sections['KERNEL_PACKAGE'] ?? null),
                 'collected_at' => now()->toIso8601String(),
             ];
 
@@ -2541,15 +2717,34 @@ $siteAddress {
     {
         if (NotificationThrottle::release($this, Unreachable::class)) {
             $this->team->notify(new Reachable($this));
+            $this->recordReachabilityEvent(true);
         }
     }
 
     public function sendUnreachableNotification()
     {
-        NotificationThrottle::sendOnce($this, Unreachable::class, null, fn () => $this->team->notify(new Unreachable($this)));
+        NotificationThrottle::sendOnce($this, Unreachable::class, null, function () {
+            $this->team->notify(new Unreachable($this));
+            $this->recordReachabilityEvent(false);
+        });
     }
 
-    public function validateConnection(bool $justCheckingNewKey = false)
+    /**
+     * Writes "became unreachable" / "reachable again" to the audit log, so the server Overview can list it.
+     */
+    private function recordReachabilityEvent(bool $reachable): void
+    {
+        AuditEvent::record('system.server.'.($reachable ? 'reachable' : 'unreachable'), [
+            'team_id' => $this->team_id,
+            'server_uuid' => $this->uuid,
+            'server_name' => $this->name,
+            'audit_description' => $reachable
+                ? 'Coolify can connect again.'
+                : 'Coolify could not connect '.ServerConnectionCheckJob::UNREACHABLE_THRESHOLD.' times in a row.',
+        ], $reachable ? 'info' : 'warning');
+    }
+
+    public function validateConnection(bool $justCheckingNewKey = false, bool $recordFailure = true)
     {
         // A validation enables a disabled self-hosted server again, but only when the connection works.
         $isReEnabling = $this->canBeReEnabled() && ! $this->hasPlaceholderIp();
@@ -2587,6 +2782,9 @@ $siteAddress {
                 $this->settings->is_reachable = false;
                 $this->settings->save();
                 ServerReachabilityChanged::dispatch($this);
+            }
+            if (! $justCheckingNewKey && $recordFailure) {
+                ServerConnectionFailure::record($this, 'connection', $error);
             }
 
             return ['uptime' => false, 'error' => $error];

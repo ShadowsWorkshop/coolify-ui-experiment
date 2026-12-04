@@ -55,7 +55,7 @@ it('hides the breadcrumb trail on mobile while keeping the current status visibl
     $response->assertSee('title="Switch resource"', false);
 
     // Desktop resource actions dock into the top bar; the slot is hidden below xl.
-    $response->assertSee('<div id="resource-action-hud-slot" x-ref="resourceActions" class="hidden shrink-0 items-center xl:flex"></div>', false);
+    $response->assertSee('<div id="resource-action-hud-slot" class="hidden shrink-0 items-center xl:flex"></div>', false);
 
     // Below xl, the heading keeps the resource name, current status, and a split action in one row.
     expect(preg_match(

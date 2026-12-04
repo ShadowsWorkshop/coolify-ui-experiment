@@ -11,18 +11,26 @@ describe('Log Viewer XSS Prevention', function () {
             ->not->toContain('x-html');
     });
 
-    it('renders runtime log text and highlight segments with x-text only', function () {
+    it('builds log rows with text nodes only', function () {
+        $viewerView = file_get_contents(__DIR__.'/../../resources/views/components/ui/logs.blade.php');
         $runtimeView = file_get_contents(__DIR__.'/../../resources/views/livewire/project/shared/get-logs.blade.php');
         $runtimeScript = file_get_contents(__DIR__.'/../../resources/js/runtime-logs.js');
+        $formatScript = file_get_contents(__DIR__.'/../../resources/js/log-format.js');
 
-        expect($runtimeView)
-            ->toContain('x-text="segment.text"')
-            ->toContain('x-text="formatLogDetails(row.line.text)"')
-            ->not->toContain('innerHTML')
-            ->not->toContain('x-html');
+        foreach ([$viewerView, $runtimeView] as $view) {
+            expect($view)
+                ->not->toContain('innerHTML')
+                ->not->toContain('x-html');
+        }
 
-        expect($runtimeScript)
-            ->not->toContain('innerHTML')
-            ->not->toContain('insertAdjacentHTML');
+        expect($formatScript)
+            ->toContain('doc.createTextNode')
+            ->toContain('mark.textContent');
+
+        foreach ([$runtimeScript, $formatScript] as $script) {
+            expect($script)
+                ->not->toContain('innerHTML')
+                ->not->toContain('insertAdjacentHTML');
+        }
     });
 });

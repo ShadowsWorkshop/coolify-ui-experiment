@@ -37,37 +37,11 @@
         return this.rows.filter(row => [row.key, row.comment, row.scope].some(value => value.includes(query))).length;
     }
 }">
-    <x-application.settings-section :title="$title" flush>
+    <x-application.settings-section :title="$title">
         <x-slot:actions>
-            <x-forms.button type="button" wire:click="switch" class="whitespace-nowrap">
-                <x-reicon :name="$view === 'normal' ? 'browser-code' : 'unordered-list'" class="size-3.5" />
-                <span class="max-sm:hidden">{{ $view === 'normal' ? 'Developer view' : 'Normal view' }}</span>
-                <span class="sm:hidden">{{ $view === 'normal' ? 'Developer' : 'Normal' }}</span>
-            </x-forms.button>
-            <x-canvas-view-toggle :views="['list' => ['List view', 'unordered-list']]" :list-url="url()->current()"
-                :canvas-url="$canvasUrl" />
-        </x-slot:actions>
-        @if ($view === 'normal')
-            <div
-                class="flex flex-col gap-3 border-b border-neutral-200 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.08]">
-                <div class="relative w-full sm:max-w-sm">
-                    <x-reicon name="search"
-                        class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                    <input x-model.debounce.150ms="sharedSearch" type="search" placeholder="Search variables"
-                        class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-8! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint">
-                    <button x-cloak x-show="sharedSearch" @click="sharedSearch = ''" type="button"
-                        class="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                        aria-label="Clear search">
-                        <x-reicon name="x" class="size-3" />
-                    </button>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <x-table.dropdown panel-class="w-48!">
-                        <x-slot:trigger><button type="button" class="button" aria-haspopup="listbox" :aria-expanded="open">
-                            <x-reicon name="sort-direction" class="size-3.5" />
-                            Sort
-                        </button></x-slot:trigger>
+            @if ($view === 'normal')
+                <x-table.search pill placeholder="Search variables" x-model.debounce.150ms="sharedSearch" />
+                <x-table.sort square>
                             <button type="button" class="listbox-option"
                                 @click="sharedSort = 'alphabetical'; close()">
                                 <span>Alphabetical</span>
@@ -86,54 +60,63 @@
                                         stroke-linecap="round" stroke-linejoin="round" />
                                 </svg>
                             </button>
-                    </x-table.dropdown>
-
-                    @can('update', $resource)
-                        <x-modal-input title="New Shared Variable">
-                            <x-slot:content>
-                                <button type="button"
-                                    class="button button-highlighted">
-                                    <x-reicon name="plus" class="size-3.5" />
-                                    Add variable
-                                </button>
-                            </x-slot:content>
-                            <livewire:project.shared.environment-variable.add :shared="true" />
-                        </x-modal-input>
-                    @endcan
-                </div>
-            </div>
+                </x-table.sort>
+            @endif
+            <x-forms.button type="button" size="sm" wire:click="switch" class="whitespace-nowrap">
+                <x-reicon :name="$view === 'normal' ? 'browser-code' : 'unordered-list'" class="size-3.5" />
+                <span class="max-sm:hidden">{{ $view === 'normal' ? 'Developer view' : 'Normal view' }}</span>
+                <span class="sm:hidden">{{ $view === 'normal' ? 'Developer' : 'Normal' }}</span>
+            </x-forms.button>
+            <x-canvas-view-toggle :views="['list' => ['List view', 'unordered-list']]" :list-url="url()->current()"
+                :canvas-url="$canvasUrl" />
+            @if ($view === 'normal')
+                @can('update', $resource)
+                    <x-modal-input title="New Shared Variable">
+                        <x-slot:content>
+                            <x-ui.button variant="primary" size="sm">
+                                <x-reicon name="plus" class="size-3.5" />
+                                Add variable
+                            </x-ui.button>
+                        </x-slot:content>
+                        <livewire:project.shared.environment-variable.add :shared="true" />
+                    </x-modal-input>
+                @endcan
+            @endif
+        </x-slot:actions>
+        @if ($view === 'normal')
 
             @if ($variables->isEmpty())
-                <div class="p-3">
-                    <x-empty title="No shared variables"
+                <div>
+                    <x-ui.empty title="No shared variables"
                         description="Add a variable to make it available to resources in this scope."
-                        icon-name="variables" size="sm" />
+                        icon="variables" size="sm" />
                 </div>
             @else
-                <div class="data-table flex w-full flex-col">
-                    <div class="data-table-header env-table-grid-shared order-[-1]">
-                        <span>Name</span>
-                        <span>Scope</span>
-                        <span>{{ count($readOnlyKeys) ? 'Value / comment' : 'Comment' }}</span>
-                        <span class="text-center">Multiline</span>
-                        <span class="text-right">Actions</span>
-                    </div>
+                 <x-ui.table label="Shared variables" columns="minmax(12rem,1.6fr) 6rem minmax(8rem,1fr) 5rem 6.5rem">
+<x-slot:head>
+<x-ui.table.th>Name</x-ui.table.th>
+<x-ui.table.th>Scope</x-ui.table.th>
+<x-ui.table.th>{{ count($readOnlyKeys) ? 'Value / comment' : 'Comment' }}</x-ui.table.th>
+<x-ui.table.th align="center">Multiline</x-ui.table.th>
+<x-ui.table.th align="right">Actions</x-ui.table.th>
+</x-slot:head>
+
                     @foreach ($variables as $env)
                         @if (in_array($env->key, $readOnlyKeys))
-                            <div wire:key="shared-variable-{{ $type }}-{{ $env->id }}" class="env-table-item"
-                                :style="`order: ${sharedSort === 'alphabetical' ? {{ $alphabeticalPositions[$env->id] }} : {{ $loop->index }}}`"
-                                x-show="@js(mb_strtolower($env->key . ' ' . ($env->comment ?? '') . ' ' . $type)).includes(sharedSearch.trim().toLowerCase())">
-                                <div class="data-table-row env-table-grid-shared">
-                                    <div class="min-w-0">
+                            @php
+$rowOrder = "`order: \${sharedSort === 'alphabetical' ? {$alphabeticalPositions[$env->id]} : {$loop->index}}`";
+$rowVisible = \Illuminate\Support\Js::from(mb_strtolower($env->key . ' ' . ($env->comment ?? '') . ' ' . $type)).'.includes(sharedSearch.trim().toLowerCase())';
+@endphp
+<x-ui.table.row wire:key="shared-variable-{{ $type }}-{{ $env->id }}" :x-bind:style="$rowOrder" :x-show="$rowVisible">
+                                    <x-ui.table.cell label="Name"  class="min-w-0">
                                         <div class="env-key-label truncate font-mono text-[13px]" title="{{ $env->key }}">{{ $env->key }}</div>
                                         <div class="text-[11px] text-neutral-500 dark:text-fg-dim">Built-in · Read-only</div>
-                                    </div>
-                                    <span class="env-type-desktop text-[13px] text-neutral-500 dark:text-fg-dim">{{ str($type)->headline() }}</span>
-                                    <span class="min-w-0 truncate font-mono text-[13px]" title="{{ $env->value }}">{{ $env->value }}</span>
-                                    <span class="data-table-cell-dash">-</span>
-                                    <span class="justify-self-end text-neutral-400 dark:text-fg-faint" title="Built-in variable, managed by Coolify"><x-reicon name="keys" class="size-3.5" /></span>
-                                </div>
-                            </div>
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell label="Scope"  class="text-[13px] text-neutral-500 dark:text-fg-dim">{{ str($type)->headline() }}</x-ui.table.cell>
+                                    <x-ui.table.cell label="Comment"  class="min-w-0 truncate font-mono text-[13px]" title="{{ $env->value }}">{{ $env->value }}</x-ui.table.cell>
+                                    <x-ui.table.cell label="Multiline" align="center"  class="data-table-cell-dash">-</x-ui.table.cell>
+                                    <x-ui.table.actions ><x-reicon name="keys" class="size-3.5" /></x-ui.table.actions>
+                                </x-ui.table.row>
                         @else
                             <livewire:project.shared.environment-variable.show
                                 wire:key="shared-variable-{{ $type }}-{{ $env->id }}" :env="$env"
@@ -141,27 +124,24 @@
                                 :tableCreationOrder="$loop->index" />
                         @endif
                     @endforeach
-                    <div
-                        class="order-[9999] flex min-h-11 items-center border-t border-neutral-200 px-4 text-[11px] text-neutral-500 dark:border-white/[0.08] dark:text-fg-faint">
-                        <span x-text="`${filteredCount} ${filteredCount === 1 ? 'variable' : 'variables'}`"></span>
-                    </div>
-                </div>
+                    <x-slot:footer><div class="flex min-h-11 items-center px-4 text-[11px] text-neutral-500 dark:text-fg-dim"><span x-text="`${filteredCount} ${filteredCount === 1 ? 'variable' : 'variables'}`"></span></div></x-slot:footer>
+</x-ui.table>
             @endif
         @else
             @if ($variables->whereIn('key', $readOnlyKeys)->isNotEmpty())
-                <div class="border-b border-neutral-200 p-4 dark:border-white/[0.08]">
+                <div class="mb-4">
                     <div class="mb-2 text-[12px] text-neutral-500 dark:text-fg-dim">Built-in · Read-only</div>
                     @foreach ($variables->whereIn('key', $readOnlyKeys)->sortBy('key') as $env)
                         <div class="break-all font-mono text-[13px]">{{ $env->key }}={{ $env->value }}</div>
                     @endforeach
                 </div>
             @endif
-            <form wire:submit="submit" class="flex flex-col gap-4 p-4">
+            <form wire:submit="submit" class="flex flex-col gap-4">
                 <x-unsaved-bar action="submit" />
-                <x-callout type="info" title="Note">
+                <x-ui.notice tone="info" title="Note">
                     To make a variable literal, put <code class="font-mono"># coolify: literal</code> directly above
                     its line. Without this line, the flag does not change.
-                </x-callout>
+                </x-ui.notice>
                 <x-forms.textarea canGate="update" :canResource="$resource" rows="20"
                     class="whitespace-pre-wrap" id="variables" wire:model="variables" monospace
                     :label="$variablesLabel" />

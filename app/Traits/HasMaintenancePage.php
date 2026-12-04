@@ -196,11 +196,16 @@ trait HasMaintenancePage
     }
 
     /**
-     * The custom maintenance page HTML, or the Coolify default page.
+     * The custom maintenance page HTML, else the template of the server (maintenance.html in
+     * Proxy › Config Files), else the Coolify default page.
      */
-    public function maintenancePageHtml(): string
+    public function maintenancePageHtml(?Server $server = null): string
     {
-        return filled($this->maintenance_page) ? $this->maintenance_page : view('proxy.maintenance-page')->render();
+        if (filled($this->maintenance_page)) {
+            return $this->maintenance_page;
+        }
+
+        return $server?->proxyErrorPageSaved('maintenance.html') ?? view('proxy.maintenance-page')->render();
     }
 
     public function maintenancePageFile(): string

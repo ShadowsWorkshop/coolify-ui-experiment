@@ -423,8 +423,8 @@ describe('main card', function () {
 
         securityPage($this->admin, $application, 'application')
             ->assertSee('All findings (3)')
-            ->assertSeeText('Fix available upstream (2)')
-            ->assertSeeText('No fix yet (1)')
+            ->assertSeeInOrder(['Fix available upstream', '(2)'])
+            ->assertSeeInOrder(['No fix yet', '(1)'])
             ->assertDontSee('zlib')
             ->call('setFixState', 'no_fix')
             ->assertSee('zlib');

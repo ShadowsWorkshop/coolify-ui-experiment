@@ -28,14 +28,9 @@
                             @else
                                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                     @foreach ($project->environments as $environment)
-                                        <a x-show="matches(@js([$environment->name, $environment->description, $project->name]))"
-                                            class="group flex min-h-24 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:no-underline hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]"
-                                            href="{{ route('shared-variables.environment.show', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}" {{ wireNavigate() }}>
-                                            <div class="flex items-start gap-3">
-                                                <div class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim"><x-reicon name="layers" class="size-4" /></div>
-                                                <div class="min-w-0 flex-1 self-center"><h3 class="truncate text-[13px]! leading-4! font-semibold! text-black dark:text-fg">{{ $environment->name }}</h3>@if (filled($environment->description))<p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">{{ $environment->description }}</p>@endif</div>
-                                            </div>
-                                        </a>
+                                        <x-ui.card x-show="matches({{ Js::from([$environment->name, $environment->description, $project->name]) }})"
+                                            :name="$environment->name" :description="$environment->description" icon="layers"
+                                            :href="route('shared-variables.environment.show', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])" />
                                     @endforeach
                                 </div>
                             @endif
@@ -43,19 +38,18 @@
                     @endforeach
                 </div>
 
-                <div x-show="viewMode === 'list'" class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
+                <x-ui.table x-show="viewMode === 'list'" columns="1rem minmax(0,1fr) auto" :collapse="false" label="Environments">
                     @foreach ($projects as $project)
                         @foreach ($project->environments as $environment)
-                            <a x-show="matches(@js([$environment->name, $environment->description, $project->name]))"
-                                href="{{ route('shared-variables.environment.show', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid]) }}" {{ wireNavigate() }}
-                                class="flex min-h-14 items-center gap-3 border-b border-neutral-200 px-4 py-2.5 last:border-b-0 hover:bg-neutral-50 hover:no-underline dark:border-white/[0.07] dark:hover:bg-white/[0.025]">
-                                <x-reicon name="layers" class="size-4 shrink-0 text-neutral-500 dark:text-fg-dim" />
-                                <div class="min-w-0 flex-1"><div class="truncate text-[13px] font-medium">{{ $environment->name }}</div><div class="truncate text-[11px] text-neutral-500 dark:text-fg-faint">{{ $environment->description }}</div></div>
-                                <span class="shrink-0 text-[11px] text-neutral-500 dark:text-fg-dim">{{ $project->name }}</span>
-                            </a>
+                            <x-ui.table.row x-show="matches({{ Js::from([$environment->name, $environment->description, $project->name]) }})"
+                                :href="route('shared-variables.environment.show', ['project_uuid' => $project->uuid, 'environment_uuid' => $environment->uuid])">
+                                <x-ui.table.cell><x-reicon name="layers" class="size-4 text-neutral-500 dark:text-fg-dim" /></x-ui.table.cell>
+                                <x-ui.table.cell class="min-w-0"><div class="truncate text-[13px] font-medium">{{ $environment->name }}</div><div class="truncate text-[11px] text-neutral-500 dark:text-fg-faint">{{ $environment->description }}</div></x-ui.table.cell>
+                                <x-ui.table.cell class="text-[11px] text-neutral-500 dark:text-fg-dim">{{ $project->name }}</x-ui.table.cell>
+                            </x-ui.table.row>
                         @endforeach
                     @endforeach
-                </div>
+                </x-ui.table>
             @endif
         </div>
     </x-shared-variables.layout>

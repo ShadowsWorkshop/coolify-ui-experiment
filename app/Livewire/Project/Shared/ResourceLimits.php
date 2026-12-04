@@ -27,6 +27,9 @@ class ResourceLimits extends Component
 
     public string $limitsMemoryReservation;
 
+    /** Inside the Resource limits feature dialog of an application: only the fields, each saves at once. */
+    public bool $dialog = false;
+
     protected $rules = [
         'limitsMemory' => ['required', 'string', 'regex:/^(0|\d+[bBkKmMgG])$/'],
         'limitsMemorySwap' => ['required', 'string', 'regex:/^(0|\d+[bBkKmMgG])$/'],
@@ -126,6 +129,7 @@ class ResourceLimits extends Component
             $this->syncData(true);
             $this->resource->save();
             $this->dispatch('success', 'Resource limits updated.');
+            $this->dispatch('configurationChanged');
         } catch (ValidationException $e) {
             foreach ($e->validator->errors()->all() as $message) {
                 $this->dispatch('error', $message);

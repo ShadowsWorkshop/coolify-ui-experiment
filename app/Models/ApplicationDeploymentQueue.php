@@ -4,9 +4,12 @@ namespace App\Models;
 
 use App\Casts\EncryptedArrayCast;
 use App\Enums\ApplicationDeploymentStatus;
+use App\Events\DeploymentProgressed;
 use App\Jobs\SyncGithubDeploymentJob;
 use App\Services\Access\AccessResolver;
+use App\Services\DeploymentUsageSampler;
 use App\Services\Security\SensitiveDataRedactor;
+use App\Support\DeploymentSteps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -106,9 +109,42 @@ class ApplicationDeploymentQueue extends Model
             ]);
         });
 
+        // UX experiment: the sampler of Resource usage connects now, so it reads from the first moment of the work.
+        static::created(function (ApplicationDeploymentQueue $deployment): void {
+            try {
+                DeploymentUsageSampler::start($deployment);
+            } catch (\Throwable $e) {
+                Log::warning('Failed to start the usage sampling of a deployment.', [
+                    'deployment_uuid' => $deployment->deployment_uuid,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
+
         static::updated(function (ApplicationDeploymentQueue $deployment): void {
             if (! $deployment->wasChanged('status')) {
                 return;
+            }
+
+            // A final status: a hidden line marks the exact end (the timeline of the deployment page ends there).
+            $at = (int) now()->getTimestampMs();
+            if (in_array($deployment->status, [ApplicationDeploymentStatus::FINISHED->value, ApplicationDeploymentStatus::FAILED->value, ApplicationDeploymentStatus::CANCELLED_BY_USER->value], true)) {
+                $deployment->addLogEntry(DeploymentSteps::END_MARK.$deployment->status.'.', hidden: true);
+                $at = (int) Carbon::parse(collect(json_decode((string) $deployment->logs, true) ?: [])->last()['timestamp'] ?? now())->getTimestampMs();
+            }
+            // The deployment page refreshes at once (started, finished, failed, cancelled).
+            $deployment->broadcastProgress(force: true, at: $at, status: (string) $deployment->status);
+
+            // UX experiment: measure what the deployment uses while it runs (Resource usage of the page).
+            if ($deployment->status === ApplicationDeploymentStatus::IN_PROGRESS->value) {
+                try {
+                    DeploymentUsageSampler::start($deployment);
+                } catch (\Throwable $e) {
+                    Log::warning('Failed to start the usage sampling of a deployment.', [
+                        'deployment_uuid' => $deployment->deployment_uuid,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
             }
 
             // A failed GitHub sync must not stop the status transition or the deployment queue.
@@ -189,12 +225,15 @@ class ApplicationDeploymentQueue extends Model
         'logs',
         'configuration_snapshot',
         'configuration_diff',
+        // The samples of the Resource usage chart: only for the deployment page.
+        'resource_usage',
     ];
 
     protected $casts = [
         'pull_request_id' => 'integer',
         'finished_at' => 'datetime',
         'scan_gate_result' => 'array',
+        'resource_usage' => 'array',
         'deploy_started_at' => 'datetime',
         'configuration_snapshot' => EncryptedArrayCast::class,
         'configuration_diff' => EncryptedArrayCast::class,
@@ -390,6 +429,31 @@ class ApplicationDeploymentQueue extends Model
             $this->logs = $logs;
             $this->syncOriginalAttribute('logs');
         });
+        if (! $hidden) {
+            $step = DeploymentSteps::startsStep((string) $message);
+            $this->broadcastProgress(force: $step !== null, step: $step, at: (int) Carbon::parse($newLogEntry['timestamp'])->getTimestampMs());
+        }
+    }
+
+    private float $progressSentAt = 0;
+
+    /**
+     * Tells the deployment page that something changed (DeploymentProgressed). A line that starts a step and a status
+     * change are always sent; other lines at most every 150 ms (the page polls too). A broadcast that fails never
+     * stops the deployment.
+     */
+    public function broadcastProgress(bool $force = false, ?string $step = null, ?int $at = null, ?string $status = null): void
+    {
+        $now = microtime(true);
+        if (! $force && $now - $this->progressSentAt < 0.15) {
+            return;
+        }
+        $this->progressSentAt = $now;
+        try {
+            DeploymentProgressed::dispatch((string) $this->deployment_uuid, $step, $at, $status);
+        } catch (\Throwable $e) {
+            Log::debug('Could not broadcast deployment progress.', ['deployment_uuid' => $this->deployment_uuid, 'error' => $e->getMessage()]);
+        }
     }
 
     /**

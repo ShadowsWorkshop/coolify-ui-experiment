@@ -112,28 +112,26 @@
 
         <div x-data="{ search: '' }" class="application-settings-form mt-6">
             <x-application.settings-section title="Resources"
-                description="Applications currently using this GitLab App." flush>
+                description="Applications currently using this GitLab App.">
                 @if ($applications->isEmpty())
                     <x-empty title="No resources use this source"
                         description="Applications will appear here after this GitLab App is selected as their source."
                         icon-name="sources" size="sm" />
                 @else
-                    <div class="border-b border-neutral-200 p-3 dark:border-white/[0.08]">
-                        <div class="relative w-full max-w-sm">
-                            <x-reicon name="search"
-                                class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                            <input x-model.debounce.150ms="search" type="search" placeholder="Search resources"
-                                class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-3! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint">
+                    <div class="mb-3">
+                        <div class="w-full max-w-sm">
+                            <x-ui.input type="search" icon="search" x-model.debounce.150ms="search"
+                                placeholder="Search resources" aria-label="Search resources" />
                         </div>
                     </div>
-                    <div class="overflow-x-auto">
-                        <div
-                            class="grid min-w-[680px] grid-cols-[minmax(10rem,.8fr)_minmax(10rem,.8fr)_minmax(12rem,1fr)_8rem] border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-faint">
-                            <div>Project</div>
-                            <div>Environment</div>
-                            <div>Resource</div>
-                            <div>Repository</div>
-                        </div>
+                    <x-ui.table columns="minmax(10rem,.8fr) minmax(10rem,.8fr) minmax(12rem,1fr) 8rem"
+                        label="Resources" min-width="680px">
+                        <x-slot:head>
+                            <x-ui.table.th>Project</x-ui.table.th>
+                            <x-ui.table.th>Environment</x-ui.table.th>
+                            <x-ui.table.th>Resource</x-ui.table.th>
+                            <x-ui.table.th>Repository</x-ui.table.th>
+                        </x-slot:head>
                         @foreach ($applications->sortBy('name', SORT_NATURAL) as $application)
                             @php
                                 $projectName = (string) data_get($application, 'environment.project.name');
@@ -144,21 +142,19 @@
                                     $projectName.' '.$environmentName.' '.$resourceName.' '.$repoLabel,
                                 );
                             @endphp
-                            <a {{ wireNavigate() }}
-                                href="{{ route('project.application.configuration', [
+                            <x-ui.table.row :href="route('project.application.overview', [
                                     'project_uuid' => data_get($application, 'environment.project.uuid'),
                                     'environment_uuid' => data_get($application, 'environment.uuid'),
                                     'application_uuid' => data_get($application, 'uuid'),
-                                ]) }}"
-                                x-show="search === '' || '{{ addslashes($searchValue) }}'.includes(search.toLowerCase())"
-                                class="grid min-h-13 min-w-[680px] grid-cols-[minmax(10rem,.8fr)_minmax(10rem,.8fr)_minmax(12rem,1fr)_8rem] items-center border-b border-neutral-200 px-4 py-2.5 text-[12px] transition-colors last:border-b-0 hover:bg-neutral-50 hover:no-underline dark:border-white/[0.07] dark:hover:bg-white/[0.025]">
-                                <span class="truncate text-neutral-500 dark:text-fg-dim">{{ $projectName }}</span>
-                                <span class="truncate text-neutral-500 dark:text-fg-dim">{{ $environmentName }}</span>
-                                <span class="truncate font-medium text-black dark:text-fg">{{ $resourceName }}</span>
-                                <span class="truncate text-neutral-500 dark:text-fg-dim">{{ $repoLabel }}</span>
-                            </a>
+                                ])"
+                                x-show="search === '' || '{{ addslashes($searchValue) }}'.includes(search.toLowerCase())">
+                                <x-ui.table.cell label="Project" class="truncate text-neutral-500 dark:text-fg-dim">{{ $projectName }}</x-ui.table.cell>
+                                <x-ui.table.cell label="Environment" class="truncate text-neutral-500 dark:text-fg-dim">{{ $environmentName }}</x-ui.table.cell>
+                                <x-ui.table.cell label="Resource" class="truncate font-medium text-black dark:text-fg">{{ $resourceName }}</x-ui.table.cell>
+                                <x-ui.table.cell label="Repository" class="truncate text-neutral-500 dark:text-fg-dim">{{ $repoLabel }}</x-ui.table.cell>
+                            </x-ui.table.row>
                         @endforeach
-                    </div>
+                    </x-ui.table>
                 @endif
             </x-application.settings-section>
         </div>
@@ -206,13 +202,13 @@
                     <ul class="list-inside list-disc space-y-1.5">
                         <li>
                             Set <strong class="text-black dark:text-fg">Redirect URI</strong> to:
-                            <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-white/[0.06]"
+                            <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-white/[0.03]"
                                 x-text="redirectUri || @js($redirectUri)">{{ $redirectUri }}</code>
                         </li>
                         <li>
-                            Enable scopes: <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-white/[0.06]">api</code>,
-                            <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-white/[0.06]">read_user</code>,
-                            <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-white/[0.06]">read_repository</code>
+                            Enable scopes: <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-white/[0.03]">api</code>,
+                            <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-white/[0.03]">read_user</code>,
+                            <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-white/[0.03]">read_repository</code>
                         </li>
                         <li>Uncheck <strong class="text-black dark:text-fg">Confidential</strong> if you run into issues</li>
                     </ul>
@@ -270,17 +266,8 @@
                         </div>
                     @endif
 
-                    <div class="mt-4" x-data="{ open: false }">
-                        <button type="button" @click="open = !open"
-                            class="flex w-full items-center justify-between rounded-lg border border-neutral-200 px-3 py-2.5 text-left text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-50 dark:border-white/[0.08] dark:text-fg-dim dark:hover:bg-white/[0.03]">
-                            Advanced / self-hosted
-                            <svg class="size-3.5 transition-transform" :class="{ 'rotate-180': open }"
-                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </button>
-                        <div x-cloak x-show="open" x-collapse.duration.200ms
-                            class="mt-3 grid gap-4 rounded-lg border border-neutral-200 p-3 lg:grid-cols-2 dark:border-white/[0.08]">
+                    <x-ui.disclosure look="card" title="Advanced / self-hosted" class="mt-4"
+                        content-class="grid gap-4 lg:grid-cols-2">
                             <x-forms.input id="htmlUrl" label="GitLab URL"
                                 helper="Only change this for self-hosted GitLab (e.g. https://gitlab.example.com)." />
                             <x-forms.input id="apiUrl" label="API URL"
@@ -293,19 +280,17 @@
                                         helper="If checked, this GitLab App will be available for everyone in this Coolify instance." />
                                 </div>
                             @endif
-                        </div>
-                    </div>
+                    </x-ui.disclosure>
                 </x-application.settings-section>
             </form>
 
             @if ($clientId)
                 <x-application.settings-section title="Step 3 · Authorize with GitLab"
                     description="Authorize Coolify with your GitLab instance. The redirect URI must match the Callback URL configured in GitLab.">
-                    <a href="{{ $this->getOAuthUrl() }}" wire:key="oauth-url-{{ md5((string) $redirectUri) }}"
-                        class="button button-highlighted">
+                    <x-ui.button variant="primary" :href="$this->getOAuthUrl()" wire:key="oauth-url-{{ md5((string) $redirectUri) }}">
                         Connect to GitLab
                         <x-external-link />
-                    </a>
+                    </x-ui.button>
                 </x-application.settings-section>
             @endif
         </div>

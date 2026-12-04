@@ -28,13 +28,13 @@
             <x-api-disabled-callout
                 message="REST API requests are rejected. Tokens still authenticate the MCP endpoint when the MCP server is enabled." />
 
-            <x-application.settings-section title="Issued tokens" flush>
+            <x-application.settings-section title="Issued tokens">
                 @can('create', App\Models\PersonalAccessToken::class)
                     <x-slot:actions>
-                        <button type="button" class="button button-highlighted" @click="$dispatch('open-api-token-create')">
-                            <x-reicon name="plus" class="size-3.5" />
+                        <x-ui.button variant="primary" x-on:click="$dispatch('open-api-token-create')">
+                            <x-ui.icon name="plus" :size="14" />
                             New token
-                        </button>
+                        </x-ui.button>
                     </x-slot:actions>
                 @endcan
                 <div x-data="{
@@ -72,18 +72,16 @@
                     }
                 }">
                     @if ($tokens->count() > 1)
-                        <div class="flex items-center gap-2 border-b border-neutral-200 p-3 dark:border-white/[0.08]">
+                        <div class="flex items-center gap-2 mb-3">
                             <div class="relative w-full max-w-sm">
-                                <x-reicon name="search"
-                                    class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                                <input x-model.debounce.150ms="search" x-on:input="page = 1" type="search"
-                                    placeholder="Search tokens" aria-label="Search tokens"
-                                    class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-8! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint">
-                                <button x-cloak x-show="search" x-on:click="search = ''; page = 1" type="button"
-                                    class="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                                    aria-label="Clear search">
-                                    <x-reicon name="x" class="size-3" />
-                                </button>
+                                <x-ui.input type="search" icon="search" class="pr-8!"
+                                    x-model.debounce.150ms="search" x-on:input="page = 1"
+                                    placeholder="Search tokens" aria-label="Search tokens" />
+                                <x-ui.button variant="ghost" square size="sm" label="Clear search"
+                                    class="absolute top-1/2 right-1 z-10 -translate-y-1/2"
+                                    x-cloak x-show="search" x-on:click="search = ''; page = 1">
+                                    <x-ui.icon name="x" :size="12" />
+                                </x-ui.button>
                             </div>
                             <x-helper label="Search help"
                                 helper="Search by token name, ability, or the name of a project, environment, or resource that the token can use." />
@@ -91,25 +89,26 @@
                     @endif
 
                     @if ($tokens->isEmpty())
-                        <div class="p-4">
+                        <div>
                             <x-empty title="No API tokens" description="Create a token when an external client needs access."
                                 icon-name="keys" size="sm" />
                         </div>
                     @else
-                        <div x-cloak x-show="filteredTokens.length > 0" class="data-table">
-                            <div class="data-table-header api-tokens-table-grid">
-                                <span>Description</span>
-                                <span>Permissions</span>
-                                <span>Last used</span>
-                                <span>Created</span>
-                                <span>Expires</span>
-                                <span class="text-right">Actions</span>
-                            </div>
+                        {{-- Columns: 6 from 900px; Last used and Created hide below; the rows stack below 640px. --}}
+                        <x-ui.table label="API tokens" data-cols x-cloak x-show="filteredTokens.length > 0"
+                            class="[--ui-table-cols:minmax(0,1fr)_minmax(9rem,1.3fr)_6.5rem_10.5rem] min-[900px]:[--ui-table-cols:minmax(9rem,1.15fr)_minmax(14rem,1.9fr)_7rem_6.5rem_6.5rem_10.5rem]">
+                            <x-slot:head>
+                                <x-ui.table.th>Description</x-ui.table.th>
+                                <x-ui.table.th>Permissions</x-ui.table.th>
+                                <x-ui.table.th class="max-[900px]:hidden">Last used</x-ui.table.th>
+                                <x-ui.table.th class="max-[900px]:hidden">Created</x-ui.table.th>
+                                <x-ui.table.th>Expires</x-ui.table.th>
+                                <x-ui.table.th align="right">Actions</x-ui.table.th>
+                            </x-slot:head>
                             @foreach ($tokens as $token)
-                                <div wire:key="api-token-{{ $token->id }}"
-                                    x-show="isVisible(@js((string) $token->id))"
-                                    class="data-table-row api-tokens-table-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]">
-                                    <div class="min-w-0">
+                                <x-ui.table.row wire:key="api-token-{{ $token->id }}"
+                                    x-show="isVisible({{ \Illuminate\Support\Js::from((string) $token->id) }})">
+                                    <x-ui.table.cell label="Description" class="min-w-0">
                                         <div class="flex min-w-0 items-center gap-1.5">
                                             <span class="truncate text-[12px] font-medium text-black dark:text-fg">{{ $token->name }}</span>
                                             @if ($token->isPaused())
@@ -141,37 +140,39 @@
                                                             {{ $tokenScopes->countBy('type')->map(fn ($count, $type) => $count.' '.Str::plural($type, $count))->join(', ') }}
                                                         </button>
                                                     </x-slot:content>
-                                                    <div
-                                                        class="divide-y divide-neutral-200 rounded-md border border-neutral-200 dark:divide-white/[0.06] dark:border-white/[0.08]">
+                                                    <x-ui.rows label-width="5rem">
                                                         @foreach ($tokenScopes as $tokenScope)
-                                                            <div class="flex min-h-8 items-center gap-3 px-3 py-1.5 text-[12px]">
-                                                                <span class="w-20 shrink-0 text-[11px] capitalize text-neutral-500 dark:text-fg-dim">{{ $tokenScope['type'] }}</span>
-                                                                <span class="min-w-0 flex-1 break-words text-black dark:text-fg">{{ $tokenScope['label'] }}</span>
-                                                            </div>
+                                                            <x-ui.rows.row :label="ucfirst($tokenScope['type'])">
+                                                                <span class="break-words">{{ $tokenScope['label'] }}</span>
+                                                            </x-ui.rows.row>
                                                         @endforeach
-                                                    </div>
+                                                    </x-ui.rows>
                                                 </x-modal-input>
                                             @endif
                                         </div>
-                                    </div>
-                                    <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                                        @foreach ($token->abilities ?? [] as $ability)
-                                            <span @class([
-                                                'inline-flex min-h-5 items-center rounded-md border px-2 py-0.5 text-[10px] font-medium',
-                                                'border-error/20 bg-error/10 text-error' => in_array($ability, ['root', 'delete']),
-                                                'border-warning/20 bg-warning/10 text-warning' => in_array($ability, ['write', 'write:sensitive']),
-                                                'border-coollabs/20 bg-coollabs/10 text-coollabs dark:border-brand-light/20 dark:bg-brand/15 dark:text-brand-light' => $ability === 'deploy',
-                                                'border-neutral-200 bg-neutral-100 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.06] dark:text-fg-dim' => in_array($ability, ['read', 'read:sensitive']),
-                                            ])>{{ $ability }}</span>
-                                        @endforeach
-                                    </div>
-                                    <div class="text-[11px] text-neutral-500 dark:text-fg-dim">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell label="Permissions" class="min-w-0">
+                                        <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                                            @foreach ($token->abilities ?? [] as $ability)
+                                                @php
+                                                    $abilityTone = match (true) {
+                                                        in_array($ability, ['root', 'delete']) => 'error',
+                                                        in_array($ability, ['write', 'write:sensitive']) => 'warning',
+                                                        $ability === 'deploy' => 'accent',
+                                                        default => 'neutral',
+                                                    };
+                                                @endphp
+                                                <x-ui.badge variant="tag" :tone="$abilityTone">{{ $ability }}</x-ui.badge>
+                                            @endforeach
+                                        </div>
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell label="Last used" class="text-[11px] text-neutral-500 max-[900px]:hidden dark:text-fg-dim">
                                         {{ $token->last_used_at?->diffForHumans() ?? 'Never' }}
-                                    </div>
-                                    <div class="text-[11px] text-neutral-500 dark:text-fg-dim">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell label="Created" class="text-[11px] text-neutral-500 max-[900px]:hidden dark:text-fg-dim">
                                         {{ $token->created_at->format('Y-m-d') }}
-                                    </div>
-                                    <div class="text-[11px] text-neutral-500 dark:text-fg-dim">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell label="Expires" class="text-[11px] text-neutral-500 dark:text-fg-dim">
                                         @if (!$token->expires_at)
                                             Never
                                         @elseif ($token->expires_at->isPast())
@@ -179,8 +180,8 @@
                                         @else
                                             {{ $token->expires_at->format('Y-m-d') }}
                                         @endif
-                                    </div>
-                                    <div class="flex items-center justify-end gap-1">
+                                    </x-ui.table.cell>
+                                    <x-ui.table.actions>
                                         @if (auth()->id() === $token->tokenable_id)
                                             <x-table.row-actions label="Token actions">
                                                 <x-table.row-action
@@ -220,21 +221,24 @@
                                                 </x-slot:danger>
                                             </x-table.row-actions>
                                         @endif
-                                    </div>
-                                </div>
+                                    </x-ui.table.actions>
+                                </x-ui.table.row>
                             @endforeach
-                        </div>
+                        <x-slot:footer>
+<x-client-pagination total="filteredTokens.length" x-cloak x-show="filteredTokens.length > 0"
+                            summary="`${firstVisibleRow}-${lastVisibleRow} of ${filteredTokens.length}`"
+                            page-size-model="perPage" storage-key="coolify.page-size.api-tokens"
+                            previous-action="goToPage(page - 1)" next-action="goToPage(page + 1)"
+                            next-disabled="page >= lastPage" />
+</x-slot:footer>
+</x-ui.table>
 
                         <div x-cloak x-show="filteredTokens.length === 0" class="p-4">
                             <x-empty size="sm" title="No matching tokens"
                                 description="Try a different description or permission." />
                         </div>
 
-                        <x-client-pagination total="filteredTokens.length" x-cloak x-show="filteredTokens.length > 0"
-                            summary="`${firstVisibleRow}-${lastVisibleRow} of ${filteredTokens.length}`"
-                            page-size-model="perPage" storage-key="coolify.page-size.api-tokens"
-                            previous-action="goToPage(page - 1)" next-action="goToPage(page + 1)"
-                            next-disabled="page >= lastPage" />
+                        
                     @endif
                 </div>
             </x-application.settings-section>
@@ -290,12 +294,9 @@
                 <p class="text-sm text-neutral-500 dark:text-fg-dim">
                     Copy the token now. It is not shown again after you close this window.
                 </p>
-                <div class="relative">
-                    <input type="text" :value="issuedToken" readonly @focus="$el.select()"
-                        class="input w-full pr-12! font-mono text-[12px] text-black dark:text-fg">
-                    <x-copy-button resolve="issuedToken" label="Copy token"
-                        class="absolute top-1/2 right-2 -translate-y-1/2" />
-                </div>
+                <x-ui.input readonly copy="issuedToken" aria-label="New API token"
+                    x-bind:value="issuedToken" x-on:focus="$el.select()"
+                    class="font-mono text-[12px] text-black dark:text-fg" />
             </div>
 
             <x-slot:footer>

@@ -5,7 +5,7 @@
             <x-forms.input readonly label="Provider" value="{{ $integrationToken->providerName() }}" />
             <div class="lg:col-span-2">
                 <x-forms.input type="password" id="newToken"
-                    label="{{ $integrationToken->provider === 'infisical' ? 'New client secret' : 'New API token' }}"
+                    label="{{ match ($integrationToken->provider) { 'infisical' => 'New client secret', 'cloudflare_tunnel' => 'New tunnel token', default => 'New API token' } }}"
                     placeholder="Leave blank to keep the current token"
                     helper="{{ match ($integrationToken->provider) {
                         'infisical' => 'Paste a replacement client secret to rotate this credential. Required when you change the base URL or the client ID.',
@@ -66,17 +66,20 @@
                     Create new DNS records with the Cloudflare proxy on (orange cloud), so the server IP is not public. Existing records keep their proxy status.
                 </p>
             </div>
+        @elseif ($integrationToken->provider === 'cloudflare_tunnel')
+            <x-ui.notice tone="info" title="Capability: Cloudflare Tunnel (one tunnel)">
+                <p>Coolify runs cloudflared with this token on the servers that use this tunnel. A new token takes
+                    effect when you set up the tunnel on a server again.</p>
+            </x-ui.notice>
         @else
-            <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-dim">
-                <div class="font-medium text-black dark:text-fg">Capability: Secrets (read-only)</div>
+            <x-ui.notice tone="info" title="Capability: Secrets (read-only)">
                 <p>Coolify reads secrets from this provider at deployment time. Secret values are never stored in
                     the Coolify database.</p>
-            </div>
+            </x-ui.notice>
         @endif
 
         @if ($integrationToken->provider === 'cloudflare' && in_array('dns', $capabilities, true))
-            <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-dim">
-                <div class="font-medium text-black dark:text-fg">Required Cloudflare permissions</div>
+            <x-ui.notice tone="info" title="Required Cloudflare permissions">
                 <ul class="list-inside list-disc">
                     <li>Zone - DNS - Edit</li>
                     <li>Zone - Zone - Read</li>
@@ -89,7 +92,7 @@
                     class="font-medium text-coollabs hover:underline dark:text-brand-light">
                     Create a replacement token in Cloudflare
                 </a>
-            </div>
+            </x-ui.notice>
             <div class="rounded-lg border border-neutral-200 dark:border-white/[0.08]">
                 <div class="flex items-center justify-between gap-3 p-3">
                     <div class="text-xs text-neutral-600 dark:text-fg-dim">
@@ -103,24 +106,20 @@
                         canGate="update" :canResource="$integrationToken">Refresh zones</x-forms.button>
                 </div>
                 @if ($zones !== [])
-                    <div class="max-h-48 overflow-y-auto border-t border-neutral-200 dark:border-white/[0.08]">
+                    <x-ui.rows variant="list" padded class="max-h-48 overflow-y-auto border-t border-neutral-200 dark:border-white/[0.08]">
                         @foreach ($zones as $zone)
-                            <div wire:key="integration-token-zone-{{ $zone['id'] }}"
-                                class="flex items-center justify-between gap-3 border-b border-neutral-200 px-3 py-2.5 last:border-b-0 dark:border-white/[0.08]">
-                                <div class="min-w-0">
-                                    <div class="truncate text-sm font-medium text-black dark:text-fg">{{ $zone['name'] }}</div>
-                                    @if ($zone['account_name'])
-                                        <div class="truncate text-[11px] text-neutral-500 dark:text-fg-dim">{{ $zone['account_name'] }}</div>
-                                    @endif
-                                </div>
+                            <x-ui.rows.row wire:key="integration-token-zone-{{ $zone['id'] }}" :title="$zone['name']"
+                                :description="$zone['account_name'] ?: null">
                                 @if ($zone['managed_records_count'] > 0)
-                                    <div class="shrink-0 text-[11px] text-neutral-500 dark:text-fg-dim">
-                                        {{ $zone['managed_records_count'] }} managed {{ Str::plural('record', $zone['managed_records_count']) }}
-                                    </div>
+                                    <x-slot:actions>
+                                        <span class="text-[11px] text-neutral-500 dark:text-fg-dim">
+                                            {{ $zone['managed_records_count'] }} managed {{ Str::plural('record', $zone['managed_records_count']) }}
+                                        </span>
+                                    </x-slot:actions>
                                 @endif
-                            </div>
+                            </x-ui.rows.row>
                         @endforeach
-                    </div>
+                    </x-ui.rows>
                 @endif
             </div>
         @endif

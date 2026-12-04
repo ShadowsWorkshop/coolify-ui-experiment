@@ -13,42 +13,29 @@
                 'pending' => ['Not checked yet', 'neutral'],
             ];
         @endphp
-        <div class="mb-4 rounded-lg p-4 ring-1 ring-neutral-200 dark:ring-white/[0.08]" data-testid="transfer-finish">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <h3 class="text-sm font-semibold text-neutral-950 dark:text-fg">Finish the transfer</h3>
-                    <p class="mt-1 text-xs text-neutral-500 dark:text-fg-dim">
-                        {{ $doneCount }} of {{ $totalCount }} done.
-                        @if ($openCount > 0)
-                            Coolify checks the open steps every 30 seconds.
-                        @endif
-                    </p>
-                </div>
-                <div class="flex items-center gap-2">
-                    @if ($openCount > 0)
-                        <span class="text-xs text-neutral-500 dark:text-fg-dim">
-                            {{ $lastCheckedAt ? 'Checked '.\Illuminate\Support\Carbon::parse($lastCheckedAt)->format('H:i') : 'Checking…' }}
-                        </span>
-                        @can('update', $server)
-                            <button type="button" class="icon-button" title="Check now" wire:click="checkAllNow"
-                                wire:loading.attr="disabled" wire:target="checkAllNow">
-                                <x-reicon name="refresh" class="size-4" />
-                            </button>
-                        @endcan
-                    @else
-                        <x-forms.button isHighlighted wire:click="finishTransfer" canGate="update" :canResource="$server">
-                            Finish the transfer
-                        </x-forms.button>
-                    @endif
-                </div>
-            </div>
-            <div class="mt-3 h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/[0.08]">
-                <div class="h-full rounded-full bg-success transition-all"
-                    style="width: {{ $totalCount > 0 ? round($doneCount / $totalCount * 100) : 0 }}%"></div>
-            </div>
+        <x-ui.section class="mb-4" data-testid="transfer-finish" title="Finish the transfer"
+            :description="$doneCount.' of '.$totalCount.' done.'.($openCount > 0 ? ' Coolify checks the open steps every 30 seconds.' : '')">
+            <x-slot:actions>
+                @if ($openCount > 0)
+                    <span class="text-xs text-neutral-500 dark:text-fg-dim">
+                        {{ $lastCheckedAt ? 'Checked '.\Illuminate\Support\Carbon::parse($lastCheckedAt)->format('H:i') : 'Checking…' }}
+                    </span>
+                    @can('update', $server)
+                        <x-ui.button variant="ghost" square label="Check now" wire:click="checkAllNow" loading-target="checkAllNow">
+                            <x-ui.icon name="refresh" :size="16" />
+                        </x-ui.button>
+                    @endcan
+                @else
+                    <x-forms.button isHighlighted wire:click="finishTransfer" canGate="update" :canResource="$server">
+                        Finish the transfer
+                    </x-forms.button>
+                @endif
+            </x-slot:actions>
+            <x-ui.progress tone="success" size="sm" :value="$totalCount > 0 ? round($doneCount / $totalCount * 100) : 0"
+                aria-label="Transfer progress" />
 
             @foreach ($openGroups as $group)
-                <div class="mt-4" wire:key="transfer-group-{{ $loop->index }}-{{ $group['label'] }}">
+                <div @class(['mt-4' => ! $loop->first, 'mt-3' => $loop->first]) wire:key="transfer-group-{{ $loop->index }}-{{ $group['label'] }}">
                     <p class="text-xs font-medium text-neutral-500 dark:text-fg-dim">{{ $group['label'] }}</p>
                     <ul class="mt-1 flex flex-col divide-y divide-neutral-200 dark:divide-white/[0.06]">
                         @foreach ($group['items'] as $step)
@@ -56,54 +43,49 @@
                                 $fixLabel = $checklist->fixLabel($step);
                                 $manualOnly = ! $checklist->canCheck($step);
                                 [$link, $linkLabel] = $checklist->linkOf($step) ?? [null, null];
-                                $linkAttributes = $link && str_starts_with($link, 'http') ? 'target="_blank" rel="noopener noreferrer"' : wireNavigate();
+                                $external = $link && str_starts_with($link, 'http');
                                 $hasMenu = ! $manualOnly || $link;
                                 $hasDetails = filled($step['hint'] ?? null) || count($step['details'] ?? []) > 0 || filled($step['error'] ?? null);
                                 [$badgeLabel, $badgeType] = $badges[$step['status']] ?? ['Not checked yet', 'neutral'];
                             @endphp
-                            <li wire:key="transfer-step-{{ $step['key'] }}" class="py-2" x-data="{ details: false, menu: false }">
+                            <li wire:key="transfer-step-{{ $step['key'] }}" class="py-2" x-data="{ details: false }">
                                 <div class="flex items-center gap-3">
-                                    <span class="size-2 shrink-0 rounded-full {{ $badgeType === 'warning' ? 'bg-warning' : 'bg-neutral-400 dark:bg-neutral-500' }}"
-                                        title="{{ $badgeLabel }}" role="img" aria-label="{{ $badgeLabel }}"></span>
+                                    <x-ui.badge.dot :tone="$badgeType" :label="$badgeLabel" title="{{ $badgeLabel }}" />
                                     <div class="min-w-0 flex-1">
                                         <p class="truncate text-sm text-neutral-950 dark:text-fg">{{ $step['label'] }}</p>
                                         <p class="truncate text-xs text-neutral-500 dark:text-fg-dim">
                                             {{ $step['message'] ?? $step['hint'] }}
                                             @if ($hasDetails)
-                                                <button type="button" class="ml-1 underline" @click="details = !details"
-                                                    x-text="details ? 'Hide details' : 'Details'"></button>
+                                                <x-ui.button variant="none" class="ml-1 underline" x-on:click="details = !details"
+                                                    x-text="details ? 'Hide details' : 'Details'" />
                                             @endif
                                         </p>
                                     </div>
                                     @can('update', $server)
                                         <div class="flex shrink-0 items-center gap-1">
                                             @if ($hasMenu)
-                                            <div class="relative" @click.outside="menu = false" @keydown.escape.window="menu = false">
-                                                <button type="button" class="icon-button" title="More actions" aria-haspopup="menu"
-                                                    :aria-expanded="menu" @click="menu = !menu">
-                                                    <x-reicon name="dots-horizontal" class="size-4" />
-                                                </button>
-                                                <div x-cloak x-show="menu" x-transition.origin.top.right role="menu"
-                                                    class="listbox-panel top-full! right-0! left-auto! z-[90]! mt-1! w-40! min-w-40!">
-                                                    @unless ($manualOnly)
-                                                        <button type="button" class="listbox-option justify-start!" role="menuitem"
-                                                            wire:click="checkStep({{ \Illuminate\Support\Js::from($step['key']) }})" @click="menu = false">Check now</button>
-                                                    @endunless
-                                                    @if (! $manualOnly || $link)
-                                                        <button type="button" class="listbox-option justify-start!" role="menuitem"
-                                                            wire:click="markStepDone({{ \Illuminate\Support\Js::from($step['key']) }})" @click="menu = false">Mark as done</button>
-                                                    @endif
-                                                    @if ($fixLabel && $link)
-                                                        <a href="{{ $link }}" {!! $linkAttributes !!} class="listbox-option justify-start!"
-                                                            role="menuitem">{{ $linkLabel }}</a>
-                                                    @endif
-                                                </div>
-                                            </div>
+                                            <x-ui.menu label="Step actions" panel-class="w-40">
+                                                <x-slot:trigger>
+                                                    <x-ui.button variant="ghost" square label="More actions">
+                                                        <x-ui.icon name="dots-horizontal" :size="16" />
+                                                    </x-ui.button>
+                                                </x-slot:trigger>
+                                                @unless ($manualOnly)
+                                                    <x-ui.menu.item wire:click="checkStep({{ \Illuminate\Support\Js::from($step['key']) }})">Check now</x-ui.menu.item>
+                                                @endunless
+                                                @if (! $manualOnly || $link)
+                                                    <x-ui.menu.item wire:click="markStepDone({{ \Illuminate\Support\Js::from($step['key']) }})">Mark as done</x-ui.menu.item>
+                                                @endif
+                                                @if ($fixLabel && $link)
+                                                    <x-ui.menu.item :href="$link" :navigate="! $external"
+                                                        :target="$external ? '_blank' : null" :rel="$external ? 'noopener noreferrer' : null">{{ $linkLabel }}</x-ui.menu.item>
+                                                @endif
+                                            </x-ui.menu>
                                             @endif
                                             @if ($fixLabel)
                                                 <x-forms.button wire:click="fixStep({{ \Illuminate\Support\Js::from($step['key']) }})">{{ $fixLabel }}</x-forms.button>
                                             @elseif ($link)
-                                                <a href="{{ $link }}" {!! $linkAttributes !!} class="button">{{ $linkLabel }}</a>
+                                                <x-ui.button :href="$link" :target="$external ? '_blank' : null" :navigate="! $external">{{ $linkLabel }}</x-ui.button>
                                             @elseif ($manualOnly)
                                                 <x-forms.button wire:click="markStepDone({{ \Illuminate\Support\Js::from($step['key']) }})">Mark as done</x-forms.button>
                                             @endif
@@ -118,8 +100,8 @@
                                         @foreach ($step['details'] ?? [] as $detail)
                                             <div class="flex min-w-0 items-center gap-2" wire:key="transfer-detail-{{ $step['key'] }}-{{ $detail['label'] }}">
                                                 <span class="shrink-0">{{ $detail['label'] }}</span>
-                                                <code class="min-w-0 truncate rounded bg-neutral-100 px-1.5 py-0.5 dark:bg-white/[0.06]">{{ $detail['value'] }}</code>
-                                                <x-copy-button :value="$detail['value']" />
+                                                <x-ui.code class="min-w-0 truncate">{{ $detail['value'] }}</x-ui.code>
+                                                <x-ui.clipboard :value="$detail['value']" />
                                             </div>
                                         @endforeach
                                         @if (filled($step['error'] ?? null))
@@ -135,11 +117,11 @@
 
             @if ($doneCount > 0)
                 <div class="mt-4" x-data="{ showDone: false }">
-                    <button type="button" class="flex items-center gap-1 text-xs text-neutral-500 dark:text-fg-dim"
-                        @click="showDone = !showDone">
+                    <x-ui.button variant="none" class="flex items-center gap-1 text-xs text-neutral-500 dark:text-fg-dim"
+                        x-on:click="showDone = !showDone" x-bind:aria-expanded="showDone">
                         <x-reicon name="chevron-down" class="size-3 transition-transform" ::class="showDone ? '' : '-rotate-90'" />
                         {{ $doneCount }} {{ $doneCount === 1 ? 'step is' : 'steps are' }} OK or done
-                    </button>
+                    </x-ui.button>
                     <ul x-cloak x-show="showDone" class="mt-1 flex flex-col gap-1">
                         @foreach ($doneItems as $step)
                             <li wire:key="transfer-done-{{ $step['key'] }}" class="flex items-center gap-2 text-xs text-neutral-500 dark:text-fg-dim">
@@ -160,12 +142,12 @@
                             :warningMessage="'<strong>'.$openCount.' steps are not OK or done.</strong> Coolify does not check them again. Webhooks, DNS records, or runners can still point to the other instance.'"
                             :actions="collect($openGroups)->flatMap(fn ($group) => $group['items'])->map(fn ($step) => 'Skipped: '.$step['label'])->all()">
                             <x-slot:trigger>
-                                <button type="button" class="text-xs text-neutral-500 underline dark:text-fg-dim">Finish with open steps…</button>
+                                <x-ui.button variant="none" class="text-xs text-neutral-500 underline dark:text-fg-dim">Finish with open steps…</x-ui.button>
                             </x-slot:trigger>
                         </x-modal-confirmation>
                     </div>
                 @endcan
             @endif
-        </div>
+        </x-ui.section>
     @endif
 </div>

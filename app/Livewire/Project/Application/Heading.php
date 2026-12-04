@@ -8,6 +8,7 @@ use App\Livewire\Project\Service\Storage;
 use App\Livewire\Project\Shared\EnvironmentVariable\All;
 use App\Models\Application;
 use App\Models\ApplicationDeploymentQueue;
+use App\Services\DeploymentUsageSampler;
 use App\Services\ImageScan\ImageScanPolicyResolver;
 use App\Services\ImageScan\SecurityCard;
 use App\Traits\ListensToTeamChannel;
@@ -58,6 +59,12 @@ class Heading extends Component
 
     public function mount()
     {
+        // UX experiment: the sampler of Resource usage is running before someone clicks Deploy.
+        try {
+            DeploymentUsageSampler::warm();
+        } catch (\Throwable) {
+            // The first deployment starts it.
+        }
         $this->syncActiveRouteName();
         $this->parameters = [
             'project_uuid' => $this->application->project()->uuid,
@@ -162,14 +169,14 @@ class Heading extends Component
 
     /**
      * Gate warning for the latest deployment of the application (not a preview) when the image scan
-     * gate blocked it or could not run. Re-evaluated on the heading's existing 10s poll.
+     * gate blocked it. Re-evaluated on the heading's existing 10s poll.
      *
      * @return array{result: array<string, mixed>, action: ?string, vulnerabilities_url: string, deployment_url: string}|null
      */
     #[Computed]
     public function imageScanGate(): ?array
     {
-        // The gate never runs without both. Scanning off on the server still shows: the gate reports it.
+        // The gate never runs without both.
         if (! ImageScanPolicyResolver::isAllowedFor($this->application)) {
             return null;
         }
@@ -180,7 +187,9 @@ class Heading extends Component
             ->orderByDesc('id')
             ->first(['id', 'deployment_uuid', 'status', 'scan_gate_result']);
 
-        if (! $deployment || (! $deployment->isImageScanBlocked() && ! $deployment->isImageScanSkipped())) {
+        // Only a blocked deploy shows in the heading. A scan that was skipped ("Not scanned") does not: it is on the
+        // deployment page and the Security page.
+        if (! $deployment || ! $deployment->isImageScanBlocked()) {
             return null;
         }
 

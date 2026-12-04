@@ -7,11 +7,11 @@
         <x-slot:content>
             <div class="flex h-full min-h-0 flex-col gap-3">
                 @if ($server->id === 0)
-                    <div class="shrink-0 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-                        <span class="font-semibold">Note:</span> This is the localhost server where Coolify runs.
+                    <x-ui.notice tone="warning" title="Note" class="shrink-0">
+                        This is the localhost server where Coolify runs.
                         During proxy restart, the connection may be temporarily lost.
                         If logs stop updating, please refresh the browser after a few minutes.
-                    </div>
+                    </x-ui.notice>
                 @endif
                 <div class="flex min-h-0 flex-1 flex-col">
                     <livewire:activity-monitor fullHeight />
@@ -28,15 +28,17 @@
                 'route' => 'server.show',
                 'active' => request()->routeIs(
                     'server.show',
-                    'server.advanced',
-                    'server.private-key',
+                    'server.general',
+                    'server.connection',
+                    'server.deployments',
+                    'server.volumes',
                     'server.cloud-provider-token',
                     'server.ca-certificate',
-                    'server.cloudflare-tunnel',
                     'server.docker-cleanup',
                     'server.destinations',
                     'server.log-drains',
                     'server.metrics',
+                    'server.alerts',
                     'server.swarm',
                     'server.delete',
                 ),
@@ -95,6 +97,15 @@
             && auth()->user()?->can('viewSentinel', $server);
         $proxyCanBeStopped = in_array($proxyStatus, ['running', 'starting', 'restarting'], true);
         $showProxyActions = $currentRoute === 'server.proxy' || str_starts_with((string) $currentRoute, 'server.proxy.');
+        // One check for both status badges (desktop top bar and the narrow header).
+        $serverHealth = \App\Support\ServerHealth::for($server, $proxyStatus);
+        // The validation: on every server page while the server is not functional, on the Connection page always.
+        $onConnectionPage = $currentRoute === 'server.connection';
+        $serverIsFunctional = (bool) $server->isFunctional();
+        $showValidate = (! $serverIsFunctional || $onConnectionPage)
+            && ($server->isLocalhost() || $server->canBeValidated())
+            && (auth()->user()?->can('update', $server) ?? false);
+        $validateLabel = $serverIsFunctional ? 'Revalidate' : 'Validate server';
     @endphp
 
     @if ($this->hasPendingProxyConfiguration)
@@ -114,18 +125,23 @@
     @teleport('#server-topbar-context')
         <div data-testid="server-topbar-context"
             class="flex min-w-0 items-center gap-1 text-[13px]">
-            <span class="shrink-0 px-0.5 text-neutral-300 dark:text-fg-faint">/</span>
-            <span class="relative flex min-w-0 shrink items-center gap-2 px-1"
+            <span class="crumb-sep shrink-0 px-0.5 text-neutral-300 dark:text-fg-faint">/</span>
+            <span class="crumb-item crumb-entity relative flex min-w-0 shrink items-center gap-2 px-1"
                 x-data="{ open: false, search: '', servers: @js($serverSwitcherOptions) }"
                 @click.outside="open = false" @keydown.escape.window="open = false">
-                <div class="flex h-8 max-w-56 min-w-0 items-center rounded-md xl:max-w-72">
+                <div class="crumb-pill flex h-8 max-w-56 min-w-0 items-center rounded-md xl:max-w-72">
                     <a href="{{ route('server.show', ['server_uuid' => $server->uuid]) }}" {{ wireNavigate() }} title="Go to server"
-                        class="flex h-8 min-w-0 items-center rounded-l-md pr-1 pl-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
+                        class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-md pr-1 pl-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.025]">
+                        @if (filled($server->icon_path))
+                            <img src="{{ route('server.icon', ['server_uuid' => $server->uuid]) }}" alt="" class="crumb-icon size-[18px] shrink-0 rounded-[5px] object-cover">
+                        @else
+                            <x-reicon name="servers" class="crumb-icon size-4 shrink-0" />
+                        @endif
                         <span class="min-w-0 truncate font-semibold text-black dark:text-fg">
                             {{ $server->name }}
                         </span>
                     </a>
-                    <button type="button" class="flex h-8 shrink-0 items-center rounded-r-md px-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.05]"
+                    <button type="button" class="flex h-8 shrink-0 items-center rounded-r-md px-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.025]"
                         @click="open = !open" :aria-expanded="open" aria-label="Switch server">
                         <svg class="size-4 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24"
                             fill="none" aria-hidden="true">
@@ -159,8 +175,13 @@
                 </div>
             </span>
             <x-server.status-summary :server="$server" :proxy-status="$proxyStatus"
-                :show-sentinel-status="$showSentinelStatus" />
+                :show-sentinel-status="$showSentinelStatus" :health="$serverHealth" />
             <livewire:star-toggle :resource="$server" :wire:key="'star-server-'.$server->uuid" />
+            {{-- Live usage of this server (as on the server cards): CPU, memory, disk and network. Not on the Overview
+                 page: its Resource usage section shows the same values. --}}
+            @if ($currentRoute !== 'server.show')
+                <x-server-usage-rings uuid="'{{ $server->uuid }}'" class="topbar-rings" />
+            @endif
         </div>
     @endteleport
 
@@ -177,20 +198,39 @@
                     </h1>
                     <div class="flex w-full min-w-0 items-center gap-2">
                         <x-server.status-summary :server="$server" :proxy-status="$proxyStatus"
-                            :show-sentinel-status="$showSentinelStatus" />
+                            :show-sentinel-status="$showSentinelStatus" :health="$serverHealth" />
                         @if ($showProxyActions && $traefikDashboardAvailable)
-                            <a target="_blank" href="http://{{ formatHostForUrl((string) $serverIp) }}:8080" title="Open Traefik dashboard"
-                                class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-2 text-xs font-medium leading-none text-neutral-700 dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-white">
-                                <x-reicon name="external-link" class="size-3" />
+                            <x-ui.button size="sm" target="_blank" title="Open Traefik dashboard" class="shrink-0"
+                                href="{{ $traefikDashboardUrl }}">
+                                <x-ui.icon name="external-link" :size="12" />
                                 Traefik
-                            </a>
+                            </x-ui.button>
                         @endif
                     </div>
                 </div>
             </div>
 
             {{-- Resource actions stay available below the desktop action HUD. Navigation lives in the sidebar. --}}
-            <div class="ml-auto shrink-0">
+            <div class="ml-auto flex shrink-0 items-center gap-1">
+                {{-- The validation: this button holds the action and its dialog. It shows here below xl; on desktop the
+                     button at the right end of the top bar clicks it (see the teleport below). --}}
+                @if ($showValidate)
+                    @if ($server->isLocalhost())
+                        <x-ui.button id="server-validate-trigger" size="sm" :variant="$serverIsFunctional ? 'default' : 'primary'"
+                            wire:click="validateServer" loading-target="validateServer">{{ $validateLabel }}</x-ui.button>
+                    @else
+                        <x-process-dialog closeWithX mobileFullscreen size="xl" :open="$onConnectionPage && $server->is_validating"
+                            x-on:background-validation-finished.window="processDialogOpen = false">
+                            <x-slot:title>Validate and configure</x-slot:title>
+                            <x-slot:content>
+                                <livewire:server.validate-and-install :server="$server" :key="'validate-'.$server->uuid"
+                                    :ask="$serverIsFunctional && ! $server->is_validating" />
+                            </x-slot:content>
+                            <x-ui.button id="server-validate-trigger" size="sm" :variant="$serverIsFunctional ? 'default' : 'primary'"
+                                x-on:click="processDialogOpen = true" wire:click="validateServer">{{ $validateLabel }}</x-ui.button>
+                        </x-process-dialog>
+                    @endif
+                @endif
                 @if ($server->proxySet())
                     @can('manageProxy', $server)
                         @if ($showProxyActions)
@@ -231,9 +271,9 @@
                                 ]" :confirmWithText="false" :confirmWithPassword="false" step2ButtonText="Restart Proxy"
                                 :dispatchEvent="true" dispatchEventType="restartEvent">
                                 <x-slot:trigger>
-                                    <button id="server-mobile-restart-proxy-trigger" type="button">
+                                    <x-ui.button id="server-mobile-restart-proxy-trigger">
                                         Restart Proxy
-                                    </button>
+                                    </x-ui.button>
                                 </x-slot:trigger>
                             </x-modal-confirmation>
                             <x-modal-confirmation title="Confirm Proxy Stopping?" buttonTitle="Stop Proxy"
@@ -243,9 +283,9 @@
                                 ]" :confirmWithText="false" :confirmWithPassword="false" step2ButtonText="Stop Proxy"
                                 :dispatchEvent="true" dispatchEventType="stopEvent">
                                 <x-slot:trigger>
-                                    <button id="server-mobile-stop-proxy-trigger" type="button">
+                                    <x-ui.button id="server-mobile-stop-proxy-trigger">
                                         Stop Proxy
-                                    </button>
+                                    </x-ui.button>
                                 </x-slot:trigger>
                             </x-modal-confirmation>
                         </div>
@@ -270,6 +310,19 @@
             </div>
         </div>
 
+        @if ($showValidate)
+        @teleport('#resource-action-hud-slot')
+            <div class="order-first hidden items-center gap-1 xl:flex">
+                <x-forms.button type="button" :isHighlighted="! $serverIsFunctional"
+                    x-on:click="document.getElementById('server-validate-trigger')?.click()"
+                    wire:loading.attr="disabled" wire:target="validateServer">
+                    <x-reicon name="bolt" variant="duotone" class="size-3.5" />
+                    {{ $validateLabel }}
+                </x-forms.button>
+            </div>
+        @endteleport
+        @endif
+
         @php
             $canManageProxy = auth()->user()?->can('manageProxy', $server) ?? false;
         @endphp
@@ -282,7 +335,7 @@
                 @if ($traefikDashboardAvailable)
                     <div class="resource-heading-menus shrink-0">
                         <a class="app-tab shrink-0 gap-1" target="_blank" title="Open Traefik dashboard"
-                            href="http://{{ formatHostForUrl((string) $serverIp) }}:8080">
+                            href="{{ $traefikDashboardUrl }}">
                             <x-reicon name="external-link" class="size-3.5 shrink-0 opacity-70" />
                             Traefik Dashboard
                         </a>

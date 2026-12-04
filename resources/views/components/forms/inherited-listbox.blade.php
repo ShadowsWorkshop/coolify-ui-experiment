@@ -3,7 +3,7 @@
     'label' => null,
     'helper' => null,
     'options' => [],
-    'inheritLabel' => null, // "Use {level} default ({value})"; null at the top level, which has no inherit option
+    'inheritLabel' => null, // "Use {parent} ({value})", e.g. "Use team setting (Off)"; null at the top level, which has no inherit option
     'onChange' => '$commit', // sends the deferred value, so the component's updated*() hook saves it
     'disabled' => false,
 ])

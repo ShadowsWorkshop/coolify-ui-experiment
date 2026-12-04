@@ -128,61 +128,25 @@
                                 canGate="update" :canResource="$this->resource" />
                         </div>
                     @endif
-                    <div x-data="{ showCommand: false }">
-                        <button type="button" @click="showCommand = !showCommand" :aria-expanded="showCommand"
-                            class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-black dark:text-fg-dim dark:hover:text-fg">
-                            <x-reicon name="chevron-down" class="size-3.5 transition-transform"
-                                ::class="showCommand ? '' : '-rotate-90'" />
-                            <span x-text="showCommand ? 'Hide import command' : 'Show import command'">Show import command</span>
-                        </button>
-                        <div x-cloak x-show="showCommand" class="mt-3">
-                            <x-forms.textarea rows="10" readonly label="Import command"
-                                helper="Coolify detects the backup format (SQL, archive, gzip, bz2, xz, zip, or tar) before it changes the database."
-                                wire:model="restoreCommandText" canGate="update"
-                                :canResource="$this->resource" />
-                        </div>
-                    </div>
+                    <x-ui.disclosure title="Import command">
+                        <x-forms.textarea rows="10" readonly label="Import command"
+                            helper="Coolify detects the backup format (SQL, archive, gzip, bz2, xz, zip, or tar) before it changes the database."
+                            wire:model="restoreCommandText" canGate="update"
+                            :canResource="$this->resource" />
+                    </x-ui.disclosure>
                 </div>
             </section>
 
             <section class="border-t border-neutral-200 pt-6 dark:border-white/[0.06]">
                 <h3 class="text-sm font-semibold text-black dark:text-fg">Backup source</h3>
                 <p class="mt-0.5 text-xs text-neutral-500 dark:text-fg-dim">Choose a local file or a file in a backup storage.</p>
-                <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                    <button type="button" @click="restoreType = 'file'"
-                        class="flex min-h-20 items-center gap-3 rounded-[10px] border p-3 text-left transition-colors"
-                        :class="restoreType === 'file'
-                            ? 'border-coollabs/35 bg-coollabs/[0.06] text-coollabs dark:border-brand-light/30 dark:bg-brand/[0.08] dark:text-brand-light'
-                            : 'border-neutral-200 bg-white hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]'">
-                        <span
-                            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 dark:bg-white/[0.06]">
-                            <x-reicon name="file" class="size-4" />
-                        </span>
-                        <span>
-                            <span class="block text-[13px] font-semibold">File</span>
-                            <span class="mt-0.5 block text-[11px] text-neutral-500 dark:text-fg-faint">Upload a
-                                backup or use a server path.</span>
-                        </span>
-                    </button>
-
-                @if (count($availableS3Storages) > 0)
-                        <button type="button" @click="restoreType = 's3'"
-                            class="flex min-h-20 items-center gap-3 rounded-[10px] border p-3 text-left transition-colors"
-                            :class="restoreType === 's3'
-                                ? 'border-coollabs/35 bg-coollabs/[0.06] text-coollabs dark:border-brand-light/30 dark:bg-brand/[0.08] dark:text-brand-light'
-                                : 'border-neutral-200 bg-white hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]'">
-                            <span
-                                class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 dark:bg-white/[0.06]">
-                                <x-reicon name="storages" class="size-4" />
-                            </span>
-                            <span>
-                                <span class="block text-[13px] font-semibold">Storage</span>
-                                <span class="mt-0.5 block text-[11px] text-neutral-500 dark:text-fg-faint">Download
-                                    a backup from a backup storage.</span>
-                            </span>
-                        </button>
-                @endif
-                </div>
+                <x-ui.radio-group variant="card" x-model="restoreType" aria-label="Backup source"
+                    class="mt-4 grid gap-3 sm:grid-cols-2" :options="array_values(array_filter([
+                        ['value' => 'file', 'label' => 'File', 'description' => 'Upload a backup or use a server path.'],
+                        count($availableS3Storages) > 0
+                            ? ['value' => 's3', 'label' => 'Storage', 'description' => 'Download a backup from a backup storage.']
+                            : null,
+                    ]))" />
 
             {{-- File Restore Section --}}
             @can('update', $this->resource)
@@ -206,17 +170,17 @@
                     </div>
 
                     <form action="{{ route('upload.backup', ['databaseUuid' => $resourceUuid]) }}"
-                        class="dropzone rounded-lg! border! border-dashed! border-neutral-300! bg-white! dark:border-white/[0.12]! dark:bg-white/[0.05]!"
+                        class="dropzone rounded-lg! border! border-dashed! border-neutral-300! bg-white! dark:border-white/[0.12]! dark:bg-white/[0.025]!"
                         x-init="mountDropzone($el)" wire:ignore>
                         @csrf
                     </form>
-                    <div x-show="isUploading" class="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/[0.08]">
+                    <div x-show="isUploading" class="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/[0.04]">
                         <div class="h-full rounded-full bg-coollabs dark:bg-brand"
                             :style="`width: ${progress}%`"></div>
                     </div>
 
                     <div x-cloak x-show="filename && !error"
-                        class="mt-4 flex flex-col gap-3 rounded-lg border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between">
+                        class="mt-4 flex flex-col gap-3 rounded-lg border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-white/[0.015] sm:flex-row sm:items-center sm:justify-between">
                         <div class="min-w-0">
                             <p class="truncate text-[12px] font-medium" x-text="filename ?? 'N/A'"></p>
                             <p class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-faint"
@@ -275,7 +239,7 @@
 
                             @if ($s3FileSize)
                             <div
-                                class="mt-4 flex flex-col gap-3 rounded-lg border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between">
+                                class="mt-4 flex flex-col gap-3 rounded-lg border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-white/[0.015] sm:flex-row sm:items-center sm:justify-between">
                                 <div class="min-w-0">
                                     <p class="truncate text-[12px] font-medium">{{ $s3Path }}</p>
                                     <p class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-faint">

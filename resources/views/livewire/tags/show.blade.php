@@ -24,10 +24,10 @@
                 @can('create', App\Models\Tag::class)
                     <x-modal-input title="New tag">
                         <x-slot:content>
-                            <button type="button" class="button button-highlighted whitespace-nowrap">
-                                <x-reicon name="plus" class="size-3.5" />
+                            <x-ui.button variant="primary" class="whitespace-nowrap">
+                                <x-ui.icon name="plus" :size="14" />
                                 New tag
-                            </button>
+                            </x-ui.button>
                         </x-slot:content>
                         @include('livewire.tags.partials.new-tag-form')
                     </x-modal-input>
@@ -41,34 +41,21 @@
             description="Create a tag, then connect it to resources to group related deployments."
             icon-name="tags" />
     @elseif (! isset($tag))
-        <div x-data="tagsIndex()" class="w-full">
-            <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div class="relative w-full sm:max-w-sm">
-                    <x-reicon name="search"
-                        class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                    <input x-model.debounce.150ms="search" x-on:input="page = 1" type="search"
-                        placeholder="Search tags"
-                        class="h-8! w-full rounded-lg! border-neutral-200! bg-white! py-0! pr-8! pl-8! text-[12px]! shadow-none! placeholder:text-neutral-400 focus:border-accent! focus:ring-0! dark:border-white/[0.08]! dark:bg-white/[0.035]! dark:text-fg! dark:placeholder:text-fg-faint">
-                    <button x-cloak x-show="search" x-on:click="search = ''; page = 1" type="button"
-                        class="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"
-                        aria-label="Clear search">
-                        <span class="text-sm leading-none">×</span>
-                    </button>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2">
+        <div x-data="tagsIndex()" x-keep-on-back="viewMode sortBy page pageSize search" class="w-full">
+            <div class="mb-3 flex justify-end">
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <x-table.search pill placeholder="Search tags" x-model.debounce.150ms="search" x-on:input="page = 1" />
                     <div :class="viewMode === 'grid' ? '' : 'min-[641px]:hidden'">
                         <x-table.dropdown panel-class="w-52!">
                             <x-slot:trigger>
-                                <button type="button" class="button" aria-haspopup="listbox" :aria-expanded="open">
+                                <x-ui.button square size="sm" tooltip="Sort" aria-label="Sort" aria-haspopup="listbox" x-bind:aria-expanded="open">
                                 <svg class="size-3.5 opacity-65" viewBox="0 0 24 24" fill="none"
                                     aria-hidden="true">
                                     <path d="M8 5v14m0 0-3-3m3 3 3-3M16 19V5m0 0-3 3m3-3 3 3"
                                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
                                         stroke-linejoin="round" />
                                 </svg>
-                                Sort
-                                </button>
+                                </x-ui.button>
                             </x-slot:trigger>
                                 <template x-for="option in sortOptions" :key="option.value">
                                     <button type="button"
@@ -94,13 +81,13 @@
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <template x-for="tag in paginatedTags" :key="tag.id">
                         <article
-                            class="group relative flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
+                            class="card-tile group relative flex min-h-28 flex-col p-3">
                             <a :href="tag.href" {{ wireNavigate() }} class="absolute inset-0 rounded-xl"
                                 :aria-label="`Open ${tag.name}`"></a>
 
                             <div class="flex items-start gap-3">
                                 <div
-                                    class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
+                                    class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-fg-dim">
                                     <x-reicon name="tags" class="size-4" />
                                 </div>
                                 <div class="min-w-0 flex-1">
@@ -119,55 +106,45 @@
                         </article>
                     </template>
                 </div>
-                <x-client-pagination total="filteredTags.length" x-show="filteredTags.length > 0" class="mt-3 rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]"
+                <x-client-pagination total="filteredTags.length" x-show="filteredTags.length > 0" class="mt-3 rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.025]"
                     summary="`${rangeStart}-${rangeEnd} of ${filteredTags.length}`" page-size-model="pageSize"
                     storage-key="coolify.page-size.tags" :options="[12, 24, 48, 96]" />
             </div>
 
-            <div x-show="viewMode === 'table'"
-                class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.05]">
-                <div
-                    class="tags-table-grid border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-faint">
-                    <x-table.sort-header label="Tag" asc="name-asc" desc="name-desc" then="page = 1" />
-                    <x-table.sort-header label="Resources" asc="resources-asc" desc="resources-desc" first="desc" then="page = 1" />
-                    <x-table.sort-header label="Applications" asc="applications-asc" desc="applications-desc" first="desc"
-                        then="page = 1" />
-                    <x-table.sort-header label="Services" asc="services-asc" desc="services-desc" first="desc" then="page = 1"
-                        class="tag-services" />
-                </div>
+            <x-ui.table label="Tags" x-show="viewMode === 'table'" columns="minmax(14rem,1.7fr) 7rem 7.5rem 6.5rem">
+<x-slot:head>
+                    <x-ui.table.th><x-table.sort-header label="Tag" asc="name-asc" desc="name-desc" then="page = 1" /></x-ui.table.th>
+                    <x-ui.table.th><x-table.sort-header label="Resources" asc="resources-asc" desc="resources-desc" first="desc" then="page = 1" /></x-ui.table.th>
+                    <x-ui.table.th><x-table.sort-header label="Applications" asc="applications-asc" desc="applications-desc" first="desc"
+                        then="page = 1" /></x-ui.table.th>
+                    <x-ui.table.th><x-table.sort-header label="Services" asc="services-asc" desc="services-desc" first="desc" then="page = 1" /></x-ui.table.th>
+                </x-slot:head>
 
                 <template x-for="tag in paginatedTags" :key="tag.id">
-                    <a :href="tag.href" {{ wireNavigate() }}
-                        class="tags-table-grid group min-h-14 items-center border-b border-neutral-200 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-neutral-50 hover:no-underline dark:border-white/[0.07] dark:hover:bg-white/[0.025]"
-                        :aria-label="`Open ${tag.name}`">
-                        <div class="flex min-w-0 items-center gap-3">
+                    <x-ui.table.row x-bind:href="tag.href" x-bind:aria-label="`Open ${tag.name}`" class="group">
+                        <x-ui.table.cell label="Tag" class="flex min-w-0 items-center gap-3">
                             <div
-                                class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
+                                class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.0175] dark:text-fg-dim">
                                 <x-reicon name="tags" class="size-4" />
                             </div>
                             <span class="truncate text-[13px] font-semibold text-black dark:text-fg"
                                 x-text="tag.name"></span>
-                        </div>
+                        </x-ui.table.cell>
 
-                        <div class="text-[12px] text-neutral-600 dark:text-fg-dim" x-text="tag.resourceCount"></div>
-                        <div class="text-[12px] text-neutral-600 dark:text-fg-dim" x-text="tag.applicationsCount"></div>
-                        <div class="tag-services text-[12px] text-neutral-600 dark:text-fg-dim"
-                            x-text="tag.servicesCount"></div>
-                    </a>
+                        <x-ui.table.cell label="Resources" class="text-[12px] text-neutral-600 dark:text-fg-dim" x-text="tag.resourceCount"></x-ui.table.cell>
+                        <x-ui.table.cell label="Applications" class="text-[12px] text-neutral-600 dark:text-fg-dim" x-text="tag.applicationsCount"></x-ui.table.cell>
+                        <x-ui.table.cell label="Services" class="text-[12px] text-neutral-600 dark:text-fg-dim"
+                            x-text="tag.servicesCount"></x-ui.table.cell>
+                    </x-ui.table.row>
                 </template>
-                <x-client-pagination total="filteredTags.length" x-show="filteredTags.length > 0"
+                
+            <x-slot:footer><x-client-pagination total="filteredTags.length" x-show="filteredTags.length > 0"
                     summary="`${rangeStart}-${rangeEnd} of ${filteredTags.length}`" page-size-model="pageSize"
-                    storage-key="coolify.page-size.tags" :options="[12, 24, 48, 96]" />
-            </div>
+                    storage-key="coolify.page-size.tags" :options="[12, 24, 48, 96]" /></x-slot:footer>
+</x-ui.table>
 
-            <div x-show="filteredTags.length === 0"
-                class="flex min-h-52 flex-col items-center justify-center rounded-xl border border-neutral-200 bg-white px-6 text-center dark:border-white/[0.08] dark:bg-white/[0.05]">
-                <x-reicon name="search" class="mb-3 size-6 text-neutral-300 dark:text-fg-faint" />
-                <p class="text-[13px] font-medium">No matching tags</p>
-                <p class="mt-1 text-[12px] text-neutral-500 dark:text-fg-dim">
-                    Try a different search.
-                </p>
-            </div>
+            <x-ui.empty x-show="filteredTags.length === 0" title="No matching tags"
+                description="Try a different search." icon="search" size="sm" />
         </div>
 
         <script>
@@ -253,38 +230,12 @@
         @endphp
 
         <div class="flex flex-col gap-6">
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div
-                    class="rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-white/[0.05]">
-                    <p class="text-[11px] font-medium text-neutral-500 dark:text-fg-faint">Resources</p>
-                    <p class="mt-1 text-[20px] font-semibold tracking-tight text-black dark:text-fg">
-                        {{ $resourceCount }}
-                    </p>
-                    <p class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
-                        Applications & services
-                    </p>
-                </div>
-                <div
-                    class="rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-white/[0.05]">
-                    <p class="text-[11px] font-medium text-neutral-500 dark:text-fg-faint">Applications</p>
-                    <p class="mt-1 text-[20px] font-semibold tracking-tight text-black dark:text-fg">
-                        {{ $applications?->count() ?? 0 }}
-                    </p>
-                    <p class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
-                        Using this tag
-                    </p>
-                </div>
-                <div
-                    class="rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-white/[0.05]">
-                    <p class="text-[11px] font-medium text-neutral-500 dark:text-fg-faint">Active deployments</p>
-                    <p class="mt-1 text-[20px] font-semibold tracking-tight text-black dark:text-fg">
-                        {{ collect($deploymentsPerTagPerServer ?? [])->flatten(1)->count() }}
-                    </p>
-                    <p class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
-                        Queued or running
-                    </p>
-                </div>
-            </div>
+            <x-ui.stat.group>
+                <x-ui.stat label="Resources" :value="$resourceCount" hint="Applications & services" />
+                <x-ui.stat label="Applications" :value="$applications?->count() ?? 0" hint="Using this tag" />
+                <x-ui.stat label="Active deployments" :value="collect($deploymentsPerTagPerServer ?? [])->flatten(1)->count()"
+                    hint="Queued or running" />
+            </x-ui.stat.group>
 
             <x-application.settings-section :title="$tag->name"
                 description="Use this webhook to deploy every resource with this tag.">
@@ -293,26 +244,24 @@
                     <x-modal-input title="Connect to resources" subtitle="Add this tag to resources, or remove it."
                         wireOpen="connectResourcesOpen" :wireIgnore="false" :contentClicks="false">
                         <x-slot:content>
-                            <button type="button" class="button whitespace-nowrap" wire:click="openConnectResources">
-                                <x-reicon name="link" class="size-3.5" />
+                            <x-ui.button class="whitespace-nowrap" wire:click="openConnectResources">
+                                <x-ui.icon name="link" :size="14" />
                                 Connect to resources
-                            </button>
+                            </x-ui.button>
                         </x-slot:content>
                         @forelse ($connectableResources as $context => $resources)
                             <div wire:key="connect-group-{{ $context }}" class="mb-4 last:mb-0">
                                 <p class="mb-1.5 truncate text-[11px] font-medium text-neutral-500 dark:text-fg-faint">{{ $context }}</p>
                                 <div class="flex flex-col gap-1">
                                     @foreach ($resources as $resource)
-                                        <label wire:key="connect-resource-{{ $resource['uuid'] }}" @class([
-                                            'flex items-center gap-2.5 rounded-md border border-neutral-200 px-3 py-2 text-[13px] dark:border-white/[0.08]',
-                                            'cursor-pointer' => $resource['can_update'],
+                                        <div wire:key="connect-resource-{{ $resource['uuid'] }}" @class([
+                                            'rounded-md border border-neutral-200 px-3 py-2 text-[13px] dark:border-white/[0.08]',
                                             'opacity-60' => ! $resource['can_update'],
                                         ])>
-                                            <input type="checkbox" @checked($resource['tagged']) @disabled(! $resource['can_update'])
-                                                wire:click="toggleResource(@js($resource['uuid']))" wire:loading.attr="disabled"
-                                                class="size-4 shrink-0 rounded-sm border-neutral-300 text-accent focus:ring-accent dark:border-white/20 dark:bg-transparent" />
-                                            <span class="min-w-0 truncate">{{ $resource['name'] }}</span>
-                                        </label>
+                                            <x-ui.checkbox :label="$resource['name']" :checked="$resource['tagged']"
+                                                :disabled="! $resource['can_update']"
+                                                wire:click="toggleResource({{ Js::from($resource['uuid']) }})" wire:loading.attr="disabled" />
+                                        </div>
                                     @endforeach
                                 </div>
                             </div>
@@ -322,12 +271,12 @@
                             </div>
                         @endforelse
                     </x-modal-input>
-                    <a href="{{ app(App\Services\TagCanvas::class)->connectLink($tag) }}"
-                        class="button hidden whitespace-nowrap md:inline-flex"
-                        title="Add this tag to resources on the canvas, and see which resources have it">
-                        <x-reicon name="deploy-canvas" class="size-3.5" />
+                    <x-ui.button :href="app(App\Services\TagCanvas::class)->connectLink($tag)"
+                        class="hidden whitespace-nowrap md:inline-flex"
+                        tooltip="Add this tag to resources on the canvas, and see which resources have it">
+                        <x-ui.icon name="deploy-canvas" :size="14" />
                         Connect in canvas
-                    </a>
+                    </x-ui.button>
                     @can('delete', $tag)
                         <x-modal-confirmation title="Delete this tag?" isErrorButton buttonTitle="Delete"
                             submitAction="deleteTag" :actions="[
@@ -362,58 +311,26 @@
                 @else
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         @foreach ($applications ?? [] as $application)
-                            <a {{ wireNavigate() }} href="{{ $application->link() }}"
-                                class="group flex min-h-24 flex-col rounded-lg border border-neutral-200 bg-neutral-50/70 p-3 transition-colors hover:border-neutral-300 hover:no-underline dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
-                                <div class="flex items-start gap-2.5">
-                                    <div
-                                        class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-neutral-200 bg-white text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
-                                        <x-resource-logo :resource="$application" icon-class="size-3.5" />
-                                    </div>
-                                    <div class="min-w-0">
-                                        <h3
-                                            class="truncate text-[12px]! leading-4! font-semibold! text-black dark:text-fg">
-                                            {{ $application->name }}
-                                        </h3>
-                                        <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">
-                                            {{ $application->project()->name }}/{{ $application->environment->name }}
-                                        </p>
-                                    </div>
-                                </div>
-                                <p class="mt-auto truncate pt-3 text-[11px] text-neutral-500 dark:text-fg-dim">
-                                    {{ $application->description ?: 'Application' }}
-                                </p>
-                            </a>
+                            <x-ui.card :name="$application->name" :href="$application->link()"
+                                :description="$application->project()->name.'/'.$application->environment->name"
+                                :meta="$application->description ?: 'Application'">
+                                <x-slot:avatar><x-resource-logo :resource="$application" icon-class="size-3.5" /></x-slot:avatar>
+                            </x-ui.card>
                         @endforeach
 
                         @foreach ($services ?? [] as $service)
-                            <a {{ wireNavigate() }} href="{{ $service->link() }}"
-                                class="group flex min-h-24 flex-col rounded-lg border border-neutral-200 bg-neutral-50/70 p-3 transition-colors hover:border-neutral-300 hover:no-underline dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14]">
-                                <div class="flex items-start gap-2.5">
-                                    <div
-                                        class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-neutral-200 bg-white text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-fg-dim">
-                                        <x-resource-logo :resource="$service" icon-class="size-3.5" />
-                                    </div>
-                                    <div class="min-w-0">
-                                        <h3
-                                            class="truncate text-[12px]! leading-4! font-semibold! text-black dark:text-fg">
-                                            {{ $service->name }}
-                                        </h3>
-                                        <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">
-                                            {{ $service->project()->name }}/{{ $service->environment->name }}
-                                        </p>
-                                    </div>
-                                </div>
-                                <p class="mt-auto truncate pt-3 text-[11px] text-neutral-500 dark:text-fg-dim">
-                                    {{ $service->description ?: 'Service' }}
-                                </p>
-                            </a>
+                            <x-ui.card :name="$service->name" :href="$service->link()"
+                                :description="$service->project()->name.'/'.$service->environment->name"
+                                :meta="$service->description ?: 'Service'">
+                                <x-slot:avatar><x-resource-logo :resource="$service" icon-class="size-3.5" /></x-slot:avatar>
+                            </x-ui.card>
                         @endforeach
                     </div>
                 @endif
             </x-application.settings-section>
 
             <x-application.settings-section title="Active deployments"
-                description="Queued and running deployments for applications using this tag." flush>
+                description="Queued and running deployments for applications using this tag.">
                 <x-slot:actions>
                     @if (count($deploymentsPerTagPerServer ?? []) > 0)
                         <x-loading />
@@ -429,29 +346,28 @@
                                 icon-name="play-circle" size="sm" />
                         </div>
                     @else
-                        <div
-                            class="grid min-w-[620px] grid-cols-[minmax(0,1fr)_minmax(10rem,.55fr)_7rem] border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-fg-faint">
-                            <x-table.sort-header label="Resource" asc="resource-asc" desc="resource-desc"
-                                action="setDeploymentSort" :current="$deploymentSort" />
-                            <x-table.sort-header label="Server" asc="server-asc" desc="server-desc"
-                                action="setDeploymentSort" :current="$deploymentSort" />
-                            <x-table.sort-header label="Status" asc="status-asc" desc="status-desc"
-                                action="setDeploymentSort" :current="$deploymentSort" />
-                        </div>
-
-                        @foreach ($activeDeployments as $deployment)
-                            <a {{ wireNavigate() }} href="{{ data_get($deployment, 'deployment_url') }}"
-                                class="grid min-h-13 min-w-[620px] grid-cols-[minmax(0,1fr)_minmax(10rem,.55fr)_7rem] items-center border-b border-neutral-200 px-4 py-2.5 text-[12px] transition-colors last:border-b-0 hover:bg-neutral-50 hover:no-underline dark:border-white/[0.07] dark:hover:bg-white/[0.025]">
-                                <div class="truncate font-medium text-black dark:text-fg">
-                                    {{ data_get($deployment, 'application_name') }}
-                                </div>
-                                <div class="truncate text-neutral-500 dark:text-fg-dim">{{ data_get($deployment, 'server_name') }}</div>
-                                <div>
-                                    <x-status-badge :status="str(data_get($deployment, 'status'))->headline()"
-                                        :type="data_get($deployment, 'status') === 'in_progress' ? 'warning' : 'neutral'" />
-                                </div>
-                            </a>
-                        @endforeach
+                        <x-ui.table columns="minmax(0,1fr) minmax(10rem,.55fr) 7rem" min-width="620px" label="Active deployments">
+                            <x-slot:head>
+                                <x-ui.table.th><x-table.sort-header label="Resource" asc="resource-asc" desc="resource-desc"
+                                    action="setDeploymentSort" :current="$deploymentSort" /></x-ui.table.th>
+                                <x-ui.table.th><x-table.sort-header label="Server" asc="server-asc" desc="server-desc"
+                                    action="setDeploymentSort" :current="$deploymentSort" /></x-ui.table.th>
+                                <x-ui.table.th><x-table.sort-header label="Status" asc="status-asc" desc="status-desc"
+                                    action="setDeploymentSort" :current="$deploymentSort" /></x-ui.table.th>
+                            </x-slot:head>
+                            @foreach ($activeDeployments as $deployment)
+                                <x-ui.table.row :href="data_get($deployment, 'deployment_url')">
+                                    <x-ui.table.cell label="Resource" class="truncate font-medium text-black dark:text-fg">
+                                        {{ data_get($deployment, 'application_name') }}
+                                    </x-ui.table.cell>
+                                    <x-ui.table.cell label="Server" class="truncate text-neutral-500 dark:text-fg-dim">{{ data_get($deployment, 'server_name') }}</x-ui.table.cell>
+                                    <x-ui.table.cell label="Status">
+                                        <x-status-badge :status="str(data_get($deployment, 'status'))->headline()"
+                                            :type="data_get($deployment, 'status') === 'in_progress' ? 'warning' : 'neutral'" />
+                                    </x-ui.table.cell>
+                                </x-ui.table.row>
+                            @endforeach
+                        </x-ui.table>
                     @endif
                 </div>
             </x-application.settings-section>

@@ -1,9 +1,6 @@
 @php
     $hasRows = count($domainRows) > 0;
     $hasDnsChecksInProgress = collect($domainRows)->contains(fn ($row) => $row['dns_status'] === 'checking');
-    $composeDomainGroups = collect($domainRows)
-        ->groupBy(fn ($row) => $row['service'] ?? '__unknown')
-        ->filter(fn ($rows) => $rows->contains(fn ($row) => ! ($row['is_suggested'] ?? false)));
     $hasHttpsDomains = collect($domainRows)->contains(
         fn ($row) => ! ($row['is_suggested'] ?? false) && str_starts_with(strtolower($row['url']), 'https://')
     );
@@ -49,61 +46,29 @@
     @if ($hasDnsChecksInProgress)
         <div class="hidden" wire:poll.2000ms="pollDnsChecks" aria-hidden="true"></div>
     @endif
-    @if ($labelsAreWritable)
-        <x-callout type="warning" title="Domains managed via labels" class="mb-4">
-            Container label readonly mode is disabled. Domains must be set in the Labels section on the General page.
-            @unless ($isCompose)
-                <a class="mt-2 block font-medium underline"
-                    href="{{ route('project.application.configuration', [
-                        'project_uuid' => data_get($application, 'environment.project.uuid'),
-                        'environment_uuid' => data_get($application, 'environment.uuid'),
-                        'application_uuid' => $application->uuid,
-                    ]) }}#container-labels-section"
-                    {{ wireNavigate() }}>
-                    Go to Container labels
-                </a>
-            @endunless
-        </x-callout>
-    @endif
 
-    @if ($isCompose && count($composeServices) === 0)
-        <x-callout type="info" title="No services">
-            No non-database services found in the Docker Compose file. Domains can only be assigned to application
-            services.
-        </x-callout>
-    @endif
-
-    @cannot('update', $application)
-        <x-callout type="danger" title="Insufficient permissions">
-            You don't have permission to manage domains. Contact your team administrator for access.
-        </x-callout>
-    @endcannot
-
-    <x-application.settings-section id="domains-section" title="Domains" :flush="$hasRows" class="scroll-mt-28">
+    {{-- Header island: title, description and the page controls. --}}
+    <x-application.settings-section id="domains-section" title="Domains"
+        description="Every address this app answers to, checked against DNS and routed to the right port."
+        class="scroll-mt-28">
         <x-slot:actions>
             @if ($hasRows)
-                <div class="relative w-full sm:w-64">
-                    <x-reicon name="search"
-                        class="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-neutral-400 dark:text-fg-faint" />
-                    <input type="search" x-model="domainSearch" aria-label="Search services or domains"
-                        class="input h-8! w-full pl-8! text-[13px]!" placeholder="Search services or domains" />
-                </div>
+                <x-table.search pill placeholder="Search services or domains" x-model="domainSearch" />
             @endif
             <div class="flex flex-wrap items-center gap-2">
                 @can('update', $application)
                     <div class="relative shrink-0">
-                        @include('livewire.project.shared.cloudflare-autoconfigure', ['showCheckAllDns' => $hasRows])
+                        @include('livewire.project.shared.cloudflare-autoconfigure', ['showCheckAllDns' => $hasRows, 'size' => 'sm'])
                     </div>
                     @unless ($labelsAreWritable)
                         @if (! $isCompose || count($composeServices) > 0)
                             <x-modal-input title="Add domain" :closeOutside="false" :wireIgnore="false"
                                 canGate="update" :canResource="$application">
                                 <x-slot:content>
-                                    <button type="button"
-                                        class="button button-highlighted">
+                                    <x-ui.button variant="primary" size="sm">
                                         <x-reicon name="plus" class="size-3.5" />
                                         Add domain
-                                    </button>
+                                    </x-ui.button>
                                 </x-slot:content>
                                 <form wire:submit="addDomain" class="application-settings-form flex flex-col gap-4">
                                     @if ($isCompose && count($composeServices) > 0)
@@ -151,109 +116,128 @@
                 @endcan
             </div>
         </x-slot:actions>
+    </x-application.settings-section>
 
-        @if ($hasRows)
-            <div class="data-table-header service-domains-overview-grid">
-                <span>Domain</span>
-                <span>Protocol redirect</span>
-                <span>Domain redirect</span>
-                <span>Internal port</span>
-                <span>Search indexing</span>
-                <span>DNS status</span>
-                <span class="text-right">Actions</span>
-            </div>
-        @endif
-        @if ($isCompose && count($composeServices) === 0 && ! $hasRows)
-            <x-empty size="sm" title="No services available"
-                description="No non-database services found in the Docker Compose file."
-                icon-name="globe" />
-        @elseif ($isCompose && $composeDomainGroups->isEmpty())
-            <x-empty size="sm" title="No domains configured"
-                description="Add your first domain with the Add domain button above. Choose which service receives it."
-                icon-name="globe" />
-        @elseif (! $hasRows)
-            <x-empty size="sm" title="No domains configured"
-                description="Add your first domain with the Add domain button above, or generate one with the server wildcard domain."
-                icon-name="globe" />
-        @elseif ($isCompose)
+    @if ($labelsAreWritable)
+        <x-callout type="warning" title="Domains managed via labels" class="mb-4">
+            This application has Custom labels. Set its domains in the labels: Configuration › Features › Custom labels.
+            @unless ($isCompose)
+                <a class="mt-2 block font-medium underline"
+                    href="{{ route('project.application.configuration', [
+                        'project_uuid' => data_get($application, 'environment.project.uuid'),
+                        'environment_uuid' => data_get($application, 'environment.uuid'),
+                        'application_uuid' => $application->uuid,
+                    ]) }}#features-section"
+                    {{ wireNavigate() }}>
+                    Go to Features
+                </a>
+            @endunless
+        </x-callout>
+    @endif
+
+    @if ($isCompose && count($composeServices) === 0)
+        <x-callout type="info" title="No services">
+            No non-database services found in the Docker Compose file. Domains can only be assigned to application
+            services.
+        </x-callout>
+    @endif
+
+    @cannot('update', $application)
+        <x-callout type="danger" title="Insufficient permissions">
+            You don't have permission to manage domains. Contact your team administrator for access.
+        </x-callout>
+    @endcannot
+
+    @php
+        $indexedRows = collect($domainRows)->map(fn ($row, $index) => $row + ['_index' => $index]);
+        $configuredRows = $indexedRows->reject(fn ($row) => (bool) ($row['is_suggested'] ?? false))->values();
+        $suggestedRows = $indexedRows->filter(fn ($row) => (bool) ($row['is_suggested'] ?? false))->values();
+        if ($isCompose) {
+            $serviceOrder = collect($composeServices)
+                ->filter(fn ($serviceName) => $configuredRows->contains('service', $serviceName))
+                ->values()
+                ->merge($configuredRows->pluck('service')->filter()->unique()->reject(fn ($name) => in_array($name, $composeServices, true)))
+                ->values();
+            $domainGroups = $serviceOrder->mapWithKeys(fn ($serviceName) => [$serviceName => $configuredRows->where('service', $serviceName)->values()]);
+        } else {
+            $domainGroups = $configuredRows->isEmpty() ? collect() : collect(['' => $configuredRows]);
+        }
+        // "2 domains, all with DNS pointing here." for each domains island.
+        $dnsSummary = function ($rows) {
+            $total = $rows->count();
+            $ok = $rows->where('dns_status', 'ok')->count();
+            $which = $ok === $total ? ($total === 1 ? 'its' : 'all') : ($ok ?: 'none');
+
+            return $total.' '.\Illuminate\Support\Str::plural('domain', $total).', '.$which.' with DNS pointing here'.($ok ? '' : ' yet').'.';
+        };
+        $searchValuesFor = fn ($rows) => $rows->map(fn ($row) => trim(($row['service'] ?? '').' '.$row['url']))->values();
+    @endphp
+
+    @if ($isCompose && count($composeServices) === 0 && ! $hasRows)
+        <x-application.settings-section id="domains-empty-section" title="No services available"
+            description="No non-database services found in the Docker Compose file." />
+    @elseif ($domainGroups->isEmpty())
+        <x-application.settings-section id="domains-empty-section" title="No domains yet"
+            :description="$isCompose ? 'Add a domain and choose which service receives it.' : 'Add a domain, or generate one from the server’s wildcard domain.'" />
+    @else
+        @foreach ($domainGroups as $serviceName => $rows)
             @php
-                $grouped = $composeDomainGroups;
-                $serviceOrder = collect($composeServices)
-                    ->filter(fn ($serviceName) => $grouped->has($serviceName))
-                    ->values()
-                    ->all();
-                foreach ($grouped->keys() as $name) {
-                    if ($name !== '__unknown' && ! in_array($name, $serviceOrder, true)) {
-                        $serviceOrder[] = $name;
-                    }
-                }
-                $domainSearchValues = collect($serviceOrder)
-                    ->map(fn ($serviceName) => $serviceName.' '.$grouped->get($serviceName, collect())->pluck('url')->implode(' '))
-                    ->values();
+                $groupKey = $isCompose ? $this->serviceRedirectWireKey($serviceName) : 'all';
             @endphp
-            <div>
-                @foreach ($serviceOrder as $serviceName)
-                    @php
-                        $rows = $grouped->get($serviceName, collect());
-                        $redirectWireKey = $this->serviceRedirectWireKey($serviceName);
-                    @endphp
-                    <section id="application-compose-domain-group-{{ $redirectWireKey }}"
-                        wire:key="application-compose-domain-group-{{ $redirectWireKey }}"
-                        x-show="matchesDomainSearch(@js($serviceName.' '.$rows->pluck('url')->implode(' ')))"
-                        class="border-b border-neutral-200 last:border-b-0 dark:border-white/10">
-                        <div class="flex w-full items-center justify-between gap-3 border-b border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-                            <span class="min-w-0 flex-1 truncate text-sm font-medium text-black dark:text-white">
-                                {{ $serviceName }}
-                            </span>
-                        </div>
+            <x-application.settings-section :id="$isCompose ? 'application-compose-domain-group-'.$groupKey : 'domains-table-section'"
+                wire:key="application-domain-group-{{ $groupKey }}"
+                :title="$isCompose ? $serviceName : 'All domains'" :description="$dnsSummary($rows)"
+                x-show="hasDomainSearchResults({{ \Illuminate\Support\Js::from($searchValuesFor($rows)) }})">
+                <x-ui.table label="Domains" min-width="54rem" columns="minmax(13rem,1fr) 4.5rem 8.75rem 11rem 4.75rem 6.5rem 6.5rem">
+<x-slot:head>
+<x-ui.table.th>Domain</x-ui.table.th>
+<x-ui.table.th>Protocol</x-ui.table.th>
+<x-ui.table.th>DNS</x-ui.table.th>
+<x-ui.table.th>Redirects</x-ui.table.th>
+<x-ui.table.th>Port</x-ui.table.th>
+<x-ui.table.th>Indexing</x-ui.table.th>
+<x-ui.table.th align="right">Actions</x-ui.table.th>
+</x-slot:head>
+                    @foreach ($rows as $row)
+                        @include('livewire.project.application.partials.domain-row', [
+                            'index' => $row['_index'],
+                            'row' => $row,
+                            'application' => $application,
+                            'labelsAreWritable' => $labelsAreWritable,
+                            'isCompose' => $isCompose,
+                        ])
+                    @endforeach
+                </x-ui.table>
+            </x-application.settings-section>
+        @endforeach
+        <x-application.settings-section id="domains-no-match-section" title="No matching domains"
+            description="Try a different search." x-cloak
+            x-show="domainSearch.trim() && !hasDomainSearchResults({{ \Illuminate\Support\Js::from($searchValuesFor($indexedRows)) }})" />
+    @endif
 
-                        <div wire:key="application-compose-domain-rows-{{ $redirectWireKey }}"
-                            class="data-table w-full">
-                            @foreach ($rows as $row)
-                                @php
-                                    $index = collect($domainRows)->search(
-                                        fn ($item) => $item['url'] === $row['url']
-                                            && ($item['service'] ?? null) === ($row['service'] ?? null)
-                                            && (bool) ($item['is_suggested'] ?? false) === (bool) ($row['is_suggested'] ?? false),
-                                    );
-                                @endphp
-                                @include('livewire.project.application.partials.domain-row', [
-                                    'index' => $index,
-                                    'row' => $row,
-                                    'application' => $application,
-                                    'labelsAreWritable' => $labelsAreWritable,
-                                    'isCompose' => true,
-                                ])
-                            @endforeach
-                        </div>
-                    </section>
-                @endforeach
-                <div x-cloak
-                    x-show="domainSearch.trim() && !hasDomainSearchResults(@js($domainSearchValues))"
-                    class="px-4 py-8">
-                    <x-empty size="sm" title="No domains found"
-                        description="No service or domain matches your search." icon-name="search" />
-                </div>
-            </div>
-        @else
-            <div class="data-table w-full">
-                @foreach ($domainRows as $index => $row)
+    @if ($suggestedRows->isNotEmpty())
+        <x-application.settings-section id="domain-suggestions-section" title="Suggestions"
+            :description="$suggestedRows->count().' '.\Illuminate\Support\Str::plural('address', $suggestedRows->count()).' Coolify found in your setup that '.($suggestedRows->count() === 1 ? 'is' : 'are').' not added yet.'" x-show="hasDomainSearchResults({{ \Illuminate\Support\Js::from($searchValuesFor($suggestedRows)) }})">
+            <x-ui.table label="Suggested domains" min-width="40rem" columns="minmax(13rem,1fr) 4.5rem 10.5rem 8.75rem 8rem">
+<x-slot:head>
+<x-ui.table.th>Domain</x-ui.table.th>
+<x-ui.table.th>Protocol</x-ui.table.th>
+<x-ui.table.th>Why</x-ui.table.th>
+<x-ui.table.th>DNS</x-ui.table.th>
+<x-ui.table.th align="right">Actions</x-ui.table.th>
+</x-slot:head>
+                @foreach ($suggestedRows as $row)
                     @include('livewire.project.application.partials.domain-row', [
-                        'index' => $index,
+                        'index' => $row['_index'],
                         'row' => $row,
                         'application' => $application,
                         'labelsAreWritable' => $labelsAreWritable,
-                        'isCompose' => false,
+                        'isCompose' => $isCompose,
                     ])
                 @endforeach
-            </div>
-            <div x-cloak x-show="domainSearch.trim() && !hasDomainSearchResults(@js(collect($domainRows)->pluck('url')->values()))"
-                class="px-4 py-8">
-                <x-empty size="sm" title="No domains found"
-                    description="No domain matches your search." icon-name="search" />
-            </div>
-        @endif
-    </x-application.settings-section>
+            </x-ui.table>
+        </x-application.settings-section>
+    @endif
 
     @if ($hasRows && ! $labelsAreWritable)
         <x-application.settings-section id="domain-redirects-section" title="Redirects"
@@ -280,42 +264,16 @@
     @endif
 
     {{-- One dialog for address edits and automatically saved domain settings. --}}
-    <div class="relative h-auto w-auto" :class="{ 'z-40': modalOpen }"
-        @keydown.window.escape="if (modalOpen) { closeEditDomain() }">
-        <template x-teleport="body">
-            <div x-show="modalOpen" class="fixed inset-0 z-99 overflow-y-auto" x-cloak>
-                <div x-show="modalOpen" x-transition:enter="ease-out duration-100"
-                    x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                    x-transition:leave="ease-in duration-100" x-transition:leave-start="opacity-100"
-                    x-transition:leave-end="opacity-0"
-                    class="absolute inset-0 h-full w-full bg-black/50 backdrop-blur-[2px]"
-                    @click="closeEditDomain()"></div>
-                <div class="relative flex min-h-full items-start justify-center p-4 sm:items-center">
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                        x-transition:enter="ease-out duration-100"
-                        x-transition:enter-start="opacity-0 -translate-y-2 sm:scale-95"
-                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave="ease-in duration-100"
-                        x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                        class="application-settings-form application-settings-section relative flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden lg:w-auto lg:min-w-2xl lg:max-w-4xl"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-modal)">
-                        <header class="flex-nowrap!">
-                            <h3 class="min-w-0 flex-1 truncate">Domain settings</h3>
-                            <button type="button" @click="closeEditDomain()"
-                                class="icon-button shrink-0" aria-label="Close">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-                        <div class="application-settings-section-body relative flex min-h-0 flex-1 flex-col overflow-hidden">
+    <x-ui.dialog.panel show="modalOpen" close="closeEditDomain()" title="Domain settings" size="auto"
+        panel-class="flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden lg:w-auto lg:min-w-2xl lg:max-w-4xl"
+        body-class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
                             <form wire:submit="updateDomain" class="flex min-h-0 flex-1 flex-col">
                                 <div data-testid="domain-settings-scroll"
                                     class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pb-4">
                                 <div x-show="editingServiceLabel" x-cloak class="w-full">
-                                    <div class="mb-1.5 flex h-4 w-full items-center gap-1.5">
-                                        <label class="mb-0! flex items-center gap-1 text-sm font-medium leading-4">Service</label>
-                                    </div>
-                                    <input type="text" class="input" readonly x-bind:value="editingServiceLabel" />
+                                    <x-ui.field label="Service">
+                                        <x-ui.input readonly x-bind:value="editingServiceLabel" />
+                                    </x-ui.field>
                                 </div>
 
                                 <x-forms.domain-input id="editingDomainParts" errorId="editingDomain"
@@ -375,36 +333,15 @@
                                     </div>
                                 </div>
                             </form>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </template>
-    </div>
+    </x-ui.dialog.panel>
 
     <x-domain-conflict-modal :conflicts="$domainConflicts" :showModal="$showDomainConflictModal"
         confirmAction="confirmDomainUsage" />
 
     @if ($showPortWarningModal)
-        <div x-data="{ modalOpen: true }"
-            @keydown.escape.window="modalOpen = false; $wire.call('cancelUseUnknownPort')"
-            class="relative z-40">
-            <template x-teleport="body">
-                <div x-show="modalOpen"
-                    class="fixed inset-0 z-99 flex min-h-full items-center justify-center overflow-y-auto p-4" x-cloak>
-                    <div class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"></div>
-                    <div x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
-                        class="application-settings-form application-settings-section relative w-full lg:min-w-[36rem] lg:max-w-2xl"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-modal)">
-                        <header>
-                            <h3>Use a different port?</h3>
-                            <button type="button"
-                                @click="modalOpen = false; $wire.call('cancelUseUnknownPort')"
-                                class="icon-button" aria-label="Close">
-                                <x-reicon name="x" class="size-4" />
-                            </button>
-                        </header>
-                        <div class="application-settings-section-body">
+        <div x-data="{ modalOpen: true }" class="relative z-40">
+            <x-ui.dialog.panel show="modalOpen" close="modalOpen = false; $wire.call('cancelUseUnknownPort')"
+                title="Use a different port?" size="lg" :close-on-backdrop="false">
                             <x-callout type="warning" title="Unrecognized internal port" class="mb-4">
                                 Port <strong>{{ $unrecognizedPort }}</strong> is not listed in Ports Exposes
                                 and is not used by any application domain. The proxy will still route to it,
@@ -422,10 +359,7 @@
                                     Use this port anyway
                                 </x-forms.button>
                             </div>
-                        </div>
-                    </div>
-                </div>
-            </template>
+            </x-ui.dialog.panel>
         </div>
     @endif
     @include('livewire.project.shared.dns-provider-management')

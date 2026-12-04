@@ -86,8 +86,7 @@ class ServerCanvas
         return [
             'title' => $single ? $single->name : 'Servers',
             'title_link' => $single ? route('server.show', ['server_uuid' => $single->uuid]) : null,
-            // Unmanaged containers need a command on the server, so the canvas loads them after it renders.
-            'containers_endpoint' => $single ? '/servers/'.$single->uuid.'/canvas/containers' : null,
+            'containers_endpoint' => null,
             'can_edit' => $canEdit,
             'can_move' => false,
             // Admins drag the project / environment group boxes; the canvas saves the moved cards on their environment canvas.
@@ -133,31 +132,101 @@ class ServerCanvas
     }
 
     /**
-     * Latest CPU, memory and root disk usage in percent from Sentinel, cached briefly so that
-     * canvas refreshes do not run a command on the server each time. Null values: no data.
+     * Latest CPU, memory and root disk usage in percent, the 1-minute load average, and the network
+     * receive and transmit rates (bytes per second) from Sentinel. One SSH command reads all of them,
+     * cached briefly so that refreshes do not run a command on the server each time. Null values: no data.
      *
-     * @return array{cpu: ?float, memory: ?float, disk: ?float}
+     * @return array{cpu: ?float, memory: ?float, disk: ?float, load: ?float, rx: ?float, tx: ?float}
      */
     public function usage(Server $server): array
     {
-        return Cache::remember("server-canvas-usage:{$server->id}", 30, function () use ($server) {
-            $latest = function (callable $read): ?float {
+        $key = "server-canvas-usage:{$server->id}";
+        $cached = Cache::get($key);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $usage = (function () use ($server) {
+            $latest = function (callable $read, int $precision = 1): ?float {
                 try {
                     $value = data_get(last($read() ?: [null]), 1);
 
-                    return is_numeric($value) ? round((float) $value, 1) : null;
+                    return is_numeric($value) ? round((float) $value, $precision) : null;
                 } catch (\Throwable) {
                     return null;
                 }
             };
 
-            $server->prefetchMetrics(['cpu', 'memory', 'disk'], 1);
+            // Sentinel samples the disk every 5 minutes, so its window is longer.
+            $server->prefetchMetrics(['cpu', 'memory', 'disk', 'load', 'network'], 1, ['disk' => 10]);
+            try {
+                $network = $server->getNetworkMetrics(1);
+            } catch (\Throwable) {
+                $network = null;
+            }
 
             return [
                 'cpu' => $latest(fn () => $server->getCpuMetrics(1)),
                 'memory' => $latest(fn () => $server->getMemoryMetrics(1)),
-                'disk' => $latest(fn () => $server->getDiskMetrics(1)),
+                'disk' => $latest(fn () => $server->getDiskMetrics(10)),
+                'load' => $latest(fn () => $server->getLoadMetrics(1), 2),
+                'rx' => $latest(fn () => $network['rx'] ?? null),
+                'tx' => $latest(fn () => $network['tx'] ?? null),
             ];
+        })();
+
+        // An empty read (Sentinel busy or unavailable) is not kept: the next poll tries again.
+        if (collect($usage)->filter(fn ($value) => $value !== null)->isNotEmpty()) {
+            Cache::put($key, $usage, 30);
+        }
+
+        return $usage;
+    }
+
+    /**
+     * Keeps the running and total container counts of the last complete Sentinel push (all
+     * containers on the server, also those that Coolify does not manage) for 5 minutes, so the
+     * server tables can show them without a command on the server.
+     *
+     * @param  Collection<int, mixed>  $containers  the containers of the push
+     */
+    public static function rememberContainerCounts(Server $server, Collection $containers): void
+    {
+        Cache::put("server-containers:{$server->id}", [
+            'running' => $containers->filter(fn ($container) => data_get($container, 'state') === 'running')->count(),
+            'total' => $containers->count(),
+        ], 300);
+    }
+
+    /**
+     * Running and total containers from the last Sentinel push, or null when Sentinel did not push
+     * in the last 5 minutes.
+     *
+     * @return array{running: int, total: int}|null
+     */
+    public static function containerCounts(Server $server): ?array
+    {
+        return Cache::get("server-containers:{$server->id}");
+    }
+
+    /**
+     * Latest network throughput of a server in bytes per second (the larger of receive and
+     * transmit), from Sentinel. Cached for 30 seconds, as usage().
+     */
+    public function network(Server $server): ?float
+    {
+        return Cache::remember("server-canvas-network:{$server->id}", 30, function () use ($server) {
+            try {
+                $rates = $server->getNetworkMetrics(1);
+            } catch (\Throwable) {
+                return null;
+            }
+
+            $values = collect([$rates['rx'] ?? null, $rates['tx'] ?? null])
+                ->map(fn (?array $points) => data_get(last($points ?: [null]), 1))
+                ->filter(fn ($value) => is_numeric($value));
+
+            return $values->isEmpty() ? null : round((float) $values->max(), 1);
         });
     }
 
@@ -218,22 +287,64 @@ class ServerCanvas
     }
 
     /**
-     * Read-only cards for the Docker containers on the server that Coolify does not manage.
-     * Only the one-server canvas loads them, in a separate request, because this runs a command on the server.
+     * The canvas of Docker > Containers: the server zone only. The cards need a command on the server, so the canvas
+     * loads them after it renders (containers_endpoint); the placeholder card holds the zone until then.
+     *
+     * @return array<string, mixed>
+     */
+    public function containersPayload(Server $server, bool $canReadSensitive): array
+    {
+        return [
+            'title' => $server->name,
+            'title_link' => route('server.show', ['server_uuid' => $server->uuid]),
+            'containers_endpoint' => '/servers/'.$server->uuid.'/canvas/containers',
+            'can_edit' => false,
+            'can_move' => false,
+            'can_move_groups' => false,
+            'can_move_zones' => false,
+            'layout' => 'server',
+            'zones' => [[
+                ...$this->canvas->zone($server, $canReadSensitive),
+                'details' => $this->details($server),
+                'position' => null,
+            ]],
+            'nodes' => [[
+                'id' => 'empty-server:'.$server->uuid,
+                'type' => 'empty',
+                'name' => 'Loading containers',
+                'subtitle' => 'Reading them from Docker',
+                'status' => null,
+                'zone' => $server->uuid,
+                'extra_zones' => [],
+                'urls' => [],
+                'children' => [],
+                'link' => route('server.containers', ['server_uuid' => $server->uuid, 'view' => 'list']),
+                'context' => null,
+                'project' => null,
+                'environment' => null,
+            ]],
+            'links' => [],
+            'positions' => [],
+        ];
+    }
+
+    /**
+     * Read-only cards for all Docker containers on the server, grouped by who manages them.
      *
      * @return Collection<int, array<string, mixed>>
      */
-    public function unmanagedContainerNodes(Server $server): Collection
+    public function containerNodes(Server $server): Collection
     {
         try {
-            $containers = $server->loadUnmanagedContainers();
+            $containers = $server->loadAllContainers();
         } catch (\Throwable) {
             return collect();
         }
+        $list = route('server.containers', ['server_uuid' => $server->uuid, 'view' => 'list']);
 
         return $containers
             ->filter(fn ($container) => filled(data_get($container, 'ID')))
-            ->map(function ($container) use ($server) {
+            ->map(function ($container) use ($server, $list) {
                 $health = str((string) data_get($container, 'Status'))->match('/\((healthy|unhealthy)\)/')->value();
 
                 return [
@@ -246,9 +357,9 @@ class ServerCanvas
                     'urls' => [],
                     'subtitle' => (string) data_get($container, 'Image'),
                     'children' => [],
-                    'link' => route('server.resources', ['server_uuid' => $server->uuid]),
-                    'context' => 'Unmanaged containers',
-                    'context_link' => route('server.resources', ['server_uuid' => $server->uuid]),
+                    'link' => $list,
+                    'context' => Server::containerIsManaged($container) ? 'Managed by Coolify' : 'Unmanaged',
+                    'context_link' => $list,
                 ];
             })
             ->sortBy('name', SORT_NATURAL)

@@ -1458,7 +1458,7 @@ test('transfer keeps maintenance mode, the server error page and swarm cluster, 
     $this->service->forceFill(['is_maintenance_enabled' => true, 'maintenance_page' => '<h1>Service down</h1>', 'include_coolify_default_variables' => false])->saveQuietly();
     $this->application->settings->forceFill(['include_coolify_default_variables' => false])->saveQuietly();
     $this->database->forceFill(['include_coolify_default_variables' => false])->saveQuietly();
-    $this->server->forceFill(['proxy_error_page' => '<h1>Proxy error</h1>', 'swarm_cluster' => 7])->saveQuietly();
+    $this->server->forceFill(['proxy_error_page' => '<h1>Proxy error</h1>', 'proxy_error_pages' => ['502.html' => '<h1>Bad gateway</h1>'], 'swarm_cluster' => 7])->saveQuietly();
     EnvironmentVariable::withoutEvents(function () {
         $env = new EnvironmentVariable;
         $env->forceFill([
@@ -1495,6 +1495,7 @@ test('transfer keeps maintenance mode, the server error page and swarm cluster, 
         ->and($service->is_maintenance_enabled)->toBeTrue()
         ->and($service->maintenance_page)->toBe('<h1>Service down</h1>')
         ->and($server->proxy_error_page)->toBe('<h1>Proxy error</h1>')
+        ->and($server->proxy_error_pages)->toBe(['502.html' => '<h1>Bad gateway</h1>'])
         ->and((int) $server->swarm_cluster)->toBe(7)
         ->and($variable->preserve_compose_null)->toBeTrue()
         ->and($variable->value)->toBeNull()

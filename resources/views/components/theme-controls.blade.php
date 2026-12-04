@@ -17,7 +17,7 @@
                 @if ($option['value'] === 'custom')
                     <div role="button" tabindex="0" @click="openCustomDialog()" @keydown.enter.prevent="openCustomDialog()"
                         aria-haspopup="dialog" :aria-expanded="dialogOpen"
-                        class="group block w-full overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.05] dark:hover:border-white/[0.12]"
+                        class="group block w-full overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.025] dark:hover:border-white/[0.12]"
                         :class="theme === 'custom'
                             ? 'border-coollabs! bg-coollabs/[0.06]! ring-2 ring-coollabs/25 dark:border-brand-light! dark:bg-brand-light/[0.08]! dark:ring-brand-light/25'
                             : ''">
@@ -39,7 +39,7 @@
                     <div role="button" tabindex="0"
                         @click="setTheme('{{ $option['value'] }}')"
                         @keydown.enter.prevent="setTheme('{{ $option['value'] }}')"
-                        class="group relative overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.05] dark:hover:border-white/[0.12]"
+                        class="group relative overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.025] dark:hover:border-white/[0.12]"
                         :class="theme === '{{ $option['value'] }}'
                             ? 'border-coollabs! bg-coollabs/[0.06]! ring-2 ring-coollabs/25 dark:border-brand-light! dark:bg-brand-light/[0.08]! dark:ring-brand-light/25'
                             : ''">
@@ -71,6 +71,50 @@
     <section class="application-settings-section">
         <div class="application-settings-section-header">
             <div>
+                <h2>Layout</h2>
+                <p>Choose how the sidebar, the top bar and the content sit on the page. Phones always use the default.</p>
+            </div>
+        </div>
+        <div class="application-settings-section-body grid gap-3 sm:grid-cols-2">
+            @foreach ([
+                ['value' => 'default', 'label' => 'Default', 'description' => 'One flat surface. A faint line marks each area.'],
+                ['value' => 'islands', 'label' => 'Islands', 'description' => 'Each area floats on a darker backdrop.'],
+            ] as $option)
+                <button type="button" @click="setLayout('{{ $option['value'] }}')"
+                    class="group overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.025] dark:hover:border-white/[0.12]"
+                    :class="layout === '{{ $option['value'] }}'
+                        ? 'border-coollabs! bg-coollabs/[0.06]! ring-2 ring-coollabs/25 dark:border-brand-light! dark:bg-brand-light/[0.08]! dark:ring-brand-light/25'
+                        : ''">
+                    <div @class([
+                        'grid h-20 grid-cols-[1fr_3fr] grid-rows-[1fr_4fr] gap-1.5 border-b border-neutral-200 p-2.5 dark:border-white/[0.07]',
+                        'bg-white dark:bg-app' => $option['value'] === 'default',
+                        'bg-neutral-100 dark:bg-black/40' => $option['value'] === 'islands',
+                    ])>
+                        @foreach (['row-span-2', '', ''] as $cell)
+                            <div @class([
+                                'rounded-[4px]',
+                                $cell,
+                                'bg-neutral-100/70 dark:bg-white/[0.03]' => $option['value'] === 'default',
+                                'bg-white dark:bg-white/[0.06]' => $option['value'] === 'islands',
+                            ])></div>
+                        @endforeach
+                    </div>
+                    <div class="p-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm font-semibold text-black dark:text-fg">{{ $option['label'] }}</span>
+                            <x-reicon name="check-circle" class="size-4 text-coollabs dark:text-brand-light"
+                                x-show="layout === '{{ $option['value'] }}'" x-cloak />
+                        </div>
+                        <p class="mt-1 text-xs leading-5 text-neutral-500 dark:text-fg-dim">{{ $option['description'] }}</p>
+                    </div>
+                </button>
+            @endforeach
+        </div>
+    </section>
+
+    <section class="application-settings-section">
+        <div class="application-settings-section-header">
+            <div>
                 <h2>UI scale</h2>
                 <p>Choose the size of text and controls. Phones always use 100%.</p>
             </div>
@@ -82,7 +126,7 @@
                 ['value' => '100', 'label' => '100%', 'description' => 'The default size.', 'size' => 'text-xl'],
             ] as $option)
                 <button type="button" @click="setUiScale('{{ $option['value'] }}')"
-                    class="group overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.05] dark:hover:border-white/[0.12]"
+                    class="group overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.025] dark:hover:border-white/[0.12]"
                     :class="uiScale === '{{ $option['value'] }}'
                         ? 'border-coollabs! bg-coollabs/[0.06]! ring-2 ring-coollabs/25 dark:border-brand-light! dark:bg-brand-light/[0.08]! dark:ring-brand-light/25'
                         : ''">
@@ -115,15 +159,15 @@
                 ['value' => 'centered', 'label' => 'Centered', 'description' => 'Keep content centered at a comfortable maximum width.'],
             ] as $option)
                 <button type="button" @click="setWidth('{{ $option['value'] }}')"
-                    class="group overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.05] dark:hover:border-white/[0.12]"
+                    class="group overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.025] dark:hover:border-white/[0.12]"
                     :class="pageWidth === '{{ $option['value'] }}'
                         ? 'border-coollabs! bg-coollabs/[0.06]! ring-2 ring-coollabs/25 dark:border-brand-light! dark:bg-brand-light/[0.08]! dark:ring-brand-light/25'
                         : ''">
                     <div class="flex h-20 items-center border-b border-neutral-200 bg-neutral-50 px-4 dark:border-white/[0.07] dark:bg-black/15">
                         <div class="flex h-11 w-full gap-1.5 rounded-md border border-neutral-300 bg-white p-1.5 dark:border-white/15 dark:bg-[#181818]">
-                            <div class="w-3 shrink-0 rounded-sm bg-neutral-200 dark:bg-white/10"></div>
+                            <div class="w-3 shrink-0 rounded-sm bg-neutral-200 dark:bg-white/[0.05]"></div>
                             <div @class([
-                                'h-full rounded-sm bg-neutral-200 dark:bg-white/10',
+                                'h-full rounded-sm bg-neutral-200 dark:bg-white/[0.05]',
                                 'w-full' => $option['value'] === 'full',
                                 'mx-auto w-2/3' => $option['value'] === 'centered',
                             ])></div>
@@ -145,95 +189,30 @@
     <section class="application-settings-section">
         <div class="application-settings-section-header">
             <div>
-                <h2>Navigation style</h2>
-                <p>Choose how the top bar and sidebars sit on the page.</p>
+                <h2>Icons</h2>
+                <p>Choose the icon style. Small marks such as arrows and icons at 12px and smaller stay outline.</p>
             </div>
         </div>
         <div class="application-settings-section-body grid gap-3 sm:grid-cols-2">
             @foreach ([
-                ['value' => 'default', 'label' => 'Default', 'description' => 'Top bar and sidebars run edge to edge.'],
-                ['value' => 'floating', 'label' => 'Floating', 'description' => 'Framed panels float on a dotted backdrop, like the canvas.'],
+                ['value' => 'outline', 'label' => 'Outline', 'description' => 'Thin line icons.'],
+                ['value' => 'duotone', 'label' => 'Duotone', 'description' => 'Filled icons with a light and a solid layer.'],
             ] as $option)
-                <button type="button" @click="setNavStyle('{{ $option['value'] }}')"
-                    class="group overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.05] dark:hover:border-white/[0.12]"
-                    :class="navStyle === '{{ $option['value'] }}'
+                <button type="button" @click="setIconStyle('{{ $option['value'] }}')"
+                    class="group overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.025] dark:hover:border-white/[0.12]"
+                    :class="iconStyle === '{{ $option['value'] }}'
                         ? 'border-coollabs! bg-coollabs/[0.06]! ring-2 ring-coollabs/25 dark:border-brand-light! dark:bg-brand-light/[0.08]! dark:ring-brand-light/25'
                         : ''">
-                    @php($floating = $option['value'] === 'floating')
-                    <div @class([
-                        'flex h-20 border-b border-neutral-200 bg-neutral-50 dark:border-white/[0.07] dark:bg-black/15',
-                        'gap-1.5 p-1.5' => $floating,
-                    ])>
-                        <div @class([
-                            'flex flex-col items-center gap-1.5 bg-white px-2 py-2 dark:bg-white/[0.04]',
-                            'rounded-lg border border-neutral-200 dark:border-white/[0.08]' => $floating,
-                            'border-r border-neutral-200 dark:border-white/[0.07]' => ! $floating,
-                        ])>
-                            @foreach (['servers', 'projects'] as $icon)
-                                <span class="flex size-6 items-center justify-center rounded-md border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
-                                    <x-reicon :name="$icon" class="size-3.5" />
-                                </span>
-                            @endforeach
-                        </div>
-                        <div @class([
-                            'h-5 flex-1 bg-white dark:bg-white/[0.04]',
-                            'rounded-lg border border-neutral-200 dark:border-white/[0.08]' => $floating,
-                            'border-b border-neutral-200 dark:border-white/[0.07]' => ! $floating,
-                        ])></div>
-                    </div>
-                    <div class="p-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-sm font-semibold text-black dark:text-fg">{{ $option['label'] }}</span>
-                            <x-reicon name="check-circle" class="size-4 text-coollabs dark:text-brand-light"
-                                x-show="navStyle === '{{ $option['value'] }}'" x-cloak />
-                        </div>
-                        <p class="mt-1 text-xs leading-5 text-neutral-500 dark:text-fg-dim">{{ $option['description'] }}</p>
-                    </div>
-                </button>
-            @endforeach
-        </div>
-    </section>
-
-    <section class="application-settings-section">
-        <div class="application-settings-section-header">
-            <div>
-                <h2>Style</h2>
-                <p>Choose how buttons and sidebar items look.</p>
-            </div>
-        </div>
-        <div class="application-settings-section-body grid gap-3 sm:grid-cols-2">
-            @foreach ([
-                ['value' => '3d', 'label' => '3D', 'description' => 'Buttons and sidebar icons sit on a raised edge that lifts on hover.'],
-                ['value' => 'flat', 'label' => 'Flat', 'description' => 'No raised edges. Sidebar items are plain rows with a highlight for the current page.'],
-            ] as $option)
-                <button type="button" @click="setNavItems('{{ $option['value'] }}')"
-                    class="group overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.05] dark:hover:border-white/[0.12]"
-                    :class="navItems === '{{ $option['value'] }}'
-                        ? 'border-coollabs! bg-coollabs/[0.06]! ring-2 ring-coollabs/25 dark:border-brand-light! dark:bg-brand-light/[0.08]! dark:ring-brand-light/25'
-                        : ''">
-                    @php($tiles = $option['value'] === '3d')
-                    <div class="flex h-20 flex-col justify-center gap-1.5 border-b border-neutral-200 bg-neutral-50 px-4 dark:border-white/[0.07] dark:bg-black/15">
-                        @foreach (['servers', 'projects'] as $icon)
-                            <div @class([
-                                'flex items-center gap-2 rounded-md text-neutral-500 dark:text-fg-dim',
-                                'px-1.5 py-1' => ! $tiles,
-                                'bg-neutral-200/70 dark:bg-white/[0.08]' => ! $tiles && $loop->first,
-                            ])>
-                                <span @class([
-                                    'flex items-center justify-center',
-                                    'size-6 rounded-md border border-neutral-200 bg-white shadow-[0_2px_0_rgb(0_0_0/0.22)] dark:border-white/[0.09] dark:bg-white/[0.04] dark:shadow-[0_2px_0_rgb(255_255_255/0.08)]' => $tiles,
-                                ])>
-                                    <x-reicon :name="$icon" class="size-3.5" />
-                                </span>
-                                <span class="h-1.5 w-16 rounded-full bg-neutral-200 dark:bg-white/10"></span>
-                            </div>
+                    <div class="flex h-20 items-center justify-center gap-4 border-b border-neutral-200 bg-neutral-50 px-4 text-neutral-600 dark:border-white/[0.07] dark:bg-black/15 dark:text-fg-dim">
+                        @foreach (['dashboard', 'projects', 'servers', 'settings', 'notifications'] as $icon)
+                            <x-reicon :name="$icon" :variant="$option['value']" class="size-5" />
                         @endforeach
                     </div>
                     <div class="p-3">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-sm font-semibold text-black dark:text-fg">{{ $option['label'] }}</span>
                             <x-reicon name="check-circle" class="size-4 text-coollabs dark:text-brand-light"
-                                x-show="navItems === '{{ $option['value'] }}'" x-cloak />
+                                x-show="iconStyle === '{{ $option['value'] }}'" x-cloak />
                         </div>
                         <p class="mt-1 text-xs leading-5 text-neutral-500 dark:text-fg-dim">{{ $option['description'] }}</p>
                     </div>
@@ -255,7 +234,7 @@
                 ['value' => 'utc', 'label' => 'Your time and UTC', 'description' => 'Also show the UTC time. Use it to compare with server logs.', 'lines' => ['Your time: Oct 24, 12:30:33 GMT+2', 'UTC: Oct 24, 10:30:33 UTC']],
             ] as $option)
                 <button type="button" @click="setChartTimes('{{ $option['value'] }}')"
-                    class="group overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.05] dark:hover:border-white/[0.12]"
+                    class="group overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.025] dark:hover:border-white/[0.12]"
                     :class="chartTimes === '{{ $option['value'] }}'
                         ? 'border-coollabs! bg-coollabs/[0.06]! ring-2 ring-coollabs/25 dark:border-brand-light! dark:bg-brand-light/[0.08]! dark:ring-brand-light/25'
                         : ''">
@@ -303,11 +282,9 @@
                                 Colors of Coolify in this browser. Text stays readable on every color.
                             </p>
                         </div>
-                        <button type="button" @click="dialogOpen = false"
-                            class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-500 outline-0 transition-colors hover:bg-neutral-100 hover:text-black focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg">
+                        <x-ui.button variant="ghost" square size="sm" label="Close" x-on:click="dialogOpen = false">
                             <x-reicon name="x" class="size-4" />
-                            <span class="sr-only">Close</span>
-                        </button>
+                        </x-ui.button>
                     </header>
                     <template x-if="dialogOpen">
                         <div class="application-settings-section-body grid min-h-0 flex-1 gap-6 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -410,11 +387,10 @@
                                             :aria-invalid="shareCodeInvalid"
                                             class="input min-w-0 flex-1 font-mono text-sm"
                                             :class="shareCodeInvalid && 'border-error! ring-error!'" />
-                                        <button type="button" @click="copyShareCode()" aria-label="Copy share code"
-                                            class="button shrink-0 px-2.5">
+                                        <x-ui.button square label="Copy share code" class="shrink-0" x-on:click="copyShareCode()">
                                             <x-reicon name="copy" x-show="!shareCodeCopied" class="size-4" />
                                             <x-reicon name="check" x-show="shareCodeCopied" x-cloak class="size-4 text-success" />
-                                        </button>
+                                        </x-ui.button>
                                     </div>
                                     <p class="mt-1.5 text-xs"
                                         :class="shareCodeInvalid ? 'text-error' : 'text-neutral-500 dark:text-fg-dim'"
